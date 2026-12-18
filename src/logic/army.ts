@@ -11,7 +11,7 @@
  *   positive is right (same convention as `steering.ts`).
  */
 
-import { formationRadius } from './formation.ts';
+import { formationFor } from './formation.ts';
 
 export interface Army {
   /** Soldiers alive. Non-negative integer. */
@@ -31,9 +31,18 @@ export function createArmy(count: number, distance = 0, x = 0): Army {
 
 /**
  * Lateral width the army takes up on the track, matching the drawn formation
- * (`formation.ts`) with neighbours `spacing` apart. Never smaller than
- * `spacing`, so even a single soldier has a body.
+ * (`formation.ts`) with neighbours `spacing` apart and at most
+ * `maxHalfWidth` to each side. Never smaller than `spacing`, so even a
+ * single soldier has a body.
  */
-export function armyWidth(count: number, spacing: number): number {
-  return Math.max(spacing, 2 * formationRadius(count, spacing));
+export function armyWidth(count: number, spacing: number, maxHalfWidth = Infinity): number {
+  return Math.max(spacing, 2 * formationFor(spacing, maxHalfWidth).halfWidth(count));
+}
+
+/**
+ * Forward extent of the army (front to back), matching the drawn formation
+ * like `armyWidth`. A formation bounded in width grows longer instead.
+ */
+export function armyDepth(count: number, spacing: number, maxHalfWidth = Infinity): number {
+  return Math.max(spacing, 2 * formationFor(spacing, maxHalfWidth).halfLength(count));
 }

@@ -146,11 +146,16 @@ export function crateRect(crate: Crate): TrackRect {
 }
 
 /**
- * True if the army (centre and width, see `armyWidth`) runs into a crate that
- * is still standing. Call `contactCrate` then.
+ * True if the army (centre, width and depth, see `armyWidth`/`armyDepth`)
+ * runs into a crate that is still standing. Call `contactCrate` then.
  */
-export function touchesCrate(state: CrateState, army: Pick<Army, 'x' | 'distance'>, armyWidth: number): boolean {
-  return state.status === 'standing' && armyHits(army, armyWidth, crateRect(state.crate));
+export function touchesCrate(
+  state: CrateState,
+  army: Pick<Army, 'x' | 'distance'>,
+  armyWidth: number,
+  armyDepth = armyWidth,
+): boolean {
+  return state.status === 'standing' && armyHits(army, armyWidth, crateRect(state.crate), armyDepth);
 }
 
 /** Number shown on the crate: remaining HP, rounded up so it reads 0 only when burst. */

@@ -1,0 +1,62 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { ARMY_FORMATION, ARMY_MAX_HALF_WIDTH, ArmyView } from './army-view.ts';
+
+const m = new THREE.Matrix4();
+const p = new THREE.Vector3();
+
+/** Position of figure i (relative to an army at the origin). */
+function figure(view: ArmyView, i: number): THREE.Vector3 {
+  view.mesh.getMatrixAt(i, m);
+  return p.setFromMatrixPosition(m).clone();
+}
+
+function settle(view: ArmyView, size: number, seconds = 3): void {
+  for (let t = 0; t < seconds; t += 1 / 60) view.update(size, 0, 0, t, 1 / 60);
+}
+
+describe('ArmyView', () => {
+  it('draws at most 300 figures and keeps them within the width', () => {
+    const view = new ArmyView();
+    for (const size of [12, 300, 25_000]) {
+      settle(view, size);
+      expect(view.mesh.count).toBe(Math.min(size, 300));
+      for (let i = 0; i < view.mesh.count; i++) {
+        expect(Math.abs(figure(view, i).x)).toBeLessThanOrEqual(ARMY_MAX_HALF_WIDTH + 1e-4);
+      }
+    }
+  });
+
+  it('closes gaps softly after losses', () => {
+    const view = new ArmyView();
+    settle(view, 300);
+    view.update(100, 0, 0, 0, 1 / 60);
+    expect(view.mesh.count).toBe(100);
+    // Right after the losses some figures are still far from their place …
+    const target = { x: 0, z: 0 };
+    let maxGap = 0;
+    for (let i = 0; i < 100; i++) {
+      ARMY_FORMATION.offset(i, 100, target);
+      const f = figure(view, i);
+      maxGap = Math.max(maxGap, Math.hypot(f.x - target.x, f.z - target.z));
+    }
+    expect(maxGap).toBeGreaterThan(1);
+    // … and glide there within a second or two, without jumping.
+    settle(view, 100, 2);
+    for (let i = 0; i < 100; i++) {
+      ARMY_FORMATION.offset(i, 100, target);
+      const f = figure(view, i);
+      expect(Math.hypot(f.x - target.x, f.z - target.z)).toBeLessThan(0.05);
+    }
+  });
+
+  it('lets new figures appear outside and move in', () => {
+    const view = new ArmyView();
+    settle(view, 12);
+    view.update(36, 0, 0, 0, 0);
+    const target = { x: 0, z: 0 };
+    ARMY_FORMATION.offset(35, 36, target);
+    const f = figure(view, 35);
+    expect(Math.hypot(f.x, f.z)).toBeGreaterThan(Math.hypot(target.x, target.z));
+  });
+});

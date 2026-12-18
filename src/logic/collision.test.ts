@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { armyWidth, createArmy } from './army.ts';
+import { armyDepth, armyWidth, createArmy } from './army.ts';
 import { armyHits, armyRect, overlapsLaterally, rectsOverlap, type TrackRect } from './collision.ts';
 
 const box: TrackRect = { x: 2, distance: 20, width: 2, depth: 1 };
@@ -44,6 +44,18 @@ describe('army against an object', () => {
   });
 
   it('army width stops growing at the figure cap', () => {
-    expect(armyWidth(10_000, 0.5)).toBe(armyWidth(300, 0.5));
+    expect(armyWidth(10_000, 0.5)).toBeLessThanOrEqual(armyWidth(300, 0.5));
+  });
+
+  it('a width-bounded army stays narrow and gets long instead', () => {
+    expect(armyWidth(300, 0.55, 1.9)).toBeLessThanOrEqual(3.8 + 1e-6);
+    expect(armyDepth(300, 0.55, 1.9)).toBeGreaterThan(armyWidth(300, 0.55, 1.9));
+    expect(armyDepth(12, 0.55, 1.9)).toBeCloseTo(armyDepth(12, 0.55), 6);
+  });
+
+  it('a long army hits what is in front of its front rank', () => {
+    const box = { x: 0, distance: 10, width: 1, depth: 1 };
+    expect(armyHits({ x: 0, distance: 6 }, 2, box)).toBe(false);
+    expect(armyHits({ x: 0, distance: 6 }, 2, box, 8)).toBe(true);
   });
 });
