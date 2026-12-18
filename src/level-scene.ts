@@ -4,9 +4,9 @@ import { trackCrates, trackEnemies } from './logic/track.ts';
 import type { LevelRun } from './logic/level-run.ts';
 import type { WeaponId } from './logic/weapons.ts';
 import { FORMATION_SPACING } from './render/army-view.ts';
+import { BossView } from './render/boss-view.ts';
 import { CratesView } from './render/crates-view.ts';
 import { CONTACT_TIME, EnemiesView } from './render/enemies-view.ts';
-import { FinaleTargetView } from './render/finale-target-view.ts';
 import { GatesView } from './render/gates-view.ts';
 import type { NumberLabels } from './render/number-label.ts';
 import { ShotsView, shotFlightTime } from './render/shots-view.ts';
@@ -31,7 +31,7 @@ export class LevelScene {
   readonly gateView: GatesView;
   readonly crateView: CratesView;
   readonly enemyView: EnemiesView;
-  readonly targetView: FinaleTargetView;
+  readonly bossView: BossView;
   /** Weapon the tracers show: switches when the crate visibly bursts. */
   private shownWeapon: WeaponId;
   /** Soldiers from crates that burst in the logic but not yet on screen. */
@@ -51,13 +51,13 @@ export class LevelScene {
     this.gateView = new GatesView(level.gatePairs, track.width, labels);
     this.crateView = new CratesView(trackCrates(track), labels);
     this.enemyView = new EnemiesView(trackEnemies(track), labels);
-    this.targetView = new FinaleTargetView(level.boss, labels);
+    this.bossView = new BossView(level.boss, labels, track.width);
     this.group.add(
       new Track(track).group,
       this.gateView.group,
       this.crateView.group,
       this.enemyView.mesh,
-      this.targetView.mesh,
+      this.bossView.group,
       this.shots.mesh,
     );
   }
@@ -83,10 +83,13 @@ export class LevelScene {
           this.shots.fire(e.shots, e.x, -e.z, Math.max(0.8, width * 0.8), e.destroyed);
           break;
         }
-        case 'boss':
-          this.targetView.hit(e.damage, delay);
-          this.shots.fire(e.shots, e.x, -e.z, 2, e.destroyed);
+        case 'boss': {
+          // Aim at the model, which stands a little short of the logic's boss z.
+          const bossDelay = shotFlightTime(this.shownWeapon, Math.hypot(e.x - army.x, this.bossView.distance - army.distance));
+          this.bossView.hit(e.damage, bossDelay);
+          this.shots.fire(e.shots, e.x, this.bossView.sceneZ, 2, e.destroyed);
           break;
+        }
       }
     }
     for (const c of level.contacts) {
@@ -94,12 +97,8 @@ export class LevelScene {
       if (c.lost > 0) this.lossEffect = CONTACT_PLUS_LABEL;
     }
     for (const b of level.bounces) if (b.lost > 0) this.lossEffect = LOSS_EFFECT_TIME;
-    for (const s of level.strikes) {
-      if (s.killed === 0) continue;
-      this.strikeText = `−${s.killed}`;
-      this.strikeSince = 0;
-      this.lossEffect = LOSS_EFFECT_TIME;
-    }
+    // Boss strike: the boss slams, the soldiers fall when its shock wave arrives.
+    for (const s of level.strikes) this.bossView.strike(s.killed, army.distance);
   }
 
   /**
@@ -113,11 +112,17 @@ export class LevelScene {
     this.gateView.update(army.distance, time);
     this.crateView.update(dt, crates, army.distance, time, labelScale);
     this.enemyView.update(dt, level.field.enemies, army.distance, army.x, time, labelScale);
-    this.targetView.update(dt, army.distance, labelScale);
+    const fight = level.fight;
+    this.bossView.update(dt, army.distance, fight?.status === 'fighting' ? fight.nextStrikeIn : Infinity, labelScale);
     this.lossEffect = Math.max(0, this.lossEffect - dt);
 
-    // Boss strike: the soldiers fall at once, a "−N" rises above the army
-    // (placeholder until the boss view with its slam, #17).
+    // The strike's shock wave reached the army: its soldiers fall, a "−N" rises.
+    const struck = this.bossView.takeArrival();
+    if (struck > 0) {
+      this.strikeText = `−${struck}`;
+      this.strikeSince = 0;
+      this.lossEffect = LOSS_EFFECT_TIME;
+    }
     this.strikeSince += dt;
     if (this.strikeSince < LOSS_EFFECT_TIME) {
       const k = this.strikeSince / LOSS_EFFECT_TIME;
@@ -139,10 +144,15 @@ export class LevelScene {
 
   /**
    * Army size to show: the logic's count without crate bonuses still in
-   * flight, plus soldiers whose contact loss is still being played out.
+   * flight, plus soldiers whose contact loss is still being played out or
+   * whom a boss strike's shock wave has not reached yet.
    */
   shownCount(): number {
-    return Math.max(0, this.level.army.count - this.hiddenBonus) + this.enemyView.armyContactPending();
+    return (
+      Math.max(0, this.level.army.count - this.hiddenBonus) +
+      this.enemyView.armyContactPending() +
+      this.bossView.armyStrikePending()
+    );
   }
 
   /**
@@ -153,8 +163,9 @@ export class LevelScene {
     return (
       this.hiddenBonus === 0 &&
       this.enemyView.armyContactPending() === 0 &&
+      this.bossView.armyStrikePending() === 0 &&
       this.lossEffect === 0 &&
-      (this.level.boss.hp > 0 || this.targetView.shownGone)
+      (this.level.boss.hp > 0 || this.bossView.shownGone)
     );
   }
 

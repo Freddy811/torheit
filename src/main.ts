@@ -78,6 +78,7 @@ function loadLevel(): void {
   stage.scene.add(scene.group);
   steering.x = 0;
   steering.targetX = 0;
+  camera.cancelSweep();
 }
 
 // Formation (#14): the army centre may go as far as its formation stays on the bridge.
@@ -132,7 +133,10 @@ function frame(now: number): void {
     stepSteering(steering, dt, steeringConfig);
     stepLevel(level, dt, steering.x);
     scene.handle(time);
-    if (level.enteredFinale) enterFinale(flow);
+    if (level.enteredFinale) {
+      enterFinale(flow);
+      camera.sweepTo(level.boss.x, scene.bossView.sceneZ); // a look at the boss and back (#17)
+    }
     if (level.outcome !== null) endLevel(flow, level.outcome, level.army.count);
     // The result waits until the last shots, a contact fight or a "−N" have played out.
     updateFlow(flow, dt, scene.settled());

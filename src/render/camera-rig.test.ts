@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_FIGURES } from '../logic/formation.ts';
 import { FORMATION_SPACING } from './army-view.ts';
-import { BASE_AHEAD, BASE_BACK, BASE_HEIGHT, MAX_ZOOM, armyZoom, cameraPose, damp, zoomForArmy } from './camera-rig.ts';
+import {
+  BASE_AHEAD,
+  BASE_BACK,
+  BASE_HEIGHT,
+  BOSS_SIDE,
+  MAX_ZOOM,
+  armyZoom,
+  blendPose,
+  bossPose,
+  cameraPose,
+  damp,
+  zoomForArmy,
+} from './camera-rig.ts';
 
 describe('armyZoom / zoomForArmy', () => {
   it('stays at 1 for a small army', () => {
@@ -80,5 +92,40 @@ describe('cameraPose', () => {
     expect(pose.y).toBeCloseTo(BASE_HEIGHT * 2.5);
     expect(pose.z).toBeCloseTo(BASE_BACK * 2.5);
     expect(Math.atan2(pose.y, pose.z)).toBeCloseTo(angle1);
+  });
+});
+
+describe('bossPose / blendPose', () => {
+  const army = { x: 0, y: 0, z: 0, lookX: 0, lookY: 0, lookZ: 0 };
+  const boss = { x: 0, y: 0, z: 0, lookX: 0, lookY: 0, lookZ: 0 };
+  const out = { x: 0, y: 0, z: 0, lookX: 0, lookY: 0, lookZ: 0 };
+
+  it('looks at the boss from the side, ahead of the army', () => {
+    bossPose(0.5, -100, 0, -118, boss);
+    expect(boss.x).toBeCloseTo(0.5 + BOSS_SIDE);
+    expect(boss.x).toBeGreaterThan(3.5); // beside the 7-wide bridge
+    expect(boss.z).toBeLessThan(-100); // ahead of the army
+    expect(boss.z).toBeGreaterThan(-118); // short of the boss
+    expect(boss.y).toBeLessThan(BASE_HEIGHT); // lower than the run camera
+    expect(boss.lookZ).toBe(-118);
+    expect(boss.lookX).toBe(0);
+  });
+
+  it('blends from the run pose to the boss pose', () => {
+    cameraPose(0, -100, 1, army);
+    bossPose(0, -100, 0, -118, boss);
+    expect(blendPose(army, boss, 0, out)).toEqual(army);
+    expect(blendPose(army, boss, 1, out)).toEqual(boss);
+    blendPose(army, boss, 0.5, out);
+    expect(out.x).toBeCloseTo((army.x + boss.x) / 2);
+    expect(out.lookZ).toBeCloseTo((army.lookZ + boss.lookZ) / 2);
+  });
+
+  it('can blend in place', () => {
+    cameraPose(0, -100, 1, army);
+    bossPose(0, -100, 0, -118, boss);
+    const copy = { ...army };
+    blendPose(army, boss, 0.25, army);
+    expect(army.y).toBeCloseTo(copy.y + (boss.y - copy.y) * 0.25);
   });
 });
