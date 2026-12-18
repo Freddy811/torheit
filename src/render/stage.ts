@@ -4,6 +4,7 @@ import * as THREE from 'three';
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
+  readonly fog: THREE.Fog;
   readonly camera = new THREE.PerspectiveCamera(50, 9 / 16, 0.1, 200);
   private readonly resizeObserver: ResizeObserver;
 
@@ -15,7 +16,8 @@ export class Stage {
 
     const sky = new THREE.Color('#9fd3ff');
     this.scene.background = sky;
-    this.scene.fog = new THREE.Fog(sky, 40, 90);
+    this.fog = new THREE.Fog(sky, 40, 90);
+    this.scene.fog = this.fog;
 
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#7a8fb0', 1.6));
     const sun = new THREE.DirectionalLight('#ffffff', 1.8);
