@@ -1,17 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { LEVEL_BOSSES, LEVELS } from './levels.ts';
-import { START_ARMY } from './logic/game-flow.ts';
+import { LEVELS } from './levels.ts';
+import type { Level } from './logic/level-format.ts';
 import { createLevelRun, stepLevel } from './logic/level-run.ts';
-import type { Track } from './logic/track.ts';
-import { trackGatePairs } from './logic/track.ts';
+import { trackCrates, trackEnemies, trackGatePairs } from './logic/track.ts';
 
 const DT = 1 / 60;
 const CONFIG = { speed: 6, margin: 0.25, spacing: 0.55, maxHalfWidth: 2.2, enemyHoming: 2.5 };
 
-/** Plays a level from START_ARMY, taking gate pair i on side `sides[i]`. */
-function play(track: Track, index: number, sides: number[]): { outcome: string | null; army: number } {
-  const level = createLevelRun(track, START_ARMY, 'pistol', LEVEL_BOSSES[index]!, CONFIG);
-  const pairs = trackGatePairs(track);
+/** Plays a level from its start army, taking gate pair i on side `sides[i]`. */
+function play(data: Level, sides: number[]): { outcome: string | null; army: number } {
+  const level = createLevelRun(data.track, data.startArmy, 'pistol', data.boss, CONFIG);
+  const pairs = trackGatePairs(data.track);
   for (let f = 0; f < 60 * 120 && level.outcome === null; f++) {
     // Steer towards the side of the next gate pair (or the centre after the last).
     const next = pairs.findIndex((p) => p.distance >= level.army.distance);
@@ -28,9 +27,9 @@ function allRoutes(n: number): number[][] {
 }
 
 describe('test levels', () => {
-  LEVELS.forEach((track, index) => {
-    it(`level ${index + 1} can be won from a start army of ${START_ARMY} and can be lost`, () => {
-      const results = allRoutes(trackGatePairs(track).length).map((sides) => play(track, index, sides));
+  LEVELS.forEach((level) => {
+    it(`${level.name} can be won from a start army of ${level.startArmy} and can be lost`, () => {
+      const results = allRoutes(trackGatePairs(level.track).length).map((sides) => play(level, sides));
       const wins = results.filter((r) => r.outcome === 'victory');
       expect(results.every((r) => r.outcome !== null)).toBe(true);
       expect(wins.length).toBeGreaterThan(0);
@@ -39,8 +38,22 @@ describe('test levels', () => {
   });
 });
 
-it('every test level has a boss, every crate and group is on its track', () => {
-  expect(LEVEL_BOSSES).toHaveLength(LEVELS.length);
-  // (level() files anything past the last section into the last one)
-  expect(LEVELS.map((t) => t.sections.reduce((n, s) => n + (s.enemies?.length ?? 0) + (s.crates?.length ?? 0), 0))).toEqual([4, 5, 5]);
+it('the converted test levels keep the gates, crates, groups and bosses of the former ones', () => {
+  expect(LEVELS.map((l) => trackGatePairs(l.track).map((p) => p.distance))).toEqual([
+    [30, 90, 150, 210, 270],
+    [25, 85, 145, 205],
+    [30, 90, 150, 210, 270, 330],
+  ]);
+  expect(LEVELS.map((l) => trackCrates(l.track).map((c) => c.z))).toEqual([[45, 125], [70, 160], [50, 175]]);
+  expect(LEVELS.map((l) => trackEnemies(l.track).map((g) => g.z))).toEqual([
+    [130, 175],
+    [150, 200, 330],
+    [120, 240, 350],
+  ]);
+  expect(LEVELS.map((l) => [l.boss.hp, l.boss.strikeInterval])).toEqual([
+    [300, 2],
+    [500, 2],
+    [800, 1.5],
+  ]);
+  expect(LEVELS.every((l) => l.startArmy === 1 && l.track.width === 7)).toBe(true);
 });

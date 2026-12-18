@@ -1,6 +1,6 @@
 import { SteerInput } from './input/steer-input.ts';
 import { LevelScene } from './level-scene.ts';
-import { LEVEL_BOSSES, LEVELS } from './levels.ts';
+import { LEVELS } from './levels.ts';
 import { frameDt } from './logic/frame-dt.ts';
 import {
   START_ARMY,
@@ -63,7 +63,9 @@ if (levelParam >= 1) flow.level = Math.min(levelParam, LEVELS.length) - 1;
 // The level being played: logic (LevelRun) and its views (LevelScene), built
 // anew for every level and restart.
 function createLevel(): LevelRun {
-  return createLevelRun(LEVELS[flow.level]!, flow.startArmy, START_WEAPON, LEVEL_BOSSES[flow.level]!, LEVEL_CONFIG);
+  const data = LEVELS[flow.level]!;
+  if (!params.has('army')) flow.startArmy = data.startArmy; // ?army=N overrides the level's start army
+  return createLevelRun(data.track, flow.startArmy, START_WEAPON, data.boss, LEVEL_CONFIG);
 }
 let level = createLevel();
 let scene = new LevelScene(level, labels);
