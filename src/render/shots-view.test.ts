@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHOT_POOL_SIZE, ShotsView } from './shots-view.ts';
+import { SHOT_POOL_SIZE, ShotsView, shotFlightTime } from './shots-view.ts';
 
 const DT = 1 / 60;
 
@@ -50,5 +50,23 @@ describe('ShotsView', () => {
     view.clear();
     view.update(DT, 'pistol', 10, 0, 0);
     expect(view.mesh.count).toBe(0);
+  });
+});
+
+describe('ShotsView final shot', () => {
+  it('spawns the final tracer at once and lands it after shotFlightTime', () => {
+    const view = new ShotsView();
+    view.fire(1, 0, -20, 1); // uses the cooldown slot
+    view.update(DT, 'pistol', 12, 0, 0);
+    expect(view.mesh.count).toBe(1);
+    view.fire(5, 0, -20, 1, true);
+    view.update(DT, 'pistol', 12, 0, 0);
+    expect(view.mesh.count).toBe(2); // despite the pistol's rate cap
+    const frames = Math.ceil(shotFlightTime('pistol', 20) / DT);
+    for (let f = 1; f < frames - 1; f++) view.update(DT, 'pistol', 12, 0, 0);
+    expect(view.mesh.count).toBeGreaterThan(0);
+    view.update(DT, 'pistol', 12, 0, 0);
+    view.update(DT, 'pistol', 12, 0, 0);
+    expect(view.mesh.count).toBe(0); // no more tracers after the final one
   });
 });

@@ -36,7 +36,7 @@ const GATE_PAIRS: GatePair[] = [
   { distance: 210, left: { op: 'div', value: 4 }, right: { op: 'mul', value: 2 } },
   { distance: 270, left: { op: 'mul', value: 5 }, right: { op: 'sub', value: 20 } },
 ];
-// Crates to shoot at (#10), plain cubes until the crate view (#12).
+// Crates to shoot at (#10), drawn with HP number and content (#12).
 const CRATES: Crate[] = [
   { z: 55, x: 0, width: 1.6, hp: 60, content: { kind: 'weapon', weapon: 'machineGun' } },
   { z: 125, x: 0, width: 1.6, hp: 200, content: { kind: 'soldiers', amount: 10 } },
@@ -66,8 +66,8 @@ let run = startRun();
 stage.scene.add(new Track(level).group);
 const camera = new CameraRig(stage.camera, stage.fog, FORMATION_SPACING, run.army.count);
 
-// Auto-shooting at the crates; ?mg starts with the machine gun.
-const shooting = new ShootingDemo(trackCrates(level), params.has('mg') ? 'machineGun' : 'pistol');
+// Auto-shooting at the crates (#10, #12); ?mg starts with the machine gun.
+const shooting = new ShootingDemo(trackCrates(level), params.has('mg') ? 'machineGun' : 'pistol', labels);
 stage.scene.add(shooting.group);
 
 const steeringConfig: SteeringConfig = { halfWidth: lateralLimit(level, ARMY_MARGIN), responsiveness: 8 };
@@ -94,16 +94,17 @@ function frame(now: number): void {
   gateRun.count = run.army.count;
   gates.handle(updateGatePairs(GATE_PAIRS, gateRun, before, run.army.distance, run.army.x), time);
   run.army.count = gateRun.count;
-  shooting.update(dt, run);
+  labels.begin(); // crates (#12) add their numbers during shooting.update
+  shooting.update(dt, run, time, camera.zoom);
   if (run.finished || gateRun.defeated || run.army.count === 0) run = startRun();
 
   // Logic runs forward along +distance; the scene runs towards −z.
   const armyZ = -run.army.distance;
 
-  army.update(run.army.count, run.army.x, armyZ, time);
-  labels.begin();
+  const shownCount = shooting.shownCount(run.army.count); // crate bonus shows with the burst
+  army.update(shownCount, run.army.x, armyZ, time);
   gates.update(run.army.distance, time);
-  labels.add(String(run.army.count), run.army.x, 1.7 * camera.zoom, armyZ, 0.9 * camera.zoom);
+  labels.add(String(shownCount), run.army.x, 1.7 * camera.zoom, armyZ, 0.9 * camera.zoom);
   labels.end();
 
   camera.update(dt, run.army.count, run.army.x, armyZ);

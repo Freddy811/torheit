@@ -29,6 +29,14 @@ const STYLES: Readonly<Record<WeaponId, TracerStyle>> = {
 /** Fixed pool size: enough for the machine gun's stream over the full range. */
 export const SHOT_POOL_SIZE = 64;
 
+/**
+ * Seconds a tracer of `weapon` needs for a path of `distance` track units.
+ * Views use it to delay what they show until the shots land (`ImpactDelay`).
+ */
+export function shotFlightTime(weapon: WeaponId, distance: number): number {
+  return Math.max(0.5, distance) / STYLES[weapon].speed;
+}
+
 /** Height at which shots leave the figures and hit the target. */
 const MUZZLE_Y = 0.55;
 const TARGET_Y = 0.6;
@@ -64,6 +72,10 @@ export class ShotsView {
   private targetX = 0;
   private targetZ = 0;
   private targetSpread = 0;
+  /** A final shot waits to be spawned (see `fire`), and where it goes. */
+  private finalPending = false;
+  private finalX = 0;
+  private finalZ = 0;
 
   private readonly dummy = new THREE.Object3D();
   private readonly offset = { x: 0, z: 0 };
@@ -81,8 +93,21 @@ export class ShotsView {
   /**
    * Reports shots the logic fired this step at a target (from a `HitEvent`):
    * scene position `x`/`z`, lateral `spread` of the target.
+   *
+   * `final` marks the shots that destroyed the target: one tracer is then
+   * spawned in the next `update` regardless of the visible rate, from the
+   * army centre straight at (x, z), so it lands exactly after
+   * `shotFlightTime(weapon, distance from army centre)`, when the views show
+   * the target bursting. No further tracers go to that target.
    */
-  fire(shots: number, targetX: number, targetZ: number, spread: number): void {
+  fire(shots: number, targetX: number, targetZ: number, spread: number, final = false): void {
+    if (final) {
+      this.finalPending = true;
+      this.finalX = targetX;
+      this.finalZ = targetZ;
+      this.pending = 0;
+      return;
+    }
     // A small backlog only: once the target is gone, just a few more tracers fly.
     this.pending = Math.min(this.pending + shots, 3);
     this.targetX = targetX;
@@ -101,12 +126,21 @@ export class ShotsView {
 
     this.cooldown = Math.max(this.cooldown - dt, -interval);
     const figures = visibleFigures(armyCount);
+    if (this.finalPending && figures > 0) {
+      this.finalPending = false;
+      this.spawn(weapon, armyX, armyZ, this.finalX, this.finalZ);
+    }
     while (this.pending >= 1 && this.cooldown <= 0 && figures > 0) {
       this.pending -= 1;
       this.cooldown += interval;
-      this.spawn(weapon, figures, armyX, armyZ);
+      formationOffset(Math.floor(this.random() * figures), FORMATION_SPACING, this.offset);
+      const tx = this.targetX + (this.random() - 0.5) * this.targetSpread;
+      this.spawn(weapon, armyX + this.offset.x, armyZ + this.offset.z, tx, this.targetZ);
     }
-    if (figures === 0) this.pending = 0;
+    if (figures === 0) {
+      this.pending = 0;
+      this.finalPending = false;
+    }
 
     let i = 0;
     while (i < this.active) {
@@ -127,25 +161,22 @@ export class ShotsView {
   clear(): void {
     this.active = 0;
     this.pending = 0;
+    this.finalPending = false;
     this.cooldown = 0;
     this.mesh.count = 0;
   }
 
-  private spawn(weapon: WeaponId, figures: number, armyX: number, armyZ: number): void {
+  /** Starts a tracer from (fx, fz) to (tx, tz), scene coordinates. */
+  private spawn(weapon: WeaponId, fx: number, fz: number, tx: number, tz: number): void {
     if (this.active === SHOT_POOL_SIZE) return; // pool full: shot stays invisible, damage is unaffected
     const i = this.active++;
-    formationOffset(Math.floor(this.random() * figures), FORMATION_SPACING, this.offset);
-    const fx = armyX + this.offset.x;
-    const fz = armyZ + this.offset.z;
-    const tx = this.targetX + (this.random() - 0.5) * this.targetSpread;
-    const tz = this.targetZ;
     this.fromX[i] = fx;
     this.fromZ[i] = fz;
     this.toX[i] = tx;
     this.toZ[i] = tz;
     this.progress[i] = 0;
     const style = STYLES[weapon];
-    this.rate[i] = style.speed / Math.max(0.5, Math.hypot(tx - fx, tz - fz));
+    this.rate[i] = 1 / shotFlightTime(weapon, Math.hypot(tx - fx, tz - fz));
     this.style[i] = weapon === 'pistol' ? 0 : 1;
     this.mesh.setColorAt(i, style.color);
   }
