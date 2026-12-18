@@ -19,7 +19,8 @@ export interface SteeringConfig {
   responsiveness: number;
 }
 
-export function clampToTrack(x: number, config: SteeringConfig): number {
+/** Keeps a lateral position within [-halfWidth, halfWidth]. */
+export function clampToTrack(x: number, config: Pick<SteeringConfig, 'halfWidth'>): number {
   return Math.min(config.halfWidth, Math.max(-config.halfWidth, x));
 }
 

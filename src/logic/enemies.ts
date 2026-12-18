@@ -112,7 +112,7 @@ export interface Encounter {
 }
 
 export interface EncounterConfig {
-  /** Forward position of the army centre this frame. */
+  /** Forward position of the army centre this frame: `Army.distance` (army.ts). */
   armyZ: number;
   /** Damage per shot of the current weapon. */
   damage: number;
