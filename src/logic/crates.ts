@@ -9,6 +9,8 @@
  * Pure logic: no DOM, no Three.js. All functions return new objects.
  */
 
+import type { Army } from './army.ts';
+import { armyHits, type TrackRect } from './collision.ts';
 import type { WeaponId } from './weapons.ts';
 
 /** What a crate releases when it bursts. MVP: machine gun or soldier bonus. */
@@ -46,7 +48,7 @@ export interface CrateState {
 
 /** The part of the army a crate cares about. */
 export interface CrateArmy {
-  readonly count: number;
+  readonly count: Army['count'];
   readonly weapon: WeaponId;
 }
 
@@ -133,6 +135,22 @@ export function contactCrate(state: CrateState, army: CrateArmy): CrateContactRe
     lost,
     defeated: count === 0,
   };
+}
+
+/**
+ * Ground rectangle of a crate for collision. Crates are square: as deep as
+ * they are wide.
+ */
+export function crateRect(crate: Crate): TrackRect {
+  return { x: crate.x, distance: crate.z, width: crate.width, depth: crate.width };
+}
+
+/**
+ * True if the army (centre and width, see `armyWidth`) runs into a crate that
+ * is still standing. Call `contactCrate` then.
+ */
+export function touchesCrate(state: CrateState, army: Pick<Army, 'x' | 'distance'>, armyWidth: number): boolean {
+  return state.status === 'standing' && armyHits(army, armyWidth, crateRect(state.crate));
 }
 
 /** Number shown on the crate: remaining HP, rounded up so it reads 0 only when burst. */

@@ -4,8 +4,10 @@ import {
   bounceLoss,
   contactCrate,
   crateLabel,
+  crateRect,
   createCrateState,
   hitCrate,
+  touchesCrate,
   type Crate,
   type CrateArmy,
   type CrateState,
@@ -206,5 +208,21 @@ describe('contactCrate – bounce', () => {
     const r = contactCrate(createCrateState(mgCrate()), army(16));
     expect(r.army.count).toBe(1);
     expect(r.defeated).toBe(false);
+  });
+});
+
+describe('crate collision', () => {
+  it('the army touches a standing crate in its lane', () => {
+    const state = createCrateState(mgCrate()); // x 0, z 40, width 2
+    expect(touchesCrate(state, { x: 0, distance: 38.5 }, 1)).toBe(true);
+    expect(touchesCrate(state, { x: 0, distance: 38 }, 1)).toBe(false);
+    expect(touchesCrate(state, { x: 2, distance: 40 }, 1)).toBe(false);
+    expect(crateRect(state.crate)).toEqual({ x: 0, distance: 40, width: 2, depth: 2 });
+  });
+
+  it('a crate that is gone is not touched', () => {
+    const army: CrateArmy = { count: 10, weapon: 'pistol' };
+    const gone = contactCrate(createCrateState(mgCrate()), army).state;
+    expect(touchesCrate(gone, { x: 0, distance: 40 }, 1)).toBe(false);
   });
 });

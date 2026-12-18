@@ -14,12 +14,23 @@ export function visibleFigures(armySize: number): number {
   return Math.min(Math.max(0, Math.floor(armySize)), MAX_FIGURES);
 }
 
+const RADIUS_FACTOR = 0.6;
+
+/**
+ * Distance of the outermost drawn figure from the army centre, i.e. the
+ * radius of the formation for this army size. 0 for 0 or 1 soldiers.
+ */
+export function formationRadius(armySize: number, spacing: number): number {
+  const n = visibleFigures(armySize);
+  return n === 0 ? 0 : spacing * Math.sqrt(n - 1) * RADIUS_FACTOR;
+}
+
 /**
  * Writes the offset of figure i (relative to the army centre) into out.
  * spacing is roughly the distance between neighbours.
  */
 export function formationOffset(i: number, spacing: number, out: { x: number; z: number }): void {
-  const r = spacing * Math.sqrt(i) * 0.6;
+  const r = spacing * Math.sqrt(i) * RADIUS_FACTOR;
   const a = i * GOLDEN_ANGLE;
   out.x = Math.cos(a) * r;
   out.z = Math.sin(a) * r;
