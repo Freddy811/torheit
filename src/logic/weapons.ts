@@ -68,7 +68,11 @@ export function switchWeapon(armament: Armament, weapon: WeaponId): void {
   armament.weapon = weapon;
 }
 
-/** Anything else with a forward position and HP, e.g. the boss (#16). */
+/**
+ * Anything else with a forward position and HP, e.g. the boss (`Boss` in
+ * boss.ts). The boss fight itself runs in `stepFinale` (boss.ts); here the
+ * boss is only a target that can be shot during the approach.
+ */
 export interface HpTarget {
   readonly z: number;
   readonly x: number;
