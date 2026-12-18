@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAX_FIGURES, formationOffset, visibleFigures } from '../logic/formation.ts';
 
-const SPACING = 0.55;
+/** Distance between neighbouring figures in the formation. */
+export const FORMATION_SPACING = 0.55;
 
 /** Low-poly figure without a face: body, head and two legs, merged into one geometry. */
 function createFigureGeometry(): THREE.BufferGeometry {
@@ -38,7 +39,7 @@ export class ArmyView {
     const n = visibleFigures(armySize);
     this.mesh.count = n;
     for (let i = 0; i < n; i++) {
-      formationOffset(i, SPACING, this.offset);
+      formationOffset(i, FORMATION_SPACING, this.offset);
       const phase = time * 12 + i * 1.7;
       this.dummy.position.set(x + this.offset.x, Math.abs(Math.sin(phase)) * 0.08, z + this.offset.z);
       this.dummy.rotation.set(-0.15, 0, Math.sin(phase) * 0.08);
