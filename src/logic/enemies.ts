@@ -1,0 +1,168 @@
+/**
+ * Enemy groups (GDD "Mechaniken > Gegnerhorden").
+ *
+ * A group walks towards the army, loses one enemy per hit on the way and,
+ * on contact, trades soldiers 1:1 with the army. Pure logic: no DOM, no
+ * Three.js. Like the army, a group is just a number plus a position.
+ *
+ * Coordinates: z grows in the army's running direction, so an enemy group
+ * moving towards the army decreases its z. Weapons are not defined here:
+ * damage and fire rate are passed in by the caller.
+ */
+
+/** HP of a standard enemy: one hit kills it. */
+export const STANDARD_ENEMY_HP = 1;
+
+export interface EnemyGroup {
+  /** Enemies still alive. Shown above the group. Non-negative integer. */
+  count: number;
+  /** Forward position on the track. */
+  z: number;
+  /** Lateral position on the track. */
+  x: number;
+  /** Walking speed towards the army in units/s (z decreases by speed·dt). */
+  speed: number;
+  /** HP of each enemy in the group. */
+  hp: number;
+  /** Damage already dealt to the front enemy, always < hp. */
+  frontDamage: number;
+}
+
+export interface EnemyGroupInit {
+  count: number;
+  z: number;
+  x?: number;
+  speed: number;
+  hp?: number;
+}
+
+export function createEnemyGroup(init: EnemyGroupInit): EnemyGroup {
+  assertCount(init.count, 'count');
+  const hp = init.hp ?? STANDARD_ENEMY_HP;
+  if (!(hp > 0)) throw new RangeError(`hp must be positive, got ${hp}`);
+  if (!(init.speed >= 0)) throw new RangeError(`speed must be non-negative, got ${init.speed}`);
+  return { count: init.count, z: init.z, x: init.x ?? 0, speed: init.speed, hp, frontDamage: 0 };
+}
+
+/** Moves the group towards the army by dt seconds. */
+export function moveEnemyGroup(group: EnemyGroup, dt: number): void {
+  if (group.count > 0) group.z -= group.speed * dt;
+}
+
+/**
+ * Applies `hits` hits of `damage` each to the group, front enemy first.
+ * Damage does not spill over: one hit damages one enemy at most.
+ * Returns the number of enemies killed.
+ */
+export function applyHits(group: EnemyGroup, hits: number, damage = 1): number {
+  assertCount(hits, 'hits');
+  if (!(damage > 0)) throw new RangeError(`damage must be positive, got ${damage}`);
+  if (hits === 0 || group.count === 0) return 0;
+
+  const hitsPerKill = Math.ceil(group.hp / damage);
+  const hitsForFront = Math.ceil((group.hp - group.frontDamage) / damage);
+
+  if (hits < hitsForFront) {
+    group.frontDamage += hits * damage;
+    return 0;
+  }
+
+  const rest = hits - hitsForFront;
+  const killed = Math.min(group.count, 1 + Math.floor(rest / hitsPerKill));
+  group.count -= killed;
+  group.frontDamage = group.count === 0 ? 0 : (rest % hitsPerKill) * damage;
+  return killed;
+}
+
+/** True once the group has reached the army (and still has enemies). */
+export function isInContact(group: EnemyGroup, armyZ: number, contactDistance: number): boolean {
+  return group.count > 0 && group.z - armyZ <= contactDistance;
+}
+
+export interface ContactResult {
+  /** Army size after the fight. */
+  army: number;
+  /** Enemies left after the fight. */
+  enemies: number;
+  /** Soldiers lost, equal to enemies lost: min(army, enemies). */
+  lost: number;
+}
+
+/** 1:1 fight on contact: both sides lose min(army, enemies). */
+export function resolveContact(army: number, enemies: number): ContactResult {
+  assertCount(army, 'army');
+  assertCount(enemies, 'enemies');
+  const lost = Math.min(army, enemies);
+  return { army: army - lost, enemies: enemies - lost, lost };
+}
+
+/** The level is lost as soon as the army drops to 0. */
+export function isDefeated(army: number): boolean {
+  return army <= 0;
+}
+
+/** One running encounter between the army and a single enemy group. */
+export interface Encounter {
+  army: number;
+  group: EnemyGroup;
+  /** Fractional shots carried over between steps. */
+  shotCarry: number;
+  /** Set once the contact fight has happened. */
+  resolved: boolean;
+}
+
+export interface EncounterConfig {
+  /** Forward position of the army centre this frame. */
+  armyZ: number;
+  /** Damage per shot of the current weapon. */
+  damage: number;
+  /** Shots per second per soldier of the current weapon. */
+  fireRate: number;
+  /** The army only hits groups closer than this. */
+  range: number;
+  /** Distance at which the groups clash. */
+  contactDistance: number;
+}
+
+export function createEncounter(army: number, group: EnemyGroup): Encounter {
+  assertCount(army, 'army');
+  return { army, group, shotCarry: 0, resolved: false };
+}
+
+/**
+ * Advances the encounter by dt seconds: the group walks, the army shoots
+ * at it while it is in range, and on contact both sides fall 1:1.
+ */
+export function stepEncounter(enc: Encounter, dt: number, config: EncounterConfig): void {
+  if (enc.resolved) return;
+  const { group } = enc;
+
+  moveEnemyGroup(group, dt);
+
+  const distance = group.z - config.armyZ;
+  if (group.count > 0 && distance <= config.range && enc.army > 0) {
+    enc.shotCarry += enc.army * config.fireRate * dt;
+    const shots = Math.floor(enc.shotCarry);
+    enc.shotCarry -= shots;
+    applyHits(group, shots, config.damage);
+  }
+
+  if (group.count === 0) {
+    enc.resolved = true;
+    return;
+  }
+
+  if (isInContact(group, config.armyZ, config.contactDistance)) {
+    const result = resolveContact(enc.army, group.count);
+    enc.army = result.army;
+    group.count = result.enemies;
+    group.frontDamage = 0;
+    enc.resolved = true;
+  }
+}
+
+function assertCount(n: number, name: string): void {
+  if (!Number.isInteger(n) || n < 0) {
+    throw new RangeError(`${name} must be a non-negative integer, got ${n}`);
+  }
+}

@@ -1,0 +1,156 @@
+import { describe, expect, it } from 'vitest';
+import {
+  STANDARD_ENEMY_HP,
+  applyHits,
+  createEncounter,
+  createEnemyGroup,
+  isDefeated,
+  isInContact,
+  moveEnemyGroup,
+  resolveContact,
+  stepEncounter,
+  type EncounterConfig,
+} from './enemies.ts';
+
+describe('createEnemyGroup', () => {
+  it('has count, position and speed; standard enemies have 1 HP', () => {
+    const g = createEnemyGroup({ count: 30, z: 100, x: 2, speed: 5 });
+    expect(g).toMatchObject({ count: 30, z: 100, x: 2, speed: 5, hp: STANDARD_ENEMY_HP });
+    expect(STANDARD_ENEMY_HP).toBe(1);
+  });
+
+  it('rejects invalid values', () => {
+    expect(() => createEnemyGroup({ count: -1, z: 0, speed: 1 })).toThrow(RangeError);
+    expect(() => createEnemyGroup({ count: 1.5, z: 0, speed: 1 })).toThrow(RangeError);
+    expect(() => createEnemyGroup({ count: 1, z: 0, speed: -1 })).toThrow(RangeError);
+    expect(() => createEnemyGroup({ count: 1, z: 0, speed: 1, hp: 0 })).toThrow(RangeError);
+  });
+});
+
+describe('moveEnemyGroup', () => {
+  it('walks against the running direction', () => {
+    const g = createEnemyGroup({ count: 5, z: 100, speed: 8 });
+    moveEnemyGroup(g, 0.5);
+    expect(g.z).toBe(96);
+  });
+
+  it('a wiped-out group stops', () => {
+    const g = createEnemyGroup({ count: 0, z: 100, speed: 8 });
+    moveEnemyGroup(g, 1);
+    expect(g.z).toBe(100);
+  });
+});
+
+describe('applyHits', () => {
+  it('each hit kills one standard enemy', () => {
+    const g = createEnemyGroup({ count: 30, z: 0, speed: 1 });
+    expect(applyHits(g, 12)).toBe(12);
+    expect(g.count).toBe(18);
+  });
+
+  it('higher damage does not spill over to the next enemy', () => {
+    const g = createEnemyGroup({ count: 30, z: 0, speed: 1 });
+    expect(applyHits(g, 5, 3)).toBe(5);
+    expect(g.count).toBe(25);
+  });
+
+  it('never kills more than the group has', () => {
+    const g = createEnemyGroup({ count: 4, z: 0, speed: 1 });
+    expect(applyHits(g, 100)).toBe(4);
+    expect(g.count).toBe(0);
+  });
+
+  it('tougher enemies keep partial damage between calls', () => {
+    const g = createEnemyGroup({ count: 3, z: 0, speed: 1, hp: 5 });
+    expect(applyHits(g, 3)).toBe(0);
+    expect(g.frontDamage).toBe(3);
+    expect(applyHits(g, 2)).toBe(1);
+    expect(applyHits(g, 7)).toBe(1);
+    expect(g).toMatchObject({ count: 1, frontDamage: 2 });
+  });
+
+  it('zero hits change nothing', () => {
+    const g = createEnemyGroup({ count: 3, z: 0, speed: 1 });
+    expect(applyHits(g, 0)).toBe(0);
+    expect(g.count).toBe(3);
+  });
+});
+
+describe('contact', () => {
+  it('is reached at the contact distance', () => {
+    const g = createEnemyGroup({ count: 3, z: 11, speed: 1 });
+    expect(isInContact(g, 10, 0.5)).toBe(false);
+    g.z = 10.5;
+    expect(isInContact(g, 10, 0.5)).toBe(true);
+  });
+
+  it('both sides lose min(army, enemies)', () => {
+    expect(resolveContact(25, 18)).toEqual({ army: 7, enemies: 0, lost: 18 });
+    expect(resolveContact(10, 18)).toEqual({ army: 0, enemies: 8, lost: 10 });
+    expect(resolveContact(10, 10)).toEqual({ army: 0, enemies: 0, lost: 10 });
+  });
+
+  it('army 0 means defeat', () => {
+    expect(isDefeated(0)).toBe(true);
+    expect(isDefeated(1)).toBe(false);
+    expect(isDefeated(resolveContact(10, 18).army)).toBe(true);
+  });
+});
+
+describe('stepEncounter', () => {
+  // Group starts 10 ahead, walks 10/s; each step of 0.5 s moves it 5 closer.
+  const config: EncounterConfig = { armyZ: 0, damage: 1, fireRate: 2, range: 10, contactDistance: 0 };
+
+  it('group partly shot down before contact, rest fights 1:1', () => {
+    const enc = createEncounter(8, createEnemyGroup({ count: 20, z: 10, speed: 10 }));
+
+    stepEncounter(enc, 0.5, config); // 8 soldiers × 2/s × 0.5 s = 8 hits
+    expect(enc.group.count).toBe(12);
+    expect(enc.resolved).toBe(false);
+
+    stepEncounter(enc, 0.5, config); // 8 more hits → 4 left, then contact
+    expect(enc.resolved).toBe(true);
+    expect(enc.group.count).toBe(0);
+    expect(enc.army).toBe(4);
+    expect(isDefeated(enc.army)).toBe(false);
+  });
+
+  it('enough firepower kills the group before contact without losses', () => {
+    const enc = createEncounter(10, createEnemyGroup({ count: 20, z: 10, speed: 10 }));
+    stepEncounter(enc, 0.5, config);
+    stepEncounter(enc, 0.5, config);
+    expect(enc).toMatchObject({ army: 10, resolved: true });
+    expect(enc.group.count).toBe(0);
+  });
+
+  it('too small an army is wiped out → defeat', () => {
+    const enc = createEncounter(4, createEnemyGroup({ count: 20, z: 10, speed: 10 }));
+    stepEncounter(enc, 0.5, config); // 4 hits → 16
+    stepEncounter(enc, 0.5, config); // 4 hits → 12, contact 4 vs 12
+    expect(enc.army).toBe(0);
+    expect(enc.group.count).toBe(8);
+    expect(isDefeated(enc.army)).toBe(true);
+  });
+
+  it('does not shoot out of range', () => {
+    const enc = createEncounter(10, createEnemyGroup({ count: 20, z: 100, speed: 10 }));
+    stepEncounter(enc, 0.5, config);
+    expect(enc.group.count).toBe(20);
+  });
+
+  it('carries fractional shots over between frames', () => {
+    const enc = createEncounter(1, createEnemyGroup({ count: 20, z: 10, speed: 0 }));
+    stepEncounter(enc, 0.25, config); // half a shot
+    expect(enc.group.count).toBe(20);
+    for (let i = 0; i < 3; i++) stepEncounter(enc, 0.25, config); // 1 × 2/s × 1 s in total
+    expect(enc.group.count).toBe(18);
+  });
+
+  it('does nothing once resolved', () => {
+    const enc = createEncounter(8, createEnemyGroup({ count: 20, z: 10, speed: 10 }));
+    stepEncounter(enc, 1, config);
+    const snapshot = structuredClone(enc);
+    stepEncounter(enc, 1, config);
+    expect(enc).toEqual(snapshot);
+  });
+});
