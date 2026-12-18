@@ -1,6 +1,7 @@
 import { createArmy } from './logic/army.ts';
+import type { Crate } from './logic/crates.ts';
 import { stepSteering, type SteeringConfig, type SteeringState } from './logic/steering.ts';
-import { createTrackRun, lateralLimit, steerArmy, updateTrackRun, type Track as TrackData } from './logic/track.ts';
+import { createTrackRun, lateralLimit, steerArmy, trackCrates, updateTrackRun, type Track as TrackData } from './logic/track.ts';
 import { createGateRun, updateGatePairs, type GatePair } from './logic/gate-pairs.ts';
 import { SteerInput } from './input/steer-input.ts';
 import { ArmyView } from './render/army-view.ts';
@@ -9,10 +10,12 @@ import { GatesView } from './render/gates-view.ts';
 import { NumberLabels } from './render/number-label.ts';
 import { Stage } from './render/stage.ts';
 import { Track } from './render/track.ts';
+import { ShootingDemo } from './shooting-demo.ts';
 
 const TRACK_WIDTH = 7;
 const RUN_SPEED = 6; // track units per second
-const ARMY_SIZE = 12;
+const params = new URLSearchParams(location.search);
+const ARMY_SIZE = Math.max(0, Math.floor(Number(params.get('army')))) || 12; // ?army=300 for a big army
 const ARMY_MARGIN = 1; // keeps the formation on the bridge
 const MAX_DT = 1 / 20; // avoid huge jumps after a stalled tab
 
@@ -33,9 +36,18 @@ const GATE_PAIRS: GatePair[] = [
   { distance: 210, left: { op: 'div', value: 4 }, right: { op: 'mul', value: 2 } },
   { distance: 270, left: { op: 'mul', value: 5 }, right: { op: 'sub', value: 20 } },
 ];
+// Crates to shoot at (#10), plain cubes until the crate view (#12).
+const CRATES: Crate[] = [
+  { z: 55, x: 0, width: 1.6, hp: 60, content: { kind: 'weapon', weapon: 'machineGun' } },
+  { z: 125, x: 0, width: 1.6, hp: 200, content: { kind: 'soldiers', amount: 10 } },
+];
 const level: TrackData = {
   width: TRACK_WIDTH,
-  sections: GATE_PAIRS.map((gatePair) => ({ length: 60, gatePair })),
+  sections: GATE_PAIRS.map((gatePair, i) => ({
+    length: 60,
+    gatePair,
+    crates: CRATES.filter((c) => Math.floor(c.z / 60) === i),
+  })),
   finale: { length: 20 },
 };
 const labels = new NumberLabels();
@@ -49,6 +61,10 @@ const startRun = () => {
 };
 // -------------------------------------------------------------------------
 let run = startRun();
+
+// Auto-shooting at the crates; ?mg starts with the machine gun.
+const shooting = new ShootingDemo(trackCrates(level), params.has('mg') ? 'machineGun' : 'pistol');
+stage.scene.add(shooting.group);
 
 const steeringConfig: SteeringConfig = { halfWidth: lateralLimit(level, ARMY_MARGIN), responsiveness: 8 };
 const steering: SteeringState = { x: 0, targetX: 0 };
@@ -74,7 +90,8 @@ function frame(now: number): void {
   gateRun.count = run.army.count;
   gates.handle(updateGatePairs(GATE_PAIRS, gateRun, before, run.army.distance, run.army.x), time);
   run.army.count = gateRun.count;
-  if (run.finished || gateRun.defeated) run = startRun();
+  shooting.update(dt, run);
+  if (run.finished || gateRun.defeated || run.army.count === 0) run = startRun();
 
   // Logic runs forward along +distance; the scene runs towards −z.
   const armyZ = -run.army.distance;
