@@ -23,6 +23,7 @@ import { CameraRig } from './render/camera-rig.ts';
 import { FlowOverlay } from './render/flow-overlay.ts';
 import { FpsMeter } from './render/fps-meter.ts';
 import { NumberLabels } from './render/number-label.ts';
+import { ResultScreen } from './render/result-screen.ts';
 import { Stage } from './render/stage.ts';
 
 const EDGE_MARGIN = 0.25; // keeps the outer figures' bodies on the bridge
@@ -88,22 +89,19 @@ const camera = new CameraRig(stage.camera, stage.fog, FORMATION_SPACING, level.a
 
 // Flow controls: tap the overlay to start / continue, pause by button, P / Esc
 // or when the tab is hidden.
-const overlay = new FlowOverlay(
-  container,
-  () => {
-    if (flow.phase === 'start') startLevel(flow);
-    else if (flow.phase === 'paused') resume(flow);
-    else if (nextLevel(flow)) loadLevel();
-  },
-  () => pause(flow),
-);
+function proceed(): void {
+  if (flow.phase === 'start') startLevel(flow);
+  else if (flow.phase === 'paused') resume(flow);
+  else if (resultScreen.ready && nextLevel(flow)) loadLevel();
+}
+const overlay = new FlowOverlay(container, proceed, () => pause(flow));
+const resultScreen = new ResultScreen(container, proceed);
 window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyP' || e.code === 'Escape') {
     if (!pause(flow)) resume(flow);
-  } else if (e.code === 'Enter' || e.code === 'Space') {
-    if (flow.phase === 'start') startLevel(flow);
-    else if (flow.phase === 'paused') resume(flow);
-    else if (nextLevel(flow)) loadLevel();
+  } else if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
+    e.preventDefault(); // no button click or page scroll on top
+    proceed();
   }
 });
 document.addEventListener('visibilitychange', () => {
@@ -151,6 +149,7 @@ function frame(now: number): void {
 
   camera.update(dt, level.army.count, level.army.x, armyZ);
   overlay.sync(flow);
+  resultScreen.sync(flow, rawDt); // real time: the tap guard is about the player, not the game clock
 
   stage.render();
   fps?.tick(rawDt);
