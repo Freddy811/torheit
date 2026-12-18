@@ -1,0 +1,250 @@
+# Torheit – Game Design Document
+
+Dec 18, 2026 · @Frederik
+
+## Überblick
+
+Torheit ist das Spiel, das die Fake-Ads versprechen: Du führst eine wachsende Soldatenhorde durch Rechen-Tore, zerschießt Waffenkisten und überrollst am Ende eine Gegnerarmee. Die Mechanik ist bewusst simpel. Der Reiz liegt in schnellen Entscheidungen und riesigen Zahlen.
+
+Vorbild sind die Werbespots für Strategiespiele wie Last War oder Evony, in denen eine Mini-Spielszene gezeigt wird, die im echten Spiel kaum vorkommt. Torheit macht genau diese Szene zum ganzen Spiel. Der Name spielt auf die Tore und auf die oft absichtlich dummen Entscheidungen in den Ads an.
+
+| Eckdaten | Festlegung |
+| --- | --- |
+| Genre | Hyper-Casual-Runner mit Horden-Kampf |
+| Plattform | Browser (HTML5), Handy und Desktop |
+| Format | Hochformat 9:16, am Desktop mittig mit Rand |
+| Level-Dauer | 60–120 Sekunden |
+| Steuerung | Ein Finger bzw. Maus, nur links/rechts |
+| Ton | Bunt, laut, leicht selbstironisch |
+| Geschäftsmodell | Keins: privates Projekt, keine Werbung, keine Käufe |
+
+Torheit übernimmt keine Namen, Figuren oder Grafiken der beworbenen Spiele, nur das allgemeine Spielprinzip.
+
+## Core Loop und Level-Ablauf
+
+Jedes Level ist ein kurzer Lauf: Armee aufbauen, Armee einsetzen, Belohnung kassieren, stärker ins nächste Level. Ein Level ist geschafft, wenn der Boss bzw. die Gegnerbasis am Ende fällt. Verloren ist es, sobald die Armee auf 0 sinkt.
+
+Ablauf eines Levels:
+
+1. **Start:** Die Armee beginnt mit der Startgröße aus den Upgrades (anfangs 1 Soldat).
+2. **Aufbau-Strecke:** Die Armee läuft automatisch vorwärts. Der Spieler lenkt sie durch Tore und schießt Waffenkisten ab.
+3. **Gefechte unterwegs:** Kleinere Gegnergruppen kommen entgegen. Jeder Kontakt kostet Soldaten.
+4. **Finale:** Die Strecke endet vor einem Boss oder einer Gegnerbasis mit HP-Zahl. Die Armee greift automatisch an.
+5. **Bonus-Treppe:** Überlebende Soldaten laufen eine Treppe mit Multiplikatoren hoch (×1 bis ×5). Je höher sie kommen, desto mehr Münzen gibt es.
+6. **Ergebnis:** Münzen, Sterne (1–3 nach Restarmee) und der Weg zum Upgrade-Shop.
+
+*Diagram: Jeder Sieg macht die nächste Startarmee stärker (Core Loop · ein Level bis zum nächsten)*
+
+Oben läuft das Level selbst, unten die Belohnung. Der Shop schließt den Kreis, weil er die Startarmee des nächsten Levels vergrößert.
+
+## Steuerung und Kamera
+
+Der Spieler steuert nur die seitliche Position der Armee. Laufen und Schießen passieren automatisch.
+
+| Eingabe | Handy | Desktop |
+| --- | --- | --- |
+| Armee verschieben | Finger halten und seitlich ziehen | Maus ziehen, A/D oder Pfeiltasten |
+| Pause | Pause-Knopf oben rechts | Esc |
+| Fortsetzen nach Ergebnis | Tippen | Klick oder Leertaste |
+
+- Die Armee folgt dem Finger mit leichter Trägheit, damit sie nicht ruckelt.
+- Die Kamera sitzt schräg hinter und über der Armee und blickt die Strecke hinunter.
+- Wächst die Armee, zoomt die Kamera langsam heraus, damit die Horde ins Bild passt.
+- Im Finale schwenkt die Kamera kurz seitlich auf den Boss und zeigt dessen HP-Zahl groß.
+
+## Mechaniken
+
+Alles im Spiel ist eine Zahl, die der Spieler sieht: Armeegröße, Torwert, Kisten-HP, Gegneranzahl, Boss-HP. Entscheidungen sind dadurch Kopfrechnen unter Zeitdruck.
+
+### Tore
+
+Tore stehen meist paarweise nebeneinander, die Armee passt nur durch eins. Der Effekt gilt sofort für die ganze Armee.
+
+| Tor | Effekt | Beispiel |
+| --- | --- | --- |
+| +N (blau) | Addiert Soldaten | 12 Soldaten durch +20 → 32 |
+| −N (rot) | Zieht Soldaten ab | 12 durch −15 → 0, Level verloren |
+| ×N (blau) | Multipliziert | 12 durch ×3 → 36 |
+| ÷N (rot) | Teilt, abgerundet | 12 durch ÷4 → 3 |
+| Schießtor | Startet negativ, jeder Treffer erhöht den Wert um 1 | Startet bei −30, nach 45 Treffern +15 |
+| Wandertor | Gleitet seitlich hin und her | Wie +N oder ×N, nur schwerer zu treffen |
+| Waffentor | Wechselt die Waffe statt der Anzahl | Schrotflinte, Raketenwerfer |
+
+Schießtore sind das Markenzeichen der Ads: Wer genügend Feuerkraft hat, macht ein schlechtes Tor zum guten. Die Farbe wechselt live von Rot zu Blau, sobald der Wert positiv wird.
+
+### Waffenkisten
+
+- Kisten stehen auf der Strecke und tragen eine HP-Zahl (z. B. 150).
+- Die Armee schießt automatisch auf alles vor ihr. Jeder Schuss zieht HP ab.
+- Bei 0 HP platzt die Kiste und gibt ihren Inhalt frei: neue Waffe, höhere Feuerrate, Fahrzeug oder Soldaten-Bonus.
+- Erreicht die Armee eine Kiste mit HP übrig, prallt sie ab und verliert Soldaten in Höhe der Rest-HP geteilt durch 10.
+
+### Gegnerhorden
+
+- Gegnergruppen kommen entgegen und zeigen ihre Anzahl über sich.
+- Abgeschossene Gegner sterben vor dem Kontakt. Bei Kontakt fallen beide Seiten 1:1.
+- Gegner können eigene Typen haben: schnelle Läufer, gepanzerte Schilde (brauchen 5 Treffer), Bogenschützen aus der Distanz.
+
+### Hindernisse
+
+Sägeblätter, Hammer, Abgründe und Walzen nehmen Soldaten weg, die sie berühren. Sie zwingen die Armee seitlich, oft weg vom besseren Tor.
+
+### Finale und Bosse
+
+- Der Boss hat eine große HP-Zahl. Schaden pro Sekunde = Soldaten × Waffenschaden × Feuerrate.
+- Der Boss schlägt in festen Abständen zu und vernichtet dabei einen Teil der Armee.
+- Alternative zum Boss: eine Gegnerbasis mit Mauer, Türmen und Nachschub, die nach Zeit stärker wird.
+
+## Einheiten, Waffen und Upgrades
+
+Die Armee hat immer genau eine Waffe für alle Soldaten. Fahrzeuge kommen als Sondereinheiten dazu und zählen mehrfach.
+
+### Einheiten
+
+| Einheit | Zählt als | Besonderheit |
+| --- | --- | --- |
+| Soldat | 1 | Standard, trägt die aktuelle Waffe |
+| Panzer | 10 | Langsamer Schuss mit Flächenschaden, fällt erst nach 10 Gegnerkontakten |
+| Hubschrauber | 5 | Fliegt über Hindernisse, schießt auf Kisten in Reichweite |
+
+### Waffen
+
+| Waffe | Schaden | Feuerrate | Stärke |
+| --- | --- | --- | --- |
+| Pistole | 1 | niedrig | Startwaffe |
+| Maschinengewehr | 1 | hoch | Schießtore schnell hochzählen |
+| Schrotflinte | 3 pro Kugel, 5 Kugeln | niedrig | Nahe Gegnergruppen |
+| Raketenwerfer | 20, Flächenschaden | sehr niedrig | Kisten und Bosse |
+| Laser | 2, durchdringend | mittel | Lange Gegnerreihen |
+
+Die Werte sind Startpunkte fürs Balancing, keine festen Zahlen.
+
+### Upgrades im Lauf
+
+Kisten geben Upgrades, die nur bis zum Levelende gelten: Feuerrate +25 %, Schaden +1, Reichweite +20 % oder ein Fahrzeug.
+
+### Permanente Upgrades
+
+Im Shop zwischen den Leveln kauft der Spieler mit Münzen dauerhafte Verbesserungen (siehe Meta-Progression).
+
+## Level-Design und Schwierigkeit
+
+Level werden aus festen Bausteinen zusammengesetzt und mit einem Seed generiert. Jedes Level muss auf dem besten Weg schaffbar sein; ein automatischer Prüfer spielt alle Torkombinationen durch und verwirft unschaffbare Level.
+
+### Aufbau einer Strecke
+
+- 3 bis 6 Abschnitte, jeder mit einem Torpaar, optional Kiste, Gegnergruppe oder Hindernis.
+- Danach das Finale mit Boss oder Basis, dann die Bonus-Treppe.
+- Jedes 10. Level ist ein handgebautes Boss-Level mit eigenem Gegnertyp.
+
+### Fallen wie in den Ads
+
+Die Ads leben davon, dass die offensichtliche Wahl falsch ist. Torheit baut solche Momente gezielt ein:
+
+- **Große Zahl, schlechte Wahl:** +50 neben ×3 bei 30 Soldaten. Das ×3 bringt 90, das +50 nur 80.
+- **Kleine Armee, falscher Multiplikator:** ×5 bei 2 Soldaten bringt weniger als +20.
+- **Rot ist nicht immer schlecht:** Ein Schießtor bei −10 wird mit dem Maschinengewehr schnell zu +25.
+- **Gier bestraft:** Das bessere Tor liegt hinter einem Sägeblatt.
+- **Reihenfolge zählt:** Erst addieren, dann multiplizieren lohnt sich mehr als umgekehrt.
+
+### Schwierigkeitskurve
+
+| Level | Neues Element | Ziel |
+| --- | --- | --- |
+| 1–3 | Nur +N und ×N | Steuerung lernen |
+| 4–6 | −N, ÷N, erste Gegnergruppen | Rechnen lernen |
+| 7–10 | Waffenkisten, erster Boss | Feuerkraft verstehen |
+| 11–20 | Schießtore, Hindernisse | Abwägen zwischen Schießen und Ausweichen |
+| 21–30 | Wandertore, Fahrzeuge, Gegnertypen | Alles kombinieren |
+| ab 31 | Endlos generiert, steigende Boss-HP | Wiederspielwert |
+
+Nach drei Niederlagen im selben Level senkt das Spiel die Boss-HP leicht, damit niemand festhängt.
+
+## Meta-Progression und Ökonomie
+
+Münzen sind die einzige Währung. Es gibt sie für jedes geschaffte Level, multipliziert mit der erreichten Stufe der Bonus-Treppe.
+
+| Shop-Upgrade | Wirkung pro Stufe | Max. Stufe |
+| --- | --- | --- |
+| Startarmee | +1 Soldat zu Beginn | 20 |
+| Feuerrate | +5 % | 20 |
+| Schaden | +1 auf alle Waffen | 10 |
+| Münzbonus | +10 % Münzen | 10 |
+| Startwaffe | Nächste Waffe aus der Liste als Start | 4 |
+
+- Die Kosten steigen pro Stufe um etwa 30 %, damit sich Upgrades breit verteilen.
+- Skins für Soldaten und Banner sind rein optisch und werden mit Sternen freigeschaltet.
+- Fortschritt wird im Browser gespeichert (localStorage), optional später mit Export-Code.
+
+## Look & Feel
+
+Torheit sieht aus wie ein Ad: klare Farben, riesige Zahlen und ständig passiert etwas. Lesbarkeit der Zahlen geht vor Detail.
+
+- **Stil:** Low-Poly-3D mit einfachen Figuren ohne Gesicht, heller Boden, Strecke wie eine schwebende Brücke.
+- **Farben:** Eigene Armee blau, Gegner rot, gute Tore blau-transparent, schlechte rot-transparent.
+- **Zahlen:** Fette, weiße Zahl mit dunklem Rand über Armee, Toren, Kisten und Boss.
+- **Juice:** Zahlen-Popups bei jedem Tor, Konfetti bei ×-Toren, Kistensplitter, kurzer Kamera-Shake bei Treffern, Zeitlupe beim letzten Boss-Treffer.
+- **Sound:** Sattes „Pling“ je nach Torwert höher, Schussgeräusche pro Waffe, Jubel bei Sieg. Leiser Grundbeat, der im Finale lauter wird.
+- **UI:** Level-Nummer oben, Pause oben rechts, sonst nichts während des Laufs.
+
+## Technik und Umsetzung
+
+Torheit läuft als statische Web-Seite ohne Server-Logik. Die größte technische Hürde sind Hunderte Figuren gleichzeitig auf dem Handy.
+
+| Bereich | Vorschlag |
+| --- | --- |
+| Sprache und Build | TypeScript mit Vite |
+| Rendering | Three.js (3D) |
+| Figuren | Instanced Meshes: alle Soldaten in einem Draw Call |
+| Physik | Keine Physik-Engine, eigene einfache Kollision auf der Strecke |
+| Speicherstand | localStorage |
+| Hosting | Beliebiger Webspace oder eigener Server, nur statische Dateien |
+
+### Viele Einheiten flüssig halten
+
+- Die Armee ist intern nur eine Zahl plus Position. Figuren sind reine Darstellung.
+- Es werden höchstens 300 Figuren gezeichnet. Darüber wächst nur die Zahl, die Formation wird dichter.
+- Figuren stellen sich in einer Spirale bzw. einem Kreis um den Mittelpunkt auf und schieben nach, wenn welche fallen.
+- Schüsse werden aus einem Objekt-Pool genommen, nicht neu erzeugt.
+- Ziel: 60 fps auf einem Mittelklasse-Handy, Messung im Browser von Anfang an eingebaut.
+
+### Entwicklung mit KI
+
+Das Spiel lässt sich gut per Vibe Coding bauen, weil die Regeln klar und testbar sind. Hilfreich sind automatische Tests für die Tor-Rechnung, den Kampf und den Level-Prüfer, damit Änderungen nichts unbemerkt kaputt machen.
+
+## MVP und Roadmap
+
+Das MVP ist erreicht, wenn 10 Level von Anfang bis Ende spielbar sind und sich ein Lauf wie ein Ad anfühlt.
+
+### Phase 1: MVP
+
+- [ ] Strecke mit Auto-Lauf, Steuerung per Finger und Maus
+- [ ] Tore +N, −N, ×N, ÷N
+- [ ] Waffenkisten mit HP und 2 Waffen (Pistole, Maschinengewehr)
+- [ ] Gegnergruppen mit 1:1-Kampf
+- [ ] Ein Boss als Finale
+- [ ] 10 handgebaute Level, Sieg- und Niederlagen-Bildschirm
+- [ ] Bis zu 300 Figuren bei 60 fps
+
+### Phase 2: Spieltiefe
+
+- [ ] Schießtore und Wandertore
+- [ ] Alle 5 Waffen, Panzer und Hubschrauber
+- [ ] Hindernisse
+- [ ] Bonus-Treppe, Münzen und Upgrade-Shop
+- [ ] Level-Generator mit Prüfer
+
+### Phase 3: Politur
+
+- [ ] Juice, Sound und Musik
+- [ ] Weitere Gegnertypen und Boss-Level alle 10 Level
+- [ ] Skins und Sterne
+- [ ] Endlos-Modus ab Level 31
+
+## Offene Fragen
+
+- 3D mit Three.js oder einfacher in 2D von oben (z. B. Phaser)?
+- Wie viel Selbstironie: ernst gemeintes Spiel oder bewusste Ad-Parodie mit gespielten „Fail“-Momenten?
+- Bleibt „Torheit“ der Name?
+- Handy zuerst oder Desktop zuerst testen?
+- Soll es Bestenlisten geben? Das bräuchte doch einen Server.
