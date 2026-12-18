@@ -143,6 +143,8 @@ export interface TrackRun {
   inFinale: boolean;
   /** Set once the army reached the end of the track; it no longer moves forward. */
   finished: boolean;
+  /** Set by `haltTrackRun` (boss fight): the army no longer moves forward. */
+  halted: boolean;
 }
 
 /**
@@ -153,9 +155,19 @@ export interface TrackRun {
 export function createTrackRun(track: Track, army: Army, config: TrackRunConfig): TrackRun {
   validateTrack(track);
   if (!(config.speed >= 0)) throw new RangeError(`speed must be non-negative, got ${config.speed}`);
-  const run: TrackRun = { track, config, army, sectionsEntered: 0, inFinale: false, finished: false };
+  const run: TrackRun = { track, config, army, sectionsEntered: 0, inFinale: false, finished: false, halted: false };
   steerArmy(run, army.x);
   return run;
+}
+
+/**
+ * Stops the forward run where the army stands (GDD "Finale": the army stops
+ * in front of the boss and attacks). Later updates still clamp the lateral
+ * position but no longer move the army, so no further sections and no `end`
+ * are reported. `startFinale` (boss.ts) calls this.
+ */
+export function haltTrackRun(run: TrackRun): void {
+  run.halted = true;
 }
 
 /** Sets the army's lateral position, clamped to the track. */
@@ -180,7 +192,7 @@ export function updateTrackRun(run: TrackRun, dt: number): TrackEvent[] {
   const end = trackLength(track);
 
   steerArmy(run, army.x);
-  if (!run.finished) army.distance = Math.min(end, army.distance + run.config.speed * dt);
+  if (!run.finished && !run.halted) army.distance =Math.min(end, army.distance + run.config.speed * dt);
 
   const events: TrackEvent[] = [];
   while (
