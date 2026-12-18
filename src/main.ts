@@ -1,7 +1,8 @@
 import { createArmy } from './logic/army.ts';
 import type { Crate } from './logic/crates.ts';
+import type { EnemyGroupInit } from './logic/enemies.ts';
 import { stepSteering, type SteeringConfig, type SteeringState } from './logic/steering.ts';
-import { createTrackRun, lateralLimit, steerArmy, trackCrates, updateTrackRun, type Track as TrackData } from './logic/track.ts';
+import { createTrackRun, lateralLimit, steerArmy, trackCrates, trackEnemies, updateTrackRun, type Track as TrackData } from './logic/track.ts';
 import { createGateRun, updateGatePairs, type GatePair } from './logic/gate-pairs.ts';
 import { SteerInput } from './input/steer-input.ts';
 import { ArmyView, FORMATION_SPACING } from './render/army-view.ts';
@@ -42,12 +43,19 @@ const CRATES: Crate[] = [
   { z: 55, x: 0, width: 1.6, hp: 60, content: { kind: 'weapon', weapon: 'machineGun' } },
   { z: 125, x: 0, width: 1.6, hp: 200, content: { kind: 'soldiers', amount: 10 } },
 ];
+// Enemy groups (#15): one to shoot down on the way, and a fast charge right
+// after the first gate that (with the pistol) reaches the army for a 1:1 fight.
+const ENEMIES: EnemyGroupInit[] = [
+  { z: 100, x: 0, count: 90, speed: 9 },
+  { z: 150, x: -1.5, count: 40, speed: 2 },
+];
 const level: TrackData = {
   width: TRACK_WIDTH,
   sections: GATE_PAIRS.map((gatePair, i) => ({
     length: 60,
     gatePair,
     crates: CRATES.filter((c) => Math.floor(c.z / 60) === i),
+    enemies: ENEMIES.filter((g) => Math.floor(g.z / 60) === i),
   })),
   finale: { length: 20 },
 };
@@ -67,8 +75,9 @@ let run = startRun();
 stage.scene.add(new Track(level).group);
 const camera = new CameraRig(stage.camera, stage.fog, FORMATION_SPACING, run.army.count);
 
-// Auto-shooting at the crates (#10, #12); ?mg starts with the machine gun.
-const shooting = new ShootingDemo(trackCrates(level), params.has('mg') ? 'machineGun' : 'pistol', labels);
+// Auto-shooting at the crates and enemy groups (#10, #12, #15); ?mg starts with the machine gun.
+const weapon = params.has('mg') ? 'machineGun' : 'pistol';
+const shooting = new ShootingDemo(trackCrates(level), trackEnemies(level), weapon, labels);
 stage.scene.add(shooting.group);
 
 const steeringConfig: SteeringConfig = { halfWidth: lateralLimit(level, ARMY_MARGIN), responsiveness: 8 };
@@ -95,9 +104,10 @@ function frame(now: number): void {
   gateRun.count = run.army.count;
   gates.handle(updateGatePairs(GATE_PAIRS, gateRun, before, run.army.distance, run.army.x), time);
   run.army.count = gateRun.count;
-  labels.begin(); // crates (#12) add their numbers during shooting.update
+  labels.begin(); // crates (#12) and enemies (#15) add their numbers during shooting.update
   shooting.update(dt, run, time, camera.zoom);
-  if (run.finished || gateRun.defeated || run.army.count === 0) run = startRun();
+  // Restart once a lost contact fight has played out on screen, not before.
+  if (run.finished || gateRun.defeated || shooting.shownCount(run.army.count) === 0) run = startRun();
 
   // Logic runs forward along +distance; the scene runs towards −z.
   const armyZ = -run.army.distance;
