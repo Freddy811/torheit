@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest';
+import type { Crate } from './crates.ts';
+import type { EnemyGroupInit } from './enemies.ts';
+import { DEFAULT_BOSS, type BossConfig } from './boss.ts';
+import type { GatePair } from './gate-pairs.ts';
+import { createLevelRun, stepLevel, type LevelRun } from './level-run.ts';
+import { finaleStart, trackLength, type Track } from './track.ts';
+
+const DT = 1 / 60;
+const CONFIG = { speed: 6, margin: 0, spacing: 0.55, maxHalfWidth: 2.2, enemyHoming: 2.5 };
+
+function makeTrack(opts: { gatePair?: GatePair; crates?: Crate[]; enemies?: EnemyGroupInit[] } = {}): Track {
+  return { width: 7, sections: [{ length: 60, ...opts }], finale: { length: 20 } };
+}
+
+function makeLevel(track: Track, army: number, bossHp = 100, weapon: 'pistol' | 'machineGun' = 'pistol', boss: Partial<BossConfig> = {}) {
+  return createLevelRun(track, army, weapon, { ...DEFAULT_BOSS, hp: bossHp, ...boss }, CONFIG);
+}
+
+function runUntil(level: LevelRun, done: () => boolean, x = 0, maxFrames = 5000): number {
+  let f = 0;
+  while (!done() && f++ < maxFrames) stepLevel(level, DT, x);
+  return f;
+}
+
+describe('LevelRun: one army size', () => {
+  it('track run, gates and the level share one army object', () => {
+    const level = makeLevel(makeTrack(), 7);
+    expect(level.run.army).toBe(level.army);
+    expect(level.gates.army).toBe(level.army);
+    expect(level.army.count).toBe(7);
+  });
+
+  it('gates and crate content change that one count', () => {
+    const track = makeTrack({
+      gatePair: { distance: 5, left: { op: 'add', value: 10 }, right: { op: 'mul', value: 2 } },
+      crates: [{ z: 25, x: 0, width: 1.6, hp: 5, content: { kind: 'soldiers', amount: 4 } }],
+    });
+    const level = makeLevel(track, 1, 1e6, 'pistol');
+    runUntil(level, () => level.army.distance > 5, -1);
+    expect(level.army.count).toBe(11);
+    runUntil(level, () => level.field.crates[0]!.status !== 'standing', -1);
+    expect(level.army.count).toBe(15);
+  });
+});
+
+describe('LevelRun: events of a step', () => {
+  it('reports gates through a reused array', () => {
+    const track = makeTrack({ gatePair: { distance: 1, left: { op: 'add', value: 1 }, right: { op: 'add', value: 2 } } });
+    const level = makeLevel(track, 1);
+    const gateEvents = level.gateEvents;
+    let seen = 0;
+    for (let f = 0; f < 60; f++) {
+      stepLevel(level, DT, 1);
+      expect(level.gateEvents).toBe(gateEvents);
+      seen += level.gateEvents.length;
+    }
+    expect(seen).toBe(1);
+    expect(level.army.count).toBe(3);
+  });
+
+  it('reports a contact with the soldiers lost on both sides', () => {
+    const level = makeLevel(makeTrack({ enemies: [{ z: 20, count: 30, speed: 12 }] }), 5);
+    let lost = -1;
+    runUntil(level, () => {
+      if (level.contacts.length > 0) lost = level.contacts[0]!.lost;
+      return lost >= 0;
+    });
+    expect(lost).toBe(5);
+    expect(level.army.count).toBe(0);
+  });
+
+  it('reports a crate bounce with the soldiers lost', () => {
+    const level = makeLevel(makeTrack({ crates: [{ z: 15, x: 0, width: 1.6, hp: 500, content: { kind: 'soldiers', amount: 1 } }] }), 30);
+    let bounce = null as { index: number; lost: number } | null;
+    runUntil(level, () => {
+      bounce = level.bounces[0] ?? null;
+      return bounce !== null;
+    });
+    expect(bounce?.index).toBe(0);
+    expect(bounce!.lost).toBeGreaterThan(0);
+    expect(level.army.count).toBe(Math.max(0, 30 - bounce!.lost));
+  });
+
+  it('enters the finale once: the army stops there and fights the boss', () => {
+    const level = makeLevel(makeTrack(), 1, 1e6);
+    let entered = 0;
+    runUntil(level, () => {
+      if (level.enteredFinale) entered++;
+      return level.fight !== null;
+    });
+    const stop = level.army.distance;
+    for (let f = 0; f < 120; f++) {
+      stepLevel(level, DT, 0);
+      if (level.enteredFinale) entered++;
+    }
+    expect(entered).toBe(1);
+    expect(level.run.inFinale).toBe(true);
+    expect(stop).toBeGreaterThanOrEqual(finaleStart(level.track));
+    expect(stop).toBeLessThan(finaleStart(level.track) + 1);
+    expect(level.army.distance).toBe(stop);
+    expect(level.boss.z).toBe(trackLength(level.track));
+  });
+
+  it('reports the boss fight shots as hits on the boss and its strikes', () => {
+    const level = makeLevel(makeTrack(), 50, 1e6, 'pistol', { strikeInterval: 1, strike: { kind: 'fixed', amount: 3 } });
+    runUntil(level, () => level.fight !== null);
+    const hpBefore = level.boss.hp;
+    let hits = 0;
+    let damage = 0;
+    let killed = 0;
+    for (let f = 0; f < 60 * 2.5; f++) {
+      stepLevel(level, DT, 0);
+      for (const h of level.hits) {
+        expect(h.target.kind).toBe('boss');
+        hits++;
+        damage += h.damage;
+      }
+      for (const s of level.strikes) killed += s.killed;
+    }
+    expect(hits).toBeGreaterThan(0);
+    expect(damage).toBe(hpBefore - level.boss.hp);
+    expect(killed).toBe(6); // strikes at 1 s and 2 s
+    expect(level.army.count).toBe(44);
+  });
+});
+
+describe('LevelRun: outcome', () => {
+  it('defeat as soon as a gate takes the army to 0, then nothing moves', () => {
+    const track = makeTrack({ gatePair: { distance: 5, left: { op: 'sub', value: 50 }, right: { op: 'add', value: 1 } } });
+    const level = makeLevel(track, 10);
+    runUntil(level, () => level.outcome !== null, -1);
+    expect(level.outcome).toBe('defeat');
+    expect(level.army.count).toBe(0);
+    const distance = level.army.distance;
+    stepLevel(level, DT, -1);
+    expect(level.army.distance).toBe(distance);
+  });
+
+  it('defeat when a contact fight takes the last soldier', () => {
+    const level = makeLevel(makeTrack({ enemies: [{ z: 20, count: 30, speed: 12 }] }), 5);
+    runUntil(level, () => level.outcome !== null);
+    expect(level.outcome).toBe('defeat');
+  });
+
+  it('victory once the boss is down, with the survivors', () => {
+    const level = makeLevel(makeTrack(), 40, 200, 'machineGun');
+    runUntil(level, () => level.outcome !== null);
+    expect(level.outcome).toBe('victory');
+    expect(level.boss.hp).toBe(0);
+    expect(level.army.count).toBe(40); // 240 dps: down before the first strike at 2 s
+  });
+
+  it('defeat when the boss strikes the army down', () => {
+    const level = makeLevel(makeTrack(), 3, 1e6, 'pistol', { strike: { kind: 'fraction', fraction: 0.5 } });
+    runUntil(level, () => level.outcome !== null);
+    expect(level.outcome).toBe('defeat');
+    expect(level.army.count).toBe(0);
+    expect(level.boss.hp).toBeGreaterThan(0);
+  });
+
+  it('the level stops changing once it is decided', () => {
+    const level = makeLevel(makeTrack(), 40, 200, 'machineGun');
+    runUntil(level, () => level.outcome !== null);
+    stepLevel(level, DT, 0);
+    expect(level.hits).toHaveLength(0);
+    expect(level.strikes).toHaveLength(0);
+    expect(level.outcome).toBe('victory');
+  });
+});

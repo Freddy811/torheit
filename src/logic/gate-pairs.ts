@@ -45,15 +45,18 @@ export interface DefeatEvent {
 
 export type GateEvent = GatePassedEvent | DefeatEvent;
 
-/** Per-run state: army size and which pairs have already fired. */
+/**
+ * Per-run state: which pairs have already fired. The army size is not kept
+ * here: `army` is the run's one army (`TrackRun.army`), changed in place.
+ */
 export interface GateRunState {
-  count: number;
+  readonly army: { count: number };
   defeated: boolean;
   readonly usedPairs: Set<number>;
 }
 
-export function createGateRun(count: number): GateRunState {
-  return { count, defeated: false, usedPairs: new Set() };
+export function createGateRun(army: { count: number }): GateRunState {
+  return { army, defeated: false, usedPairs: new Set() };
 }
 
 /** Which side of the pair the army at lateral position `x` goes through. */
@@ -75,8 +78,9 @@ export function pickGate(pair: GatePair, x: number): Gate {
  * most once per run, even if the caller moves backwards and crosses it again.
  * After a defeat nothing else is applied.
  *
- * Mutates `run` and returns the events in order (a `defeat` directly follows
- * the `gate` event that caused it).
+ * Mutates `run.army.count` and returns the events in order (a `defeat`
+ * directly follows the `gate` event that caused it). Pass `out` to reuse an
+ * array (it is cleared first): no allocation on frames without a crossing.
  */
 export function updateGatePairs(
   pairs: readonly GatePair[],
@@ -84,35 +88,37 @@ export function updateGatePairs(
   fromDistance: number,
   toDistance: number,
   x: number,
+  out: GateEvent[] = [],
 ): GateEvent[] {
-  const events: GateEvent[] = [];
-  if (run.defeated || !(toDistance > fromDistance)) return events;
+  out.length = 0;
+  if (run.defeated || !(toDistance > fromDistance)) return out;
 
-  const crossed: number[] = [];
-  pairs.forEach((pair, i) => {
-    if (!run.usedPairs.has(i) && pair.distance > fromDistance && pair.distance <= toDistance) {
-      crossed.push(i);
+  for (;;) {
+    // Next crossed, unused pair: smallest distance, then lowest index.
+    let next = -1;
+    for (let i = 0; i < pairs.length; i++) {
+      const d = pairs[i]!.distance;
+      if (run.usedPairs.has(i) || !(d > fromDistance && d <= toDistance)) continue;
+      if (next < 0 || d < pairs[next]!.distance) next = i;
     }
-  });
-  crossed.sort((a, b) => pairs[a]!.distance - pairs[b]!.distance || a - b);
+    if (next < 0) break;
 
-  for (const i of crossed) {
-    const pair = pairs[i]!;
+    const pair = pairs[next]!;
     const side = pickGateSide(pair, x);
     const gate = pair[side];
-    const before = run.count;
+    const before = run.army.count;
     const after = applyGate(before, gate);
 
-    run.usedPairs.add(i);
-    run.count = after;
-    events.push({ type: 'gate', pairIndex: i, side, gate, before, after });
+    run.usedPairs.add(next);
+    run.army.count = after;
+    out.push({ type: 'gate', pairIndex: next, side, gate, before, after });
 
     if (after === 0) {
       run.defeated = true;
-      events.push({ type: 'defeat', pairIndex: i });
+      out.push({ type: 'defeat', pairIndex: next });
       break;
     }
   }
 
-  return events;
+  return out;
 }

@@ -102,7 +102,11 @@ export function isDefeated(army: number): boolean {
   return army <= 0;
 }
 
-/** One running encounter between the army and a single enemy group. */
+/**
+ * One running encounter between an army size and a single enemy group: a
+ * stand-alone helper for tests and balancing. The game itself runs groups in
+ * `LevelRun` (level-run.ts), where `Army.count` is the only army size.
+ */
 export interface Encounter {
   army: number;
   group: EnemyGroup;

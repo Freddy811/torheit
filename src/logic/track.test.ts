@@ -161,7 +161,7 @@ describe('events', () => {
 
   it('feeds the gate pairs from the army position', () => {
     const run = createTrackRun(track, createArmy(4, 0, -2), { speed: 5 });
-    const gates = createGateRun(run.army.count);
+    const gates = createGateRun(run.army);
     const pairs = trackGatePairs(track);
     for (let i = 0; i < 20; i++) {
       const from = run.army.distance;
@@ -169,6 +169,7 @@ describe('events', () => {
       updateGatePairs(pairs, gates, from, run.army.distance, run.army.x);
     }
     // left gates: +5 at 10, −3 at 30
-    expect(gates.count).toBe(6);
+    expect(run.army.count).toBe(6);
+    expect(gates.army).toBe(run.army); // one army, no copy
   });
 });

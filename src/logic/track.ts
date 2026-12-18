@@ -185,16 +185,20 @@ export function steerArmy(run: TrackRun, x: number): void {
  *
  * To apply gates, remember `run.army.distance` before the call and pass it
  * with the new value to `updateGatePairs(trackGatePairs(track), …)`.
+ *
+ * Pass `out` to reuse an events array (it is cleared first), so a frame
+ * without events allocates nothing.
  */
-export function updateTrackRun(run: TrackRun, dt: number): TrackEvent[] {
+export function updateTrackRun(run: TrackRun, dt: number, out: TrackEvent[] = []): TrackEvent[] {
   if (!(dt >= 0)) throw new RangeError(`dt must be non-negative, got ${dt}`);
   const { track, army } = run;
   const end = trackLength(track);
 
   steerArmy(run, army.x);
-  if (!run.finished && !run.halted) army.distance =Math.min(end, army.distance + run.config.speed * dt);
+  if (!run.finished && !run.halted) army.distance = Math.min(end, army.distance + run.config.speed * dt);
 
-  const events: TrackEvent[] = [];
+  const events = out;
+  events.length = 0;
   while (
     run.sectionsEntered < track.sections.length &&
     army.distance >= sectionStart(track, run.sectionsEntered)
