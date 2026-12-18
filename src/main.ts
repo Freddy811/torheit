@@ -7,11 +7,13 @@ import {
   createGameFlow,
   endLevel,
   enterFinale,
+  gameDt,
   nextLevel,
   pause,
   resume,
   startLevel,
   storageProgressStore,
+  togglePause,
   updateFlow,
 } from './logic/game-flow.ts';
 import { createLevelRun, stepLevel, type LevelRun, type LevelRunConfig } from './logic/level-run.ts';
@@ -22,6 +24,7 @@ import { ARMY_FORMATION, ARMY_MAX_HALF_WIDTH, ArmyView, FORMATION_SPACING } from
 import { CameraRig } from './render/camera-rig.ts';
 import { FlowOverlay } from './render/flow-overlay.ts';
 import { FpsMeter } from './render/fps-meter.ts';
+import { Hud } from './render/hud.ts';
 import { NumberLabels } from './render/number-label.ts';
 import { ResultScreen } from './render/result-screen.ts';
 import { Stage } from './render/stage.ts';
@@ -95,11 +98,12 @@ function proceed(): void {
   else if (flow.phase === 'paused') resume(flow);
   else if (resultScreen.ready && nextLevel(flow)) loadLevel();
 }
-const overlay = new FlowOverlay(container, proceed, () => pause(flow));
+const hud = new Hud(container, () => pause(flow)); // level number + pause button (#8)
+const overlay = new FlowOverlay(container, proceed);
 const resultScreen = new ResultScreen(container, proceed);
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'KeyP' || e.code === 'Escape') {
-    if (!pause(flow)) resume(flow);
+  if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) {
+    togglePause(flow);
   } else if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
     e.preventDefault(); // no button click or page scroll on top
     proceed();
@@ -123,7 +127,7 @@ let last = performance.now();
 function frame(now: number): void {
   const rawDt = frameDt(now, last, Infinity);
   last = now;
-  const dt = flow.phase === 'paused' ? 0 : Math.min(rawDt, MAX_DT);
+  const dt = gameDt(flow, rawDt, MAX_DT);
   time += dt;
 
   const steer = input.consume(dt);
@@ -152,6 +156,7 @@ function frame(now: number): void {
   labels.end();
 
   camera.update(dt, level.army.count, level.army.x, armyZ);
+  hud.sync(flow);
   overlay.sync(flow);
   resultScreen.sync(flow, rawDt); // real time: the tap guard is about the player, not the game clock
 

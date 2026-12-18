@@ -137,6 +137,22 @@ export function resume(flow: GameFlow): boolean {
   return true;
 }
 
+/** Esc / P: pause a run or finale, resume a pause. False when neither applies. */
+export function togglePause(flow: GameFlow): boolean {
+  return pause(flow) || resume(flow);
+}
+
+/**
+ * The game clock's step for a frame of `rawDt` real seconds: 0 while paused
+ * (the logic stands still), else at most `maxDt`. The caller keeps measuring
+ * real time through the pause, so the first frame after it is an ordinary
+ * one and nothing jumps, not even after a long time in a hidden tab.
+ */
+export function gameDt(flow: GameFlow, rawDt: number, maxDt: number): number {
+  if (flow.phase === 'paused' || !(rawDt > 0)) return 0;
+  return Math.min(rawDt, maxDt);
+}
+
 /**
  * result → start: after a victory the next level (after the last one the
  * first again, until there are more levels), after a defeat the same one.

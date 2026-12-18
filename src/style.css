@@ -13,11 +13,21 @@ body {
   justify-content: center;
 }
 
-/* Portrait 9:16 frame, as large as the window allows. */
+/* The frame stays inside the safe area (notch, Dynamic Island, home bar;
+   index.html has viewport-fit=cover), so nothing inside needs the insets. */
+:root {
+  --safe-h: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  --safe-w: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));
+}
+
+/* Portrait 9:16 frame, as large as the safe area allows. */
 #game {
   position: relative;
   aspect-ratio: 9 / 16;
-  height: min(100dvh, calc(100vw * 16 / 9));
+  height: min(var(--safe-h), calc(var(--safe-w) * 16 / 9));
+  /* centred in the safe area, not in the whole screen */
+  translate: calc((env(safe-area-inset-left) - env(safe-area-inset-right)) / 2)
+    calc((env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 2);
   overflow: hidden;
   touch-action: none;
   user-select: none;
@@ -28,7 +38,7 @@ body {
 /* Leave a margin around the frame on wide screens (desktop). */
 @media (min-aspect-ratio: 3 / 4) {
   #game {
-    height: calc(100dvh - 48px);
+    height: min(var(--safe-h) - 48px, calc(var(--safe-w) * 16 / 9));
     border-radius: 16px;
     box-shadow: 0 12px 48px rgb(0 0 0 / 45%);
   }
@@ -42,7 +52,7 @@ body {
 
 .fps {
   position: absolute;
-  top: 6px;
+  bottom: 6px;
   left: 6px;
   padding: 2px 6px;
   border-radius: 4px;
@@ -52,7 +62,7 @@ body {
   pointer-events: none;
 }
 
-/* Minimal game-flow overlay (start, pause, result) until the real screens (#20). */
+/* Minimal game-flow overlay: start and pause screens. */
 .flow-overlay {
   position: absolute;
   inset: 0;
@@ -69,7 +79,8 @@ body {
 }
 
 .flow-overlay[hidden],
-.flow-pause[hidden] {
+.hud-level[hidden],
+.hud-pause[hidden] {
   display: none;
 }
 
@@ -85,18 +96,69 @@ body {
   opacity: 0.9;
 }
 
-.flow-pause {
+/* In-run HUD (#8): level number on top, pause button top right, nothing else.
+   Lets pointers through to the steering, except on the button. */
+.hud {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 40px;
-  height: 40px;
-  border: 0;
-  border-radius: 8px;
-  background: rgb(0 0 0 / 40%);
+  inset: 0;
+  container-type: size;
+  pointer-events: none;
   color: #fff;
-  font: 700 16px/1 system-ui, sans-serif;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.hud-level {
+  position: absolute;
+  top: 3.5cqw;
+  left: 50%;
+  translate: -50% 0;
+  font-size: 6.4cqw;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  -webkit-text-stroke: 0.45cqw #1b2233;
+  paint-order: stroke fill;
+  text-shadow: 0 0.6cqw 0 rgb(0 0 0 / 30%);
+}
+
+.hud-pause {
+  position: absolute;
+  top: 2.5cqw;
+  right: 2.5cqw;
+  width: max(44px, 11cqw); /* at least a finger's width (Apple HIG: 44 pt) */
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 28%;
+  background: rgb(0 0 0 / 38%);
+  pointer-events: auto;
+  touch-action: none;
   cursor: pointer;
+}
+
+/* Two bars, drawn rather than typed, so every font shows the same icon. */
+.hud-pause::before,
+.hud-pause::after {
+  content: '';
+  position: absolute;
+  top: 30%;
+  width: 13%;
+  height: 40%;
+  border-radius: 2px;
+  background: #fff;
+}
+
+.hud-pause::before {
+  left: 32%;
+}
+
+.hud-pause::after {
+  right: 32%;
+}
+
+.hud-pause:active {
+  background: rgb(0 0 0 / 55%);
 }
 
 /* Victory / defeat screen (#20). Sizes follow the frame width (cqw), so the
@@ -108,7 +170,6 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
   background: radial-gradient(circle at 50% 40%, rgb(20 34 70 / 55%), rgb(8 12 24 / 82%));
   color: #fff;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
