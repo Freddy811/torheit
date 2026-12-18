@@ -5,7 +5,7 @@ import { stepSteering, type SteeringConfig, type SteeringState } from './logic/s
 import { createTrackRun, lateralLimit, steerArmy, trackCrates, trackEnemies, updateTrackRun, type Track as TrackData } from './logic/track.ts';
 import { createGateRun, updateGatePairs, type GatePair } from './logic/gate-pairs.ts';
 import { SteerInput } from './input/steer-input.ts';
-import { ArmyView, FORMATION_SPACING } from './render/army-view.ts';
+import { ARMY_FORMATION, ArmyView, FORMATION_SPACING } from './render/army-view.ts';
 import { CameraRig } from './render/camera-rig.ts';
 import { FpsMeter } from './render/fps-meter.ts';
 import { GatesView } from './render/gates-view.ts';
@@ -19,7 +19,7 @@ const TRACK_WIDTH = 7;
 const RUN_SPEED = 6; // track units per second
 const params = new URLSearchParams(location.search);
 const ARMY_SIZE = Math.max(0, Math.floor(Number(params.get('army')))) || 12; // ?army=300 for a big army
-const ARMY_MARGIN = 1; // keeps the formation on the bridge
+const EDGE_MARGIN = 0.25; // keeps the outer figures' bodies on the bridge
 const MAX_DT = 1 / 20; // avoid huge jumps after a stalled tab
 
 const container = document.getElementById('game');
@@ -66,7 +66,7 @@ let gateRun = createGateRun(ARMY_SIZE);
 const startRun = () => {
   gateRun = createGateRun(ARMY_SIZE);
   gates.reset();
-  return createTrackRun(level, createArmy(ARMY_SIZE), { speed: RUN_SPEED, margin: ARMY_MARGIN });
+  return createTrackRun(level, createArmy(ARMY_SIZE), { speed: RUN_SPEED, margin: EDGE_MARGIN });
 };
 // -------------------------------------------------------------------------
 let run = startRun();
@@ -80,7 +80,9 @@ const weapon = params.has('mg') ? 'machineGun' : 'pistol';
 const shooting = new ShootingDemo(trackCrates(level), trackEnemies(level), weapon, labels);
 stage.scene.add(shooting.group);
 
-const steeringConfig: SteeringConfig = { halfWidth: lateralLimit(level, ARMY_MARGIN), responsiveness: 8 };
+// Formation (#14): the army centre may go as far as its formation stays on the bridge.
+const steerLimit = (count: number) => lateralLimit(level, EDGE_MARGIN + ARMY_FORMATION.halfWidth(count));
+const steeringConfig: SteeringConfig = { halfWidth: steerLimit(run.army.count), responsiveness: 8 };
 const steering: SteeringState = { x: 0, targetX: 0 };
 const input = new SteerInput(container, { dragRange: TRACK_WIDTH * 1.2, keySpeed: 7 });
 
@@ -96,6 +98,7 @@ function frame(now: number): void {
   const dt = Math.min(rawDt, MAX_DT);
   time += dt;
 
+  steeringConfig.halfWidth = steerLimit(shooting.shownCount(run.army.count));
   steering.targetX += input.consume(dt);
   stepSteering(steering, dt, steeringConfig);
   steerArmy(run, steering.x);
@@ -113,7 +116,7 @@ function frame(now: number): void {
   const armyZ = -run.army.distance;
 
   const shownCount = shooting.shownCount(run.army.count); // crate bonus shows with the burst
-  army.update(shownCount, run.army.x, armyZ, time);
+  army.update(shownCount, run.army.x, armyZ, time, dt);
   gates.update(run.army.distance, time);
   labels.add(String(shownCount), run.army.x, 1.7 * camera.zoom, armyZ, 0.9 * camera.zoom);
   labels.end();

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { formationOffset, visibleFigures } from '../logic/formation.ts';
+import { visibleFigures } from '../logic/formation.ts';
 import type { WeaponId } from '../logic/weapons.ts';
-import { FORMATION_SPACING } from './army-view.ts';
+import { ARMY_FORMATION } from './army-view.ts';
 
 /**
  * How one weapon's shots look. Shots are pure presentation: the damage comes
@@ -133,7 +133,7 @@ export class ShotsView {
     while (this.pending >= 1 && this.cooldown <= 0 && figures > 0) {
       this.pending -= 1;
       this.cooldown += interval;
-      formationOffset(Math.floor(this.random() * figures), FORMATION_SPACING, this.offset);
+      ARMY_FORMATION.offset(Math.floor(this.random() * figures), armyCount, this.offset);
       const tx = this.targetX + (this.random() - 0.5) * this.targetSpread;
       this.spawn(weapon, armyX + this.offset.x, armyZ + this.offset.z, tx, this.targetZ);
     }

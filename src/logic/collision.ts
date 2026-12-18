@@ -4,7 +4,7 @@
  *
  * Everything on the track is an axis-aligned rectangle on the ground,
  * described by its centre and its extent on both axes. The army is a square
- * around its centre, as wide as its formation. Pure logic.
+ * around its centre, as wide and deep as its formation. Pure logic.
  *
  * Coordinates as in `army.ts`: `distance` forward, `x` lateral (negative left).
  */
@@ -22,9 +22,9 @@ export interface TrackRect {
   readonly depth: number;
 }
 
-/** The army's footprint: a square of side `width` around its centre. */
-export function armyRect(army: Pick<Army, 'x' | 'distance'>, width: number): TrackRect {
-  return { x: army.x, distance: army.distance, width, depth: width };
+/** The army's footprint around its centre (a square unless `depth` is given). */
+export function armyRect(army: Pick<Army, 'x' | 'distance'>, width: number, depth = width): TrackRect {
+  return { x: army.x, distance: army.distance, width, depth };
 }
 
 /** True if the rectangles overlap. Edges that only touch count as overlap. */
@@ -40,7 +40,7 @@ export function overlapsLaterally(a: Pick<TrackRect, 'x' | 'width'>, b: Pick<Tra
   return Math.abs(a.x - b.x) <= (a.width + b.width) / 2;
 }
 
-/** Army (centre and width) against an object rectangle. */
-export function armyHits(army: Pick<Army, 'x' | 'distance'>, width: number, rect: TrackRect): boolean {
-  return rectsOverlap(armyRect(army, width), rect);
+/** Army (centre, width and depth, see `armyWidth`/`armyDepth`) against an object rectangle. */
+export function armyHits(army: Pick<Army, 'x' | 'distance'>, width: number, rect: TrackRect, depth = width): boolean {
+  return rectsOverlap(armyRect(army, width, depth), rect);
 }

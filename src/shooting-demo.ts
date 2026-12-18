@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { armyWidth } from './logic/army.ts';
+import { armyDepth, armyWidth } from './logic/army.ts';
 import { contactCrate, createCrateState, touchesCrate, type Crate, type CrateState } from './logic/crates.ts';
 import {
   createEnemyGroup,
@@ -11,7 +11,7 @@ import {
 } from './logic/enemies.ts';
 import type { TrackRun } from './logic/track.ts';
 import { WEAPONS, createArmament, stepShooting, type Armament, type Battlefield, type WeaponId } from './logic/weapons.ts';
-import { FORMATION_SPACING } from './render/army-view.ts';
+import { ARMY_MAX_HALF_WIDTH, FORMATION_SPACING } from './render/army-view.ts';
 import { CratesView } from './render/crates-view.ts';
 import { EnemiesView } from './render/enemies-view.ts';
 import type { NumberLabels } from './render/number-label.ts';
@@ -99,8 +99,9 @@ export class ShootingDemo {
       }
     }
 
-    // Contact: once both formations touch, both sides fall 1:1.
-    const armyRadius = armyWidth(army.count, FORMATION_SPACING) / 2;
+    // Contact: once both formations touch, both sides fall 1:1. The army's
+    // front reaches half its (width-bounded, longer) formation ahead (#14).
+    const armyRadius = armyDepth(army.count, FORMATION_SPACING, ARMY_MAX_HALF_WIDTH) / 2;
     for (let i = 0; i < enemies.length; i++) {
       const g = enemies[i]!;
       if (this.fought[i] || army.count === 0) continue;
@@ -115,10 +116,11 @@ export class ShootingDemo {
     }
 
     // Running into a crate with HP left: bounce off and lose soldiers.
-    const width = armyWidth(army.count, FORMATION_SPACING);
+    const width = armyWidth(army.count, FORMATION_SPACING, ARMY_MAX_HALF_WIDTH);
+    const depth = armyDepth(army.count, FORMATION_SPACING, ARMY_MAX_HALF_WIDTH);
     const crates = this.field.crates;
     for (let i = 0; i < crates.length; i++) {
-      if (!touchesCrate(crates[i]!, army, width)) continue;
+      if (!touchesCrate(crates[i]!, army, width, depth)) continue;
       const result = contactCrate(crates[i]!, { count: army.count, weapon: this.armament.weapon });
       crates[i] = result.state;
       army.count = result.army.count;
