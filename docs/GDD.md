@@ -209,6 +209,15 @@ Torheit läuft als statische Web-Seite ohne Server-Logik. Die größte technisch
 - Schüsse werden aus einem Objekt-Pool genommen, nicht neu erzeugt.
 - Ziel: 60 fps auf einem Mittelklasse-Handy, Messung im Browser von Anfang an eingebaut.
 
+### Gemeinsamer Kern für mehrere Modi
+
+Später kommt ein zweiter Spielmodus mit fester Kanone dazu. Deshalb wird der Code schon jetzt in einen Kern und den Runner-Modus getrennt.
+
+- **Kern:** Armee als Zahl plus Darstellung, Tore und ihre Rechnung, Kisten und Blöcke mit HP, 1:1-Kampf, Waffen, Zahlenanzeige, Effekte, Münzen und Shop.
+- **Runner-Modus:** Strecke, Auto-Lauf, Kamera, Level-Aufbau und Finale.
+- Der Kern kennt keinen Modus. Er bekommt Positionen und Ereignisse von außen und meldet Ergebnisse zurück.
+- Den zweiten Modus jetzt noch nicht bauen, nur diese Trennung einhalten.
+
 ### Entwicklung mit KI
 
 Das Spiel lässt sich gut per Vibe Coding bauen, weil die Regeln klar und testbar sind. Hilfreich sind automatische Tests für die Tor-Rechnung, den Kampf und den Level-Prüfer, damit Änderungen nichts unbemerkt kaputt machen.
@@ -241,6 +250,10 @@ Das MVP ist erreicht, wenn 10 Level von Anfang bis Ende spielbar sind und sich e
 - [ ] Weitere Gegnertypen und Boss-Level alle 10 Level
 - [ ] Skins und Sterne
 - [ ] Endlos-Modus ab Level 31
+
+### Phase 4: Modus 2 „Kanone“
+
+Zweiter Spielmodus mit fester Kanone und anstürmenden Gegnern. Beschrieben im eigenen Dokument [Torheit – Modus 2: Kanone](modus-2-kanone.md). Erst beginnen, wenn Phase 1 bis 3 fertig sind.
 
 ## Entscheidungen
 
