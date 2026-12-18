@@ -4,7 +4,35 @@ Torheit ist das Spiel, das die Fake-Ads versprechen: Du führst eine wachsende S
 
 Das vollständige Konzept steht im [Game Design Document](docs/GDD.md).
 
-**Status:** Konzeptphase
+**Status:** Grundgerüst – eine laufende Platzhalter-Szene, noch keine Spielmechanik.
+
+## Spielen
+
+Die aktuelle Version von `main` läuft auf GitHub Pages: <https://freddy811.github.io/torheit/>
+
+Steuerung: Maus oder Finger ziehen, alternativ A/D oder Pfeiltasten. Mit `?debug` in der URL erscheint die FPS-Anzeige.
+
+## Entwicklung
+
+Voraussetzung: Node.js 22 oder neuer (die CI nutzt die Version aus `.nvmrc`).
+
+| Befehl | Zweck |
+| --- | --- |
+| `npm install` | Abhängigkeiten installieren |
+| `npm run dev` | Dev-Server mit Hot Reload unter http://localhost:5173/torheit/ (FPS-Anzeige immer an) |
+| `npm run build` | Produktions-Build nach `dist/` |
+| `npm run preview` | Den Build lokal ansehen |
+| `npm test` | Unit-Tests (Vitest) einmal ausführen; `npm run test:watch` im Watch-Modus |
+| `npm run typecheck` | TypeScript prüfen |
+
+Aufbau von `src/`:
+
+- `logic/` – reine Spiellogik ohne DOM und Three.js (Tor-Rechnung, Steuerung, Formation), Tests liegen daneben (`*.test.ts`)
+- `render/` – alles mit Three.js: Bühne, Strecke, Armee als `InstancedMesh`, FPS-Anzeige
+- `input/` – Eingaben von Maus, Touch und Tastatur
+- `main.ts` – verbindet alles und enthält die Spielschleife
+
+Jeder Push und Pull Request läuft durch die CI (Typecheck, Tests, Build). Ein Push auf `main` deployt automatisch nach GitHub Pages.
 
 ## Lizenz
 
