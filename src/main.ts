@@ -4,7 +4,8 @@ import { stepSteering, type SteeringConfig, type SteeringState } from './logic/s
 import { createTrackRun, lateralLimit, steerArmy, trackCrates, updateTrackRun, type Track as TrackData } from './logic/track.ts';
 import { createGateRun, updateGatePairs, type GatePair } from './logic/gate-pairs.ts';
 import { SteerInput } from './input/steer-input.ts';
-import { ArmyView } from './render/army-view.ts';
+import { ArmyView, FORMATION_SPACING } from './render/army-view.ts';
+import { CameraRig } from './render/camera-rig.ts';
 import { FpsMeter } from './render/fps-meter.ts';
 import { GatesView } from './render/gates-view.ts';
 import { NumberLabels } from './render/number-label.ts';
@@ -23,9 +24,8 @@ const container = document.getElementById('game');
 if (!container) throw new Error('#game container missing');
 
 const stage = new Stage(container);
-const track = new Track(TRACK_WIDTH);
 const army = new ArmyView();
-stage.scene.add(track.group, army.mesh);
+stage.scene.add(army.mesh);
 
 // --- Gates (#7): placeholder level with the GDD's trap examples ---------
 // Restarts when the army reaches the end or drops to 0.
@@ -62,6 +62,10 @@ const startRun = () => {
 // -------------------------------------------------------------------------
 let run = startRun();
 
+// Bridge and camera (#4): built from the level, camera zooms with the army.
+stage.scene.add(new Track(level).group);
+const camera = new CameraRig(stage.camera, stage.fog, FORMATION_SPACING, run.army.count);
+
 // Auto-shooting at the crates; ?mg starts with the machine gun.
 const shooting = new ShootingDemo(trackCrates(level), params.has('mg') ? 'machineGun' : 'pistol');
 stage.scene.add(shooting.group);
@@ -96,16 +100,13 @@ function frame(now: number): void {
   // Logic runs forward along +distance; the scene runs towards −z.
   const armyZ = -run.army.distance;
 
-  track.update(armyZ);
   army.update(run.army.count, run.army.x, armyZ, time);
   labels.begin();
   gates.update(run.army.distance, time);
-  labels.add(String(run.army.count), run.army.x, 1.7, armyZ, 0.9);
+  labels.add(String(run.army.count), run.army.x, 1.7 * camera.zoom, armyZ, 0.9 * camera.zoom);
   labels.end();
 
-  // Behind and above the army, looking down the track; follows sideways a little.
-  stage.camera.position.set(run.army.x * 0.4, 7.5, armyZ + 8.5);
-  stage.camera.lookAt(run.army.x * 0.4, 0, armyZ - 6);
+  camera.update(dt, run.army.count, run.army.x, armyZ);
 
   stage.render();
   fps?.tick(rawDt);
