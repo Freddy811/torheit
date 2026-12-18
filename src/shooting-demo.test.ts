@@ -1,18 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { createArmy } from './logic/army.ts';
 import type { Crate } from './logic/crates.ts';
-import { createTrackRun, trackCrates, updateTrackRun, type Track } from './logic/track.ts';
+import type { EnemyGroupInit } from './logic/enemies.ts';
+import { createTrackRun, trackCrates, trackEnemies, updateTrackRun, type Track } from './logic/track.ts';
 import type { NumberLabels } from './render/number-label.ts';
+import { CONTACT_TIME } from './render/enemies-view.ts';
 import { ShootingDemo } from './shooting-demo.ts';
 
 const DT = 1 / 60;
 /** The crate view only adds labels; no canvas needed. */
 const labels = { add: () => {} } as unknown as NumberLabels;
 
-function setup(crate: Crate, armySize: number, weapon: 'pistol' | 'machineGun' = 'pistol') {
-  const level: Track = { width: 7, sections: [{ length: 60, crates: [crate] }], finale: { length: 20 } };
+function setup(
+  crate: Crate | null,
+  armySize: number,
+  weapon: 'pistol' | 'machineGun' = 'pistol',
+  enemies: EnemyGroupInit[] = [],
+) {
+  const level: Track = {
+    width: 7,
+    sections: [{ length: 60, crates: crate ? [crate] : [], enemies }],
+    finale: { length: 20 },
+  };
   const run = createTrackRun(level, createArmy(armySize), { speed: 6 });
-  const demo = new ShootingDemo(trackCrates(level), weapon, labels);
+  const demo = new ShootingDemo(trackCrates(level), trackEnemies(level), weapon, labels);
   let t = 0;
   const step = () => {
     t += DT;
@@ -68,5 +79,64 @@ describe('ShootingDemo: what is shown follows the visible shots', () => {
     expect(demo.crateStates[0]!.status).toBe('bounced');
     expect(demo.crateView.shownGone(0)).toBe(true);
     expect(run.army.count).toBe(0); // lost ⌊rest HP ÷ 10⌋ ≥ 12 soldiers
+  });
+});
+
+describe('ShootingDemo: enemy groups', () => {
+  it('counts the group down with the landing shots and removes it with the last one', () => {
+    const { demo, step } = setup(null, 40, 'pistol', [{ z: 45, count: 30, speed: 2 }]);
+    let logicDead = -1;
+    let shownDead = -1;
+    const shown: number[] = [];
+    for (let f = 0; f < 600 && shownDead < 0; f++) {
+      step();
+      const group = demo.enemyStates[0]!;
+      if (logicDead < 0 && group.count === 0) logicDead = f;
+      shown.push(demo.enemyView.shownCount(0));
+      if (demo.enemyView.shownGone(0)) shownDead = f;
+      // The group never dies on screen before the shots arrive.
+      if (shownDead < 0) expect(demo.enemyView.shownCount(0)).toBeGreaterThanOrEqual(group.count);
+    }
+    expect(logicDead).toBeGreaterThan(0);
+    expect(shownDead - logicDead).toBeGreaterThanOrEqual(Math.floor(0.3 / DT));
+    expect(new Set(shown).size).toBeGreaterThan(5);
+    expect(shown.every((n, i) => i === 0 || n <= shown[i - 1]!)).toBe(true);
+  });
+
+  it('plays a contact fight out on both numbers and ends with the logic 1:1 result', () => {
+    // 10 pistols cannot shoot 60 fast runners in time.
+    const { run, demo, step } = setup(null, 10, 'pistol', [{ z: 30, count: 60, speed: 12 }]);
+    let f = 0;
+    while (demo.enemyView.armyContactPending() === 0 && f++ < 600) step();
+    // Logic: the army is gone at once; on screen both sides shrink together.
+    expect(run.army.count).toBe(0);
+    const enemiesLeft = demo.enemyStates[0]!.count;
+    expect(enemiesLeft).toBeGreaterThan(0);
+    const firstArmy = demo.shownCount(run.army.count);
+    expect(firstArmy).toBeGreaterThan(0);
+    const armySeen: number[] = [firstArmy];
+    for (let k = 0; k < Math.ceil(CONTACT_TIME / DT) + 2; k++) {
+      step();
+      armySeen.push(demo.shownCount(run.army.count));
+    }
+    expect(new Set(armySeen).size).toBeGreaterThan(2);
+    expect(armySeen.every((n, i) => i === 0 || n <= armySeen[i - 1]!)).toBe(true);
+    expect(demo.shownCount(run.army.count)).toBe(0);
+    expect(demo.enemyView.shownCount(0)).toBe(enemiesLeft); // only the logic's survivors
+  });
+
+  it('lets crates and groups share the shots: the nearer target is hit first', () => {
+    const crate: Crate = { z: 20, x: 0, width: 1.6, hp: 30, content: { kind: 'soldiers', amount: 5 } };
+    const { demo, step } = setup(crate, 30, 'pistol', [{ z: 40, count: 20, speed: 0 }]);
+    step();
+    let f = 0;
+    while (demo.crateStates[0]!.status === 'standing' && f++ < 600) {
+      step();
+      expect(demo.enemyStates[0]!.count).toBe(20);
+    }
+    expect(demo.crateStates[0]!.status).toBe('burst');
+    for (let k = 0; k < 600 && !demo.enemyView.shownGone(0); k++) step();
+    expect(demo.enemyStates[0]!.count).toBe(0);
+    expect(demo.enemyView.shownGone(0)).toBe(true);
   });
 });
