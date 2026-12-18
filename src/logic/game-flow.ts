@@ -1,0 +1,200 @@
+/**
+ * The game flow (GDD "Core Loop und Level-Ablauf"): one level from start to
+ * result, then on to the next level or a restart.
+ *
+ *   start ──startLevel──▶ run ──enterFinale──▶ finale
+ *                          │                    │
+ *                          └──── endLevel ──────┘   (outcome known in the logic)
+ *                                   │ updateFlow: once the screen has caught up
+ *                                   ▼
+ *                                result ──nextLevel──▶ start (next level after a
+ *                                                      victory, same after a defeat)
+ *   run / finale ◀──pause / resume──▶ paused
+ *
+ * Between `endLevel` and `result` the phase stays `run` or `finale`: the logic
+ * already knows the outcome, but the player still sees the last shots land, a
+ * contact fight play out or a "−N" rise. The caller reports each frame
+ * whether the screen has settled; the result comes `RESULT_DELAY` seconds of
+ * settled screen later.
+ *
+ * Progress (the level to play next) goes through a small `ProgressStore`;
+ * `storageProgressStore` puts it into localStorage (GDD "Technik": Speicherstand).
+ *
+ * Pure logic: no DOM, no Three.js. Transitions that do not apply in the
+ * current phase are ignored and return false.
+ */
+
+export type Phase = 'start' | 'run' | 'finale' | 'paused' | 'result';
+export type Outcome = 'victory' | 'defeat';
+
+/** GDD: the army starts with the size from the upgrades, at first 1 soldier. */
+export const START_ARMY = 1;
+
+/** Seconds of settled screen between the end of a level and its result. */
+export const RESULT_DELAY = 0.8;
+
+/** Where the reached level is kept between visits. */
+export interface ProgressStore {
+  /** The saved level index, or null if there is none (or it is unreadable). */
+  load(): number | null;
+  save(level: number): void;
+}
+
+export interface GameFlow {
+  phase: Phase;
+  /** Current level, 0-based. */
+  level: number;
+  readonly levelCount: number;
+  /** Army size a level starts with (later from the upgrades). */
+  startArmy: number;
+  /** Set by `endLevel`; kept through the result. Null while the level is open. */
+  outcome: Outcome | null;
+  /** Soldiers left when the level ended. */
+  armyLeft: number;
+  /** Seconds the ended level has been settled on screen. */
+  settled: number;
+  /** Phase to return to from `paused`. */
+  resumePhase: 'run' | 'finale';
+  readonly store: ProgressStore;
+}
+
+/** A flow in the start phase of the saved level (or the first one). */
+export function createGameFlow(levelCount: number, store: ProgressStore, startArmy = START_ARMY): GameFlow {
+  if (!Number.isInteger(levelCount) || levelCount < 1) {
+    throw new RangeError(`level count must be a positive integer, got ${levelCount}`);
+  }
+  const saved = store.load();
+  const level = saved !== null && Number.isInteger(saved) && saved >= 0 ? Math.min(saved, levelCount - 1) : 0;
+  return {
+    phase: 'start',
+    level,
+    levelCount,
+    startArmy,
+    outcome: null,
+    armyLeft: 0,
+    settled: 0,
+    resumePhase: 'run',
+    store,
+  };
+}
+
+/** start → run: the army begins to run. */
+export function startLevel(flow: GameFlow): boolean {
+  if (flow.phase !== 'start') return false;
+  flow.phase = 'run';
+  flow.outcome = null;
+  flow.armyLeft = flow.startArmy;
+  flow.settled = 0;
+  return true;
+}
+
+/** run → finale: the army reached the finale zone. */
+export function enterFinale(flow: GameFlow): boolean {
+  if (flow.phase !== 'run' || flow.outcome !== null) return false;
+  flow.phase = 'finale';
+  return true;
+}
+
+/**
+ * The logic decided the level (boss down, or army at 0). The phase stays
+ * until the screen has caught up (`updateFlow`). A victory saves the next
+ * level right away, so a reload during the last effects keeps it.
+ */
+export function endLevel(flow: GameFlow, outcome: Outcome, armyLeft: number): boolean {
+  if ((flow.phase !== 'run' && flow.phase !== 'finale') || flow.outcome !== null) return false;
+  flow.outcome = outcome;
+  flow.armyLeft = Math.max(0, armyLeft);
+  flow.settled = 0;
+  if (outcome === 'victory') flow.store.save(nextLevelIndex(flow));
+  return true;
+}
+
+/**
+ * Call every frame while not paused. `screenSettled` says whether the last
+ * effects have played out; once they have for `RESULT_DELAY` seconds, an
+ * ended level moves on to the result. Returns true on that transition.
+ */
+export function updateFlow(flow: GameFlow, dt: number, screenSettled: boolean): boolean {
+  if ((flow.phase !== 'run' && flow.phase !== 'finale') || flow.outcome === null) return false;
+  flow.settled = screenSettled ? flow.settled + Math.max(0, dt) : 0;
+  if (flow.settled < RESULT_DELAY) return false;
+  flow.phase = 'result';
+  return true;
+}
+
+/** run / finale → paused. */
+export function pause(flow: GameFlow): boolean {
+  if (flow.phase !== 'run' && flow.phase !== 'finale') return false;
+  flow.resumePhase = flow.phase;
+  flow.phase = 'paused';
+  return true;
+}
+
+/** paused → the phase it was paused in. */
+export function resume(flow: GameFlow): boolean {
+  if (flow.phase !== 'paused') return false;
+  flow.phase = flow.resumePhase;
+  return true;
+}
+
+/**
+ * result → start: after a victory the next level (after the last one the
+ * first again, until there are more levels), after a defeat the same one.
+ */
+export function nextLevel(flow: GameFlow): boolean {
+  if (flow.phase !== 'result') return false;
+  if (flow.outcome === 'victory') flow.level = nextLevelIndex(flow);
+  flow.phase = 'start';
+  flow.outcome = null;
+  flow.settled = 0;
+  return true;
+}
+
+function nextLevelIndex(flow: GameFlow): number {
+  return (flow.level + 1) % flow.levelCount;
+}
+
+/** The part of the Web Storage API the progress store needs. */
+export type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem'>;
+
+export const PROGRESS_KEY = 'torheit.progress';
+
+/**
+ * Keeps the progress as JSON (`{"level": 2}`) under `key`, so coins and
+ * upgrades can join it later. Never throws: without storage (private mode,
+ * blocked cookies) or with an unreadable value it behaves as "no progress".
+ */
+export function storageProgressStore(storage: KeyValueStorage | null, key = PROGRESS_KEY): ProgressStore {
+  return {
+    load() {
+      try {
+        const raw = storage?.getItem(key);
+        if (!raw) return null;
+        const level: unknown = (JSON.parse(raw) as { level?: unknown } | null)?.level;
+        return typeof level === 'number' && Number.isInteger(level) && level >= 0 ? level : null;
+      } catch {
+        return null;
+      }
+    },
+    save(level) {
+      try {
+        storage?.setItem(key, JSON.stringify({ level }));
+      } catch {
+        // Storage full or blocked: the game goes on, only the progress is not kept.
+      }
+    },
+  };
+}
+
+/** In-memory store, for tests and as a fallback. */
+export function memoryProgressStore(level: number | null = null): ProgressStore & { saved: number | null } {
+  return {
+    saved: level,
+    load() {
+      return this.saved;
+    },
+    save(next) {
+      this.saved = next;
+    },
+  };
+}

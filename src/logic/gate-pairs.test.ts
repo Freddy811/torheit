@@ -42,41 +42,41 @@ describe('updateGatePairs – crossing the gate line', () => {
   const pairs: GatePair[] = [{ distance: 10, left: add(20), right: mul(3) }];
 
   it('does nothing before the line', () => {
-    const run = createGateRun(12);
+    const run = createGateRun({ count: 12 });
     expect(updateGatePairs(pairs, run, 0, 9.99, LEFT)).toEqual([]);
-    expect(run.count).toBe(12);
+    expect(run.army.count).toBe(12);
   });
 
   it('applies exactly the gate on the army side', () => {
-    const left = createGateRun(12);
+    const left = createGateRun({ count: 12 });
     const events = updateGatePairs(pairs, left, 9, 11, LEFT);
-    expect(left.count).toBe(32);
+    expect(left.army.count).toBe(32);
     expect(events).toEqual([
       { type: 'gate', pairIndex: 0, side: 'left', gate: pairs[0]!.left, before: 12, after: 32 },
     ]);
 
-    const right = createGateRun(12);
+    const right = createGateRun({ count: 12 });
     updateGatePairs(pairs, right, 9, 11, RIGHT);
-    expect(right.count).toBe(36);
+    expect(right.army.count).toBe(36);
   });
 
   it('counts landing exactly on the line as crossing', () => {
-    const run = createGateRun(12);
+    const run = createGateRun({ count: 12 });
     updateGatePairs(pairs, run, 9, 10, LEFT);
-    expect(run.count).toBe(32);
+    expect(run.army.count).toBe(32);
   });
 
   it('works even when one big step jumps over the line', () => {
-    const run = createGateRun(12);
+    const run = createGateRun({ count: 12 });
     updateGatePairs(pairs, run, 0, 100, RIGHT);
-    expect(run.count).toBe(36);
+    expect(run.army.count).toBe(36);
   });
 
   it('does not fire when standing still or moving backwards', () => {
-    const run = createGateRun(12);
+    const run = createGateRun({ count: 12 });
     expect(updateGatePairs(pairs, run, 10, 10, LEFT)).toEqual([]);
     expect(updateGatePairs(pairs, run, 11, 9, LEFT)).toEqual([]);
-    expect(run.count).toBe(12);
+    expect(run.army.count).toBe(12);
   });
 });
 
@@ -84,19 +84,19 @@ describe('updateGatePairs – each pair works at most once', () => {
   const pairs: GatePair[] = [{ distance: 10, left: add(20), right: mul(3) }];
 
   it('ignores later frames past the same line', () => {
-    const run = createGateRun(12);
+    const run = createGateRun({ count: 12 });
     updateGatePairs(pairs, run, 9, 10.5, LEFT);
     updateGatePairs(pairs, run, 10.5, 11, LEFT);
     updateGatePairs(pairs, run, 11, 50, RIGHT);
-    expect(run.count).toBe(32);
+    expect(run.army.count).toBe(32);
     expect(run.usedPairs.has(0)).toBe(true);
   });
 
   it('ignores crossing the same line again after moving back', () => {
-    const run = createGateRun(12);
+    const run = createGateRun({ count: 12 });
     updateGatePairs(pairs, run, 9, 11, LEFT);
     updateGatePairs(pairs, run, 9, 11, RIGHT);
-    expect(run.count).toBe(32);
+    expect(run.army.count).toBe(32);
   });
 });
 
@@ -106,10 +106,10 @@ describe('updateGatePairs – several pairs', () => {
       { distance: 20, left: mul(3), right: div(2) },
       { distance: 10, left: add(10), right: sub(5) },
     ];
-    const run = createGateRun(10);
+    const run = createGateRun({ count: 10 });
     const events = updateGatePairs(pairs, run, 0, 30, LEFT);
     // add first, then multiply: (10 + 10) × 3
-    expect(run.count).toBe(60);
+    expect(run.army.count).toBe(60);
     expect(events.map((e) => e.pairIndex)).toEqual([1, 0]);
   });
 
@@ -118,19 +118,19 @@ describe('updateGatePairs – several pairs', () => {
       { distance: 10, left: add(10), right: sub(5) },
       { distance: 20, left: div(2), right: mul(3) },
     ];
-    const run = createGateRun(10);
+    const run = createGateRun({ count: 10 });
     updateGatePairs(pairs, run, 0, 15, LEFT);
     updateGatePairs(pairs, run, 15, 25, RIGHT);
-    expect(run.count).toBe(60);
+    expect(run.army.count).toBe(60);
   });
 });
 
 describe('updateGatePairs – defeat', () => {
   it('army 0 after a gate raises the defeat event', () => {
     const pairs: GatePair[] = [{ distance: 10, left: sub(15), right: add(1) }];
-    const run = createGateRun(12);
+    const run = createGateRun({ count: 12 });
     const events = updateGatePairs(pairs, run, 0, 11, LEFT);
-    expect(run.count).toBe(0);
+    expect(run.army.count).toBe(0);
     expect(run.defeated).toBe(true);
     expect(events).toEqual([
       { type: 'gate', pairIndex: 0, side: 'left', gate: sub(15), before: 12, after: 0 },
@@ -140,16 +140,16 @@ describe('updateGatePairs – defeat', () => {
 
   it('÷ rounding down to 0 also loses', () => {
     const pairs: GatePair[] = [{ distance: 10, left: div(4), right: add(1) }];
-    const run = createGateRun(3);
+    const run = createGateRun({ count: 3 });
     const events = updateGatePairs(pairs, run, 0, 11, LEFT);
     expect(events.at(-1)).toEqual({ type: 'defeat', pairIndex: 0 });
   });
 
   it('no defeat while the army survives', () => {
     const pairs: GatePair[] = [{ distance: 10, left: sub(11), right: add(1) }];
-    const run = createGateRun(12);
+    const run = createGateRun({ count: 12 });
     const events = updateGatePairs(pairs, run, 0, 11, LEFT);
-    expect(run.count).toBe(1);
+    expect(run.army.count).toBe(1);
     expect(run.defeated).toBe(false);
     expect(events.some((e) => e.type === 'defeat')).toBe(false);
   });
@@ -159,10 +159,10 @@ describe('updateGatePairs – defeat', () => {
       { distance: 10, left: sub(50), right: sub(50) },
       { distance: 20, left: add(100), right: add(100) },
     ];
-    const run = createGateRun(12);
+    const run = createGateRun({ count: 12 });
     const events = updateGatePairs(pairs, run, 0, 30, LEFT);
     expect(events.map((e) => e.type)).toEqual(['gate', 'defeat']);
-    expect(run.count).toBe(0);
+    expect(run.army.count).toBe(0);
     expect(updateGatePairs(pairs, run, 30, 40, LEFT)).toEqual([]);
     expect(run.usedPairs.has(1)).toBe(false);
   });
@@ -172,25 +172,44 @@ describe('updateGatePairs – GDD traps', () => {
   it('+50 next to ×3 at 30 soldiers: ×3 brings 90, +50 only 80', () => {
     const pairs: GatePair[] = [{ distance: 10, left: add(50), right: mul(3) }];
 
-    const greedy = createGateRun(30);
+    const greedy = createGateRun({ count: 30 });
     updateGatePairs(pairs, greedy, 0, 11, LEFT);
-    expect(greedy.count).toBe(80);
+    expect(greedy.army.count).toBe(80);
 
-    const smart = createGateRun(30);
+    const smart = createGateRun({ count: 30 });
     updateGatePairs(pairs, smart, 0, 11, RIGHT);
-    expect(smart.count).toBe(90);
+    expect(smart.army.count).toBe(90);
   });
 
   it('×5 at 2 soldiers brings less than +20', () => {
     const pairs: GatePair[] = [{ distance: 10, left: mul(5), right: add(20) }];
 
-    const greedy = createGateRun(2);
+    const greedy = createGateRun({ count: 2 });
     updateGatePairs(pairs, greedy, 0, 11, LEFT);
-    expect(greedy.count).toBe(10);
+    expect(greedy.army.count).toBe(10);
 
-    const smart = createGateRun(2);
+    const smart = createGateRun({ count: 2 });
     updateGatePairs(pairs, smart, 0, 11, RIGHT);
-    expect(smart.count).toBe(22);
-    expect(greedy.count).toBeLessThan(smart.count);
+    expect(smart.army.count).toBe(22);
+    expect(greedy.army.count).toBeLessThan(smart.army.count);
+  });
+});
+
+describe('updateGatePairs – one army, reused events array', () => {
+  it('changes the army it was given in place', () => {
+    const army = { count: 12, distance: 0, x: 0 };
+    const run = createGateRun(army);
+    updateGatePairs([{ distance: 10, left: add(20), right: mul(3) }], run, 9, 11, LEFT);
+    expect(army.count).toBe(32);
+  });
+
+  it('clears and fills the given array instead of allocating one', () => {
+    const pairs: GatePair[] = [{ distance: 10, left: add(1), right: add(2) }];
+    const run = createGateRun({ count: 1 });
+    const out = updateGatePairs(pairs, run, 0, 5, LEFT, []);
+    expect(updateGatePairs(pairs, run, 5, 11, LEFT, out)).toBe(out);
+    expect(out).toHaveLength(1);
+    expect(updateGatePairs(pairs, run, 11, 12, LEFT, out)).toBe(out);
+    expect(out).toHaveLength(0);
   });
 });
