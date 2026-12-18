@@ -1,8 +1,9 @@
 import type { GameFlow, Phase } from '../logic/game-flow.ts';
 
 /**
- * Minimal text overlay for the game flow until the real screens (#20) and
- * the HUD with pause (#8) exist: "tap to start", pause and the result. The
+ * Minimal text overlay for the game flow until the HUD with pause (#8)
+ * exists: "tap to start" and pause. The result has its own screen
+ * (ResultScreen, #20). The
  * DOM is only touched when the phase changes. A tap on the overlay calls
  * `onTap`; the pause button calls `onPause`.
  */
@@ -58,10 +59,6 @@ function texts(phase: Phase, flow: GameFlow): [string | null, string] {
       return [level, 'Tippen zum Starten'];
     case 'paused':
       return ['Pause', 'Tippen zum Weiterspielen'];
-    case 'result':
-      return flow.outcome === 'victory'
-        ? ['Sieg!', `${flow.armyLeft} Soldaten übrig · Tippen für das nächste Level`]
-        : ['Niederlage', `Tippen, um ${level} neu zu starten`];
     default:
       return [null, ''];
   }
