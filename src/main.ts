@@ -12,6 +12,7 @@ import { NumberLabels } from './render/number-label.ts';
 import { Stage } from './render/stage.ts';
 import { Track } from './render/track.ts';
 import { ShootingDemo } from './shooting-demo.ts';
+import { frameDt } from './logic/frame-dt.ts';
 
 const TRACK_WIDTH = 7;
 const RUN_SPEED = 6; // track units per second
@@ -81,7 +82,7 @@ let time = 0;
 let last = performance.now();
 
 function frame(now: number): void {
-  const rawDt = (now - last) / 1000;
+  const rawDt = frameDt(now, last, Infinity);
   last = now;
   const dt = Math.min(rawDt, MAX_DT);
   time += dt;
