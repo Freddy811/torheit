@@ -1,15 +1,18 @@
 import { createArmy } from './logic/army.ts';
 import { stepSteering, type SteeringConfig, type SteeringState } from './logic/steering.ts';
 import { createTrackRun, lateralLimit, steerArmy, updateTrackRun, type Track as TrackData } from './logic/track.ts';
+import { createGateRun, updateGatePairs, type GatePair } from './logic/gate-pairs.ts';
 import { SteerInput } from './input/steer-input.ts';
 import { ArmyView } from './render/army-view.ts';
 import { FpsMeter } from './render/fps-meter.ts';
+import { GatesView } from './render/gates-view.ts';
+import { NumberLabels } from './render/number-label.ts';
 import { Stage } from './render/stage.ts';
 import { Track } from './render/track.ts';
 
 const TRACK_WIDTH = 7;
 const RUN_SPEED = 6; // track units per second
-const ARMY_SIZE = 12; // placeholder until gates exist
+const ARMY_SIZE = 12;
 const ARMY_MARGIN = 1; // keeps the formation on the bridge
 const MAX_DT = 1 / 20; // avoid huge jumps after a stalled tab
 
@@ -21,13 +24,30 @@ const track = new Track(TRACK_WIDTH);
 const army = new ArmyView();
 stage.scene.add(track.group, army.mesh);
 
-// Placeholder level without contents; restarts when the army reaches the end.
+// --- Gates (#7): placeholder level with the GDD's trap examples ---------
+// Restarts when the army reaches the end or drops to 0.
+const GATE_PAIRS: GatePair[] = [
+  { distance: 30, left: { op: 'add', value: 20 }, right: { op: 'mul', value: 3 } },
+  { distance: 90, left: { op: 'sub', value: 15 }, right: { op: 'add', value: 10 } },
+  { distance: 150, left: { op: 'add', value: 50 }, right: { op: 'mul', value: 3 } },
+  { distance: 210, left: { op: 'div', value: 4 }, right: { op: 'mul', value: 2 } },
+  { distance: 270, left: { op: 'mul', value: 5 }, right: { op: 'sub', value: 20 } },
+];
 const level: TrackData = {
   width: TRACK_WIDTH,
-  sections: Array.from({ length: 5 }, () => ({ length: 60 })),
+  sections: GATE_PAIRS.map((gatePair) => ({ length: 60, gatePair })),
   finale: { length: 20 },
 };
-const startRun = () => createTrackRun(level, createArmy(ARMY_SIZE), { speed: RUN_SPEED, margin: ARMY_MARGIN });
+const labels = new NumberLabels();
+const gates = new GatesView(GATE_PAIRS, TRACK_WIDTH, labels);
+stage.scene.add(gates.group, labels.mesh);
+let gateRun = createGateRun(ARMY_SIZE);
+const startRun = () => {
+  gateRun = createGateRun(ARMY_SIZE);
+  gates.reset();
+  return createTrackRun(level, createArmy(ARMY_SIZE), { speed: RUN_SPEED, margin: ARMY_MARGIN });
+};
+// -------------------------------------------------------------------------
 let run = startRun();
 
 const steeringConfig: SteeringConfig = { halfWidth: lateralLimit(level, ARMY_MARGIN), responsiveness: 8 };
@@ -49,14 +69,22 @@ function frame(now: number): void {
   steering.targetX += input.consume(dt);
   stepSteering(steering, dt, steeringConfig);
   steerArmy(run, steering.x);
+  const before = run.army.distance;
   updateTrackRun(run, dt);
-  if (run.finished) run = startRun();
+  gateRun.count = run.army.count;
+  gates.handle(updateGatePairs(GATE_PAIRS, gateRun, before, run.army.distance, run.army.x), time);
+  run.army.count = gateRun.count;
+  if (run.finished || gateRun.defeated) run = startRun();
 
   // Logic runs forward along +distance; the scene runs towards −z.
   const armyZ = -run.army.distance;
 
   track.update(armyZ);
   army.update(run.army.count, run.army.x, armyZ, time);
+  labels.begin();
+  gates.update(run.army.distance, time);
+  labels.add(String(run.army.count), run.army.x, 1.7, armyZ, 0.9);
+  labels.end();
 
   // Behind and above the army, looking down the track; follows sideways a little.
   stage.camera.position.set(run.army.x * 0.4, 7.5, armyZ + 8.5);
