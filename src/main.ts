@@ -95,7 +95,7 @@ function frame(now: number): void {
   gates.handle(updateGatePairs(GATE_PAIRS, gateRun, before, run.army.distance, run.army.x), time);
   run.army.count = gateRun.count;
   labels.begin(); // crates (#12) add their numbers during shooting.update
-  shooting.update(dt, run, time);
+  shooting.update(dt, run, time, camera.zoom);
   if (run.finished || gateRun.defeated || run.army.count === 0) run = startRun();
 
   // Logic runs forward along +distance; the scene runs towards −z.

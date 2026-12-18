@@ -41,9 +41,10 @@ export class ShootingDemo {
 
   /**
    * Call once per frame after the run moved, between `labels.begin()` and
-   * `labels.end()` (adds the crate numbers). A new run object resets the targets.
+   * `labels.end()` (adds the crate numbers, scaled by `labelScale`). A new
+   * run object resets the targets.
    */
-  update(dt: number, run: TrackRun, time: number): void {
+  update(dt: number, run: TrackRun, time: number, labelScale = 1): void {
     if (run !== this.run) this.reset(run);
     const army = run.army;
     const armyZ = -army.distance;
@@ -69,7 +70,7 @@ export class ShootingDemo {
     }
 
     this.shots.update(dt, this.shownWeapon, this.shownCount(army.count), army.x, armyZ);
-    this.crateView.update(dt, crates, army.distance, time);
+    this.crateView.update(dt, crates, army.distance, time, labelScale);
 
     // Crate content shows once the crate visibly bursts.
     let weaponInFlight = false;

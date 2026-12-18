@@ -200,10 +200,12 @@ export class CratesView {
   /**
    * Advances effects and places everything for this frame. `states` are the
    * logic's crate states (same order as the crates), `armyDistance` the
-   * army's forward position. Adds the numbers to the labels batch, so call it
-   * between `labels.begin()` and `labels.end()`.
+   * army's forward position, `labelScale` grows the numbers with the camera
+   * zoom. Adds the numbers to the labels batch, so call it between
+   * `labels.begin()` and `labels.end()`.
    */
-  update(dt: number, states: readonly CrateState[], armyDistance: number, time: number): void {
+  update(dt: number, states: readonly CrateState[], armyDistance: number, time: number, labelScale = 1): void {
+    const ls = labelScale;
     this.impacts.update(dt, this.onLand);
 
     let bodies = 0;
@@ -264,11 +266,11 @@ export class CratesView {
       // Numbers: HP above, "+N" on the front, "−N" rising after a bounce.
       if (shown === BOUNCED && since < LOSS_LABEL_TIME && this.lost[i]! > 0) {
         // The loss is the army's: it rises above the army's own number.
-        this.labels.add(`−${this.lost[i]}`, crate.x, 2.6 + since * 1.2, -armyDistance, 0.8);
+        this.labels.add(`−${this.lost[i]}`, crate.x, (2.6 + since * 1.2) * ls, -armyDistance, 0.8 * ls);
       }
       if (crate.z < armyDistance - BEHIND_CULL) continue;
       if (shown === STANDING) {
-        this.labels.add(String(this.shownHp(i)), crate.x, w + 1.25, z, 0.85 + 0.15 * this.punch[i]!);
+        this.labels.add(String(this.shownHp(i)), crate.x, w + 0.8 + 0.45 * ls, z, (0.85 + 0.15 * this.punch[i]!) * ls);
         if (crate.content.kind === 'soldiers') {
           this.labels.add(`+${crate.content.amount}`, crate.x, w * 0.5, z + w / 2 + 0.3, w * 0.36);
         }
