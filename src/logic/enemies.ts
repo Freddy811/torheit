@@ -7,7 +7,8 @@
  *
  * Coordinates: z grows in the army's running direction, so an enemy group
  * moving towards the army decreases its z. Weapons are not defined here:
- * damage and fire rate are passed in by the caller.
+ * damage, fire rate and range are passed in by the caller, usually as
+ * `{ ...WEAPONS[armament.weapon], armyZ, contactDistance }` (weapons.ts).
  */
 
 /** HP of a standard enemy: one hit kills it. */
