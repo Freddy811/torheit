@@ -5,12 +5,14 @@ import {
   createGameFlow,
   endLevel,
   enterFinale,
+  gameDt,
   memoryProgressStore,
   nextLevel,
   pause,
   resume,
   startLevel,
   storageProgressStore,
+  togglePause,
   updateFlow,
   type GameFlow,
   type KeyValueStorage,
@@ -240,6 +242,55 @@ describe('pause', () => {
     settle(flow);
     expect(pause(flow)).toBe(false);
     expect(flow.phase).toBe('result');
+  });
+});
+
+describe('togglePause', () => {
+  it('pauses a run and resumes it again', () => {
+    const flow = createGameFlow(3, memoryProgressStore());
+    startLevel(flow);
+    enterFinale(flow);
+    expect(togglePause(flow)).toBe(true);
+    expect(flow.phase).toBe('paused');
+    expect(togglePause(flow)).toBe(true);
+    expect(flow.phase).toBe('finale');
+  });
+
+  it('does nothing on the start and result screens', () => {
+    const flow = createGameFlow(3, memoryProgressStore());
+    expect(togglePause(flow)).toBe(false);
+    expect(flow.phase).toBe('start');
+    startLevel(flow);
+    endLevel(flow, 'defeat', 0);
+    settle(flow);
+    expect(togglePause(flow)).toBe(false);
+    expect(flow.phase).toBe('result');
+  });
+});
+
+describe('gameDt', () => {
+  it('stands still while paused, whatever real time passes', () => {
+    const flow = createGameFlow(3, memoryProgressStore());
+    startLevel(flow);
+    pause(flow);
+    expect(gameDt(flow, DT, 1 / 20)).toBe(0);
+    expect(gameDt(flow, 600, 1 / 20)).toBe(0); // ten minutes in a hidden tab
+  });
+
+  it('resumes with an ordinary frame step, capped at maxDt', () => {
+    const flow = createGameFlow(3, memoryProgressStore());
+    startLevel(flow);
+    pause(flow);
+    resume(flow);
+    expect(gameDt(flow, DT, 1 / 20)).toBe(DT);
+    expect(gameDt(flow, 2, 1 / 20)).toBe(1 / 20);
+  });
+
+  it('never goes backwards or turns non-finite', () => {
+    const flow = createGameFlow(3, memoryProgressStore());
+    startLevel(flow);
+    expect(gameDt(flow, -0.01, 1 / 20)).toBe(0);
+    expect(gameDt(flow, Number.NaN, 1 / 20)).toBe(0);
   });
 });
 
