@@ -15,7 +15,7 @@ Vorbild sind die Werbespots für Strategiespiele wie Last War oder Evony, in den
 | Format | Hochformat 9:16, am Desktop mittig mit Rand |
 | Level-Dauer | 60–120 Sekunden |
 | Steuerung | Ein Finger bzw. Maus, nur links/rechts |
-| Ton | Bunt, laut, leicht selbstironisch |
+| Ton | Bunt und laut, ernst gemeintes faires Spiel mit Augenzwinkern |
 | Geschäftsmodell | Keins: privates Projekt, keine Werbung, keine Käufe |
 
 Torheit übernimmt keine Namen, Figuren oder Grafiken der beworbenen Spiele, nur das allgemeine Spielprinzip.
@@ -175,15 +175,16 @@ Münzen sind die einzige Währung. Es gibt sie für jedes geschaffte Level, mult
 - Die Kosten steigen pro Stufe um etwa 30 %, damit sich Upgrades breit verteilen.
 - Skins für Soldaten und Banner sind rein optisch und werden mit Sternen freigeschaltet.
 - Fortschritt wird im Browser gespeichert (localStorage), optional später mit Export-Code.
+- Bestwerte (bestes Level, meiste Münzen in einem Lauf, größte Armee) werden nur lokal im Browser gespeichert. Es gibt keine Online-Bestenliste und keinen Server.
 
 ## Look & Feel
 
-Torheit sieht aus wie ein Ad: klare Farben, riesige Zahlen und ständig passiert etwas. Lesbarkeit der Zahlen geht vor Detail.
+Torheit sieht aus wie ein Ad: klare Farben, riesige Zahlen und ständig passiert etwas. Lesbarkeit der Zahlen geht vor Detail. Der Humor steckt in Texten, Sound und Juice, nicht in inszenierten Fail-Momenten.
 
 - **Stil:** Low-Poly-3D mit einfachen Figuren ohne Gesicht, heller Boden, Strecke wie eine schwebende Brücke.
 - **Farben:** Eigene Armee blau, Gegner rot, gute Tore blau-transparent, schlechte rot-transparent.
 - **Zahlen:** Fette, weiße Zahl mit dunklem Rand über Armee, Toren, Kisten und Boss.
-- **Juice:** Zahlen-Popups bei jedem Tor, Konfetti bei ×-Toren, Kistensplitter, kurzer Kamera-Shake bei Treffern, Zeitlupe beim letzten Boss-Treffer.
+- **Juice:** Zahlen-Popups bei jedem Tor, Konfetti bei ×-Toren, Kistensplitter, kurzer Kamera-Shake bei Treffern, Zeitlupe beim letzten Boss-Treffer. Spöttische Kommentare bei offensichtlich dummen Torentscheidungen sind erlaubt.
 - **Sound:** Sattes „Pling“ je nach Torwert höher, Schussgeräusche pro Waffe, Jubel bei Sieg. Leiser Grundbeat, der im Finale lauter wird.
 - **UI:** Level-Nummer oben, Pause oben rechts, sonst nichts während des Laufs.
 
@@ -241,10 +242,10 @@ Das MVP ist erreicht, wenn 10 Level von Anfang bis Ende spielbar sind und sich e
 - [ ] Skins und Sterne
 - [ ] Endlos-Modus ab Level 31
 
-## Offene Fragen
+## Entscheidungen
 
-- 3D mit Three.js oder einfacher in 2D von oben (z. B. Phaser)?
-- Wie viel Selbstironie: ernst gemeintes Spiel oder bewusste Ad-Parodie mit gespielten „Fail“-Momenten?
-- Bleibt „Torheit“ der Name?
-- Handy zuerst oder Desktop zuerst testen?
-- Soll es Bestenlisten geben? Das bräuchte doch einen Server.
+- **Darstellung:** 3D mit Three.js statt 2D von oben (#52).
+- **Ton:** Ernst gemeintes, faires Spiel mit Augenzwinkern; Humor nur in Texten, Sound und Juice, keine inszenierten Fail-Momente (#53).
+- **Name:** „Torheit“ bleibt (#54).
+- **Testen:** Desktop zuerst, nach jedem gemergten Feature kurzer Handy-Check über die Pages-URL; das 60-fps-Ziel gilt fürs Mittelklasse-Handy (#55).
+- **Bestenlisten:** Nur lokale Bestwerte im Browser (localStorage), keine Online-Bestenliste, kein Server (#56).
