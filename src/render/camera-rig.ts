@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import { CameraSweep } from '../logic/camera-sweep.ts';
 import { formationRadius } from '../logic/formation.ts';
 
 /**
@@ -6,9 +7,12 @@ import { formationRadius } from '../logic/formation.ts';
  * (GDD "Steuerung und Kamera"). It zooms out as the army grows, so the
  * horde fits into the picture and the gates ahead stay visible.
  *
- * The math is pure (`armyZoom`, `damp`, `cameraPose`) and tested; `CameraRig`
- * only applies it to a Three.js camera. Scene coordinates: the army runs
- * towards −z.
+ * In the finale it swings briefly to the side onto the boss and back
+ * (`sweepTo`, timing in logic/camera-sweep.ts).
+ *
+ * The math is pure (`armyZoom`, `damp`, `cameraPose`, `bossPose`,
+ * `blendPose`) and tested; `CameraRig` only applies it to a Three.js
+ * camera. Scene coordinates: the army runs towards −z.
  */
 
 /** Camera offset from the army at zoom 1 (small army). */
@@ -71,6 +75,40 @@ export function cameraPose(x: number, armyZ: number, zoom: number, out: CameraPo
   return out;
 }
 
+/** Boss view: the camera stands this far beside the army, off the bridge … */
+export const BOSS_SIDE = 6.5;
+/** … this high … */
+export const BOSS_HEIGHT = 3.8;
+/** … this far ahead of the army, and looks at the boss's chest. */
+export const BOSS_AHEAD = 4;
+export const BOSS_LOOK_Y = 2.8;
+
+/**
+ * Camera pose for the look at the boss at (`bossX`, `bossZ`): from the side,
+ * low, a little ahead of the army at (`armyX`, `armyZ`), so the boss and its
+ * HP number fill the picture.
+ */
+export function bossPose(armyX: number, armyZ: number, bossX: number, bossZ: number, out: CameraPose): CameraPose {
+  out.x = armyX + BOSS_SIDE;
+  out.y = BOSS_HEIGHT;
+  out.z = armyZ - BOSS_AHEAD;
+  out.lookX = bossX;
+  out.lookY = BOSS_LOOK_Y;
+  out.lookZ = bossZ;
+  return out;
+}
+
+/** Linear blend of two poses (`w` 0 = `a`, 1 = `b`) into `out` (may be `a`). */
+export function blendPose(a: CameraPose, b: CameraPose, w: number, out: CameraPose): CameraPose {
+  out.x = a.x + (b.x - a.x) * w;
+  out.y = a.y + (b.y - a.y) * w;
+  out.z = a.z + (b.z - a.z) * w;
+  out.lookX = a.lookX + (b.lookX - a.lookX) * w;
+  out.lookY = a.lookY + (b.lookY - a.lookY) * w;
+  out.lookZ = a.lookZ + (b.lookZ - a.lookZ) * w;
+  return out;
+}
+
 /** Distance from the camera to the army at zoom 1. */
 export const BASE_DISTANCE = Math.hypot(BASE_HEIGHT, BASE_BACK);
 
@@ -81,6 +119,10 @@ export class CameraRig {
   private readonly fogNear: number;
   private readonly fogFar: number;
   private readonly pose: CameraPose = { x: 0, y: 0, z: 0, lookX: 0, lookY: 0, lookZ: 0 };
+  private readonly bossView: CameraPose = { x: 0, y: 0, z: 0, lookX: 0, lookY: 0, lookZ: 0 };
+  private readonly sweep = new CameraSweep();
+  private bossX = 0;
+  private bossZ = 0;
 
   constructor(
     private readonly camera: THREE.PerspectiveCamera,
@@ -93,11 +135,25 @@ export class CameraRig {
     this.fogFar = fog?.far ?? 0;
   }
 
+  /** Swings over to the boss at scene position (`x`, `z`) and back (finale entry). */
+  sweepTo(x: number, z: number): void {
+    this.bossX = x;
+    this.bossZ = z;
+    this.sweep.start();
+  }
+
+  /** Ends a running sweep at once (level change). */
+  cancelSweep(): void {
+    this.sweep.cancel();
+  }
+
   /** Call once per frame after the army moved. */
   update(dt: number, armyCount: number, armyX: number, armyZ: number): void {
     this.zoom = damp(this.zoom, zoomForArmy(armyCount, this.spacing), ZOOM_RATE, dt);
     this.x = damp(this.x, armyX * FOLLOW_X, FOLLOW_RATE, dt);
     const p = cameraPose(this.x, armyZ, this.zoom, this.pose);
+    const w = this.sweep.step(dt);
+    if (w > 0) blendPose(p, bossPose(this.x, armyZ, this.bossX, this.bossZ, this.bossView), w, p);
     this.camera.position.set(p.x, p.y, p.z);
     this.camera.lookAt(p.lookX, p.lookY, p.lookZ);
     // Push the fog back by the extra distance, so the view ahead stays as clear.

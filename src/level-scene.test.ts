@@ -168,24 +168,42 @@ describe('LevelScene: the result waits for the screen', () => {
     while (level.outcome === null && f++ < 3000) step();
     expect(level.outcome).toBe('victory');
     expect(level.boss.hp).toBe(0);
-    expect(scene.targetView.shownGone).toBe(false);
+    expect(scene.bossView.shownGone).toBe(false);
     expect(scene.settled()).toBe(false);
     let frames = 0;
     while (!scene.settled() && frames++ < 600) step();
-    expect(scene.targetView.shownGone).toBe(true);
+    expect(scene.bossView.shownGone).toBe(true);
     expect(frames).toBeGreaterThan(0);
   });
 
   it('counts the boss HP down with the landing shots', () => {
     const { level, scene, step } = setup(null, 20, 'pistol', [], 100);
     const shown: number[] = [];
-    for (let f = 0; f < 3000 && !scene.targetView.shownGone; f++) {
+    for (let f = 0; f < 3000 && !scene.bossView.shownGone; f++) {
       step();
-      shown.push(scene.targetView.shownHp);
-      expect(scene.targetView.shownHp).toBeGreaterThanOrEqual(level.boss.hp);
+      shown.push(scene.bossView.shownHp);
+      expect(scene.bossView.shownHp).toBeGreaterThanOrEqual(level.boss.hp);
     }
     expect(shown[0]).toBe(100);
     expect(new Set(shown).size).toBeGreaterThan(5);
+  });
+
+  it('lets the soldiers fall when the boss strike\'s shock wave reaches the army', () => {
+    const { level, scene, step } = setup(null, 20, 'pistol', [], 1e6);
+    let f = 0;
+    while (level.strikes.length === 0 && f++ < 3000) step();
+    const killed = level.strikes[0]!.killed;
+    expect(killed).toBeGreaterThan(0);
+    // Logic already lost them; the screen still shows them and is not settled.
+    expect(scene.shownCount()).toBe(level.army.count + killed);
+    expect(scene.settled()).toBe(false);
+    let frames = 0;
+    while (scene.bossView.armyStrikePending() > 0 && frames++ < 120) step();
+    expect(scene.shownCount()).toBe(level.army.count);
+    // The slam and the wave's run along the bridge take a visible moment, but a short one.
+    expect(frames * DT).toBeGreaterThan(0.1);
+    expect(frames * DT).toBeLessThan(0.8);
+    expect(scene.settled()).toBe(false); // the "−N" is still rising
   });
 
   it('frees its meshes on dispose', () => {
