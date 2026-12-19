@@ -133,7 +133,7 @@ describe('loadLevel', () => {
         sections: [
           section({ crates: [{ at: 45, hp: 30, content: { kind: 'weapon', weapon: 'machineGun' } }] }),
           section({ length: 40, gates: { at: 10, left: { op: 'sub', value: 5 }, right: { op: 'div', value: 2 }, splitX: 1 } }),
-          section({ enemies: [{ at: 100, x: -1, count: 30, speed: 2 }, { at: 5, count: 3, speed: 0, hp: 4 }] }),
+          section({ enemies: [{ at: 100, x: -1, count: 30, speed: 2 }, { at: 5, count: 3, speed: 0, hp: 4, wake: 40 }] }),
         ],
       }),
       1,
@@ -156,7 +156,7 @@ describe('loadLevel', () => {
     ]);
     expect(trackEnemies(track)).toEqual([
       { z: 200, x: -1, count: 30, speed: 2 },
-      { z: 105, x: 0, count: 3, speed: 0, hp: 4 },
+      { z: 105, x: 0, count: 3, speed: 0, hp: 4, wake: 40 },
     ]);
   });
 

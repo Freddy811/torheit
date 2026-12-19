@@ -11,7 +11,7 @@
  * `{ ...WEAPONS[armament.weapon], armyZ, contactDistance }` (weapons.ts).
  */
 
-import { armyDepth } from './army.ts';
+import { armyDepth, armyWidth } from './army.ts';
 
 /** HP of a standard enemy: one hit kills it. */
 export const STANDARD_ENEMY_HP = 1;
@@ -37,6 +37,19 @@ export function groupHalfLength(count: number, spacing: number): number {
   return armyDepth(Math.min(count, GROUP_MAX_FIGURES), spacing, GROUP_MAX_HALF_WIDTH) / 2;
 }
 
+/**
+ * How far a group that starts with `count` enemies reaches to each side of
+ * its centre at most, also while it shrinks (a horde of 300 packs tighter and
+ * is a little narrower than one of 100).
+ */
+export function groupReachX(count: number, spacing: number): number {
+  let reach = 0;
+  for (let n = Math.min(count, GROUP_MAX_FIGURES); n > 0; n--) {
+    reach = Math.max(reach, armyWidth(n, spacing, GROUP_MAX_HALF_WIDTH) / 2);
+  }
+  return reach;
+}
+
 export interface EnemyGroup {
   /** Enemies still alive. Shown above the group. Non-negative integer. */
   count: number;
@@ -46,6 +59,8 @@ export interface EnemyGroup {
   x: number;
   /** Walking speed towards the army in units/s (z decreases by speed·dt). */
   speed: number;
+  /** The group stands still until its centre is this close to the army's (`isWaiting`). */
+  wake: number;
   /** HP of each enemy in the group. */
   hp: number;
   /** Damage already dealt to the front enemy, always < hp. */
@@ -57,6 +72,8 @@ export interface EnemyGroupInit {
   z: number;
   x?: number;
   speed: number;
+  /** Default: the group walks from the start. */
+  wake?: number;
   hp?: number;
 }
 
@@ -65,7 +82,14 @@ export function createEnemyGroup(init: EnemyGroupInit): EnemyGroup {
   const hp = init.hp ?? STANDARD_ENEMY_HP;
   if (!(hp > 0)) throw new RangeError(`hp must be positive, got ${hp}`);
   if (!(init.speed >= 0)) throw new RangeError(`speed must be non-negative, got ${init.speed}`);
-  return { count: init.count, z: init.z, x: init.x ?? 0, speed: init.speed, hp, frontDamage: 0 };
+  const wake = init.wake ?? Infinity;
+  if (!(wake > 0)) throw new RangeError(`wake must be positive, got ${wake}`);
+  return { count: init.count, z: init.z, x: init.x ?? 0, speed: init.speed, wake, hp, frontDamage: 0 };
+}
+
+/** True while the group still stands at its place, waiting for the army to come closer (#110). */
+export function isWaiting(group: EnemyGroup, armyZ: number): boolean {
+  return group.z - armyZ > group.wake;
 }
 
 /** Moves the group towards the army by dt seconds. */

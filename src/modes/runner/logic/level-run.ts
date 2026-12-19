@@ -23,7 +23,9 @@ import {
   closeRanks,
   createEnemyGroup,
   groupHalfLength,
+  groupReachX,
   isInContact,
+  isWaiting,
   moveEnemyGroup,
   resolveContact,
 } from '../../../core/logic/enemies.ts';
@@ -32,6 +34,7 @@ import { createGateRun, updateGatePairs, type GateEvent, type GatePair, type Gat
 import type { Outcome } from '../../../app/logic/game-flow.ts';
 import {
   createTrackRun,
+  lateralLimit,
   steerArmy,
   trackCrates,
   trackEnemies,
@@ -105,6 +108,8 @@ export interface LevelRun {
   /** The boss fight, from the army's entry into the finale zone on. */
   fight: Finale | null;
   readonly config: LevelRunConfig;
+  /** Per enemy group: its centre stays this close to the middle, so the whole horde stays on the bridge. */
+  readonly enemyLimitX: Float64Array;
   /** 1 once a group had its contact fight (it stops walking). */
   readonly fought: Uint8Array;
   /** Set once the level is decided; the level stops changing then. */
@@ -149,6 +154,9 @@ export function createLevelRun(
     boss: createBoss(bossConfig, trackLength(track)),
     fight: null,
     config,
+    enemyLimitX: Float64Array.from(enemies, (g) =>
+      lateralLimit(track, config.margin + groupReachX(g.count, config.spacing)),
+    ),
     fought: new Uint8Array(enemies.length),
     outcome: null,
     trackEvents: [],
@@ -196,16 +204,21 @@ function stepPart(level: LevelRun, dt: number, steerX: number): void {
   }
   for (const e of updateGatePairs(level.gatePairs, level.gates, before, army.distance, army.x)) level.gateEvents.push(e);
 
-  // Enemy groups walk towards the army; in range they close in sideways.
+  // Enemy groups walk towards the army once it is close enough; in range they
+  // close in sideways, as far as the bridge reaches.
   const enemies = field.enemies;
   const range = WEAPONS[level.armament.weapon].range;
   for (let i = 0; i < enemies.length; i++) {
     const g = enemies[i]!;
-    if (level.fought[i] || g.count === 0) continue;
-    moveEnemyGroup(g, dt);
+    if (level.fought[i] || g.count === 0 || isWaiting(g, army.distance)) continue;
+    // A group that woke in this part walks only for the rest of it, so fights do not depend on the step length.
+    const late = isWaiting(g, before) ? (g.wake - (g.z - army.distance)) / (army.distance - before) : 1;
+    moveEnemyGroup(g, dt * late);
     if (g.z - army.distance <= range) {
       const step = config.enemyHoming * dt;
-      g.x += Math.max(-step, Math.min(step, army.x - g.x));
+      const limit = level.enemyLimitX[i]!;
+      const x = Math.max(-limit, Math.min(limit, army.x));
+      g.x += Math.max(-step, Math.min(step, x - g.x));
     }
   }
 

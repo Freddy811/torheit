@@ -93,6 +93,7 @@ export class BossView {
 
   private readonly impacts = new ImpactDelay(64);
   private readonly windup: number;
+  private readonly hpDigits: number;
   private readonly pose: BossPose = { lean: 0, squash: 0, lift: 0 };
   private punch = 0;
   /** 0 while the HP number is hidden, then pops up to 1. */
@@ -117,6 +118,7 @@ export class BossView {
   ) {
     this.distance = boss.z - BOSS_SETBACK;
     this.sceneZ = -this.distance;
+    this.hpDigits = String(boss.config.hp).length;
     this.windup = windupTime(boss.config.strikeInterval);
 
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
@@ -204,7 +206,7 @@ export class BossView {
     // fists), following the lean so the number moves with the boss.
     const y = LABEL_Y;
     const z = this.sceneZ + LABEL_FRONT;
-    this.labels.add(String(this.shownHp), this.boss.x, y * Math.cos(lean) + lift, z + y * Math.sin(lean), height);
+    this.labels.add(String(this.shownHp), this.boss.x, y * Math.cos(lean) + lift, z + y * Math.sin(lean), height, this.hpDigits);
   }
 
   private updateWave(dt: number): void {

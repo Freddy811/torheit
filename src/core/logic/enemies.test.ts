@@ -4,6 +4,7 @@ import {
   applyHits,
   createEncounter,
   createEnemyGroup,
+  isWaiting,
   isDefeated,
   isInContact,
   moveEnemyGroup,
@@ -11,6 +12,16 @@ import {
   stepEncounter,
   type EncounterConfig,
 } from './enemies.ts';
+
+describe('isWaiting', () => {
+  it('holds a group with `wake` until the army is that close, others never', () => {
+    const g = createEnemyGroup({ count: 5, z: 100, speed: 8, wake: 40 });
+    expect(isWaiting(g, 59)).toBe(true);
+    expect(isWaiting(g, 60)).toBe(false);
+    expect(isWaiting(createEnemyGroup({ count: 5, z: 1000, speed: 8 }), 0)).toBe(false);
+    expect(() => createEnemyGroup({ count: 5, z: 100, speed: 8, wake: 0 })).toThrow(RangeError);
+  });
+});
 
 describe('createEnemyGroup', () => {
   it('has count, position and speed; standard enemies have 1 HP', () => {

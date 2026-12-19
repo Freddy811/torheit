@@ -16,6 +16,9 @@
  * (the sign of `z` does not matter, the formation is symmetric enough).
  */
 
+/** Distance between neighbouring figures in the formation, of the army and the enemies. */
+export const FORMATION_SPACING = 0.55;
+
 /** Never draw more figures than this; above it only the number grows. */
 export const MAX_FIGURES = 300;
 

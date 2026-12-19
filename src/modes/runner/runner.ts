@@ -118,9 +118,8 @@ export class Runner {
     scene.update(dt, time, camera.zoom, squeeze);
     army.update(shownCount, level.army.x, armyZ, time, dt, squeeze, this.trail, lateralLimit(level.track, EDGE_MARGIN));
     if (shownCount > 0) labels.add(String(shownCount), level.army.x + army.shiftX, 1.7 * camera.zoom, armyZ, 0.9 * camera.zoom);
-    labels.end();
-
     camera.update(dt, level.army.count, level.army.x, armyZ);
+    labels.end(this.stage.camera);
   }
 
   private createLevel(index: number): LevelRun {

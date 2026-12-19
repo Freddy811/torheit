@@ -3,8 +3,10 @@ import { LEVELS, RUN_SPEED } from './levels.ts';
 import type { Level } from './level-format.ts';
 import { createLevelRun, stepLevel, type LevelRun } from './level-run.ts';
 import { applyGate, type GateOp } from '../../../core/logic/gates.ts';
-import { GROUP_MAX_FIGURES } from '../../../core/logic/enemies.ts';
-import { trackCrates, trackEnemies, trackGatePairs } from './track.ts';
+import { armyWidth } from '../../../core/logic/army.ts';
+import { GROUP_MAX_FIGURES, GROUP_MAX_HALF_WIDTH, groupHalfLength, isWaiting } from '../../../core/logic/enemies.ts';
+import { WEAPONS } from '../../../core/logic/weapons.ts';
+import { trackCrates, trackEnemies, trackGatePairs, trackLength } from './track.ts';
 
 const DT = 1 / 60;
 /** The game's settings (runner.ts). */
@@ -37,7 +39,15 @@ interface PlayResult {
   atBoss: number;
   /** Most enemy figures drawn at once. */
   maxFigures: number;
+  /** Smallest distance from a drawn group's rear row to the end of the bridge, and from its side to the edge. */
+  roomBehind: number;
+  roomBeside: number;
 }
+
+/** Groups further ahead of the army than this are not drawn (enemies-view.ts). */
+const VIEW_AHEAD = 100;
+/** Up to here they can be told apart; beyond, the fog swallows them. */
+const CLEAR_AHEAD = 80;
 
 /**
  * True if the last step brought something the player notices: a gate, a
@@ -68,6 +78,8 @@ function play(data: Level, sides: readonly number[], dt = DT): PlayResult {
   let fightLosses = 0;
   let atBoss = 0;
   let maxFigures = 0;
+  let roomBehind = Infinity;
+  let roomBeside = Infinity;
   for (; frames * dt < 300 && level.outcome === null; frames++) {
     // Steer towards the side of the next gate pair (or the centre after the last).
     const next = pairs.findIndex((p) => p.distance >= level.army.distance);
@@ -77,6 +89,12 @@ function play(data: Level, sides: readonly number[], dt = DT): PlayResult {
     for (const c of level.contacts) fightLosses += c.lost;
     if (level.enteredFinale) atBoss = level.army.count;
     maxFigures = Math.max(maxFigures, figuresInView(level));
+    for (const g of level.field.enemies) {
+      if (g.count === 0 || g.z - level.army.distance > VIEW_AHEAD) continue;
+      roomBehind = Math.min(roomBehind, trackLength(data.track) - g.z - groupHalfLength(g.count, CONFIG.spacing));
+      const halfWidth = armyWidth(g.count, CONFIG.spacing, GROUP_MAX_HALF_WIDTH) / 2;
+      roomBeside = Math.min(roomBeside, data.track.width / 2 - Math.abs(g.x) - halfWidth);
+    }
     for (const e of level.gateEvents) if (e.type === 'gate') beforeGate.push(e.before);
     if (somethingHappened(level)) {
       longestGap = Math.max(longestGap, (frames + 1 - lastEvent) * dt);
@@ -98,6 +116,8 @@ function play(data: Level, sides: readonly number[], dt = DT): PlayResult {
     fightLosses,
     atBoss,
     maxFigures,
+    roomBehind,
+    roomBeside,
   };
 }
 
@@ -105,7 +125,7 @@ function play(data: Level, sides: readonly number[], dt = DT): PlayResult {
 function figuresInView(level: LevelRun): number {
   let sum = 0;
   for (const g of level.field.enemies) {
-    if (g.z - level.army.distance <= 100) sum += Math.min(g.count, GROUP_MAX_FIGURES);
+    if (g.z - level.army.distance <= VIEW_AHEAD) sum += Math.min(g.count, GROUP_MAX_FIGURES);
   }
   return sum;
 }
@@ -272,6 +292,33 @@ describe('the 10 levels', () => {
 
     it(`${level.name} never shows too many enemies at once`, () => {
       for (const r of RESULTS[i]!) expect(r.maxFigures, r.sides.join()).toBeLessThanOrEqual(1200);
+    });
+  });
+
+  LEVELS.forEach((level, i) => {
+    it(`${level.name} shows every horde on the bridge and in front of the boss (#110)`, () => {
+      for (const r of RESULTS[i]!) {
+        // The boss stands 2.5 short of the end of the bridge (boss-view.ts) and is about 1 deep to each side.
+        expect(r.roomBehind, r.sides.join()).toBeGreaterThan(3.5);
+        expect(r.roomBeside, r.sides.join()).toBeGreaterThanOrEqual(0);
+      }
+    });
+
+    it(`${level.name}: waiting hordes keep clear of each other and of gates, and storm before they are shot at`, () => {
+      const run = createLevelRun(level.track, 1, 'pistol', level.boss, CONFIG);
+      const extent = run.field.enemies.map((g) => ({ g, half: groupHalfLength(g.count, CONFIG.spacing) }));
+      for (const { g, half } of extent) {
+        if (g.wake === Infinity) continue;
+        expect(g.wake).toBeGreaterThan(Math.max(WEAPONS.pistol.range, WEAPONS.machineGun.range));
+        // As soon as the player can make it out until it sets off.
+        const from = g.z - Math.max(g.wake, CLEAR_AHEAD);
+        if (!isWaiting(g, from - 1e-6) || g.wake >= CLEAR_AHEAD) continue;
+        for (const p of trackGatePairs(level.track)) expect(Math.abs(p.distance - g.z)).toBeGreaterThan(half);
+        for (const other of extent) {
+          if (other.g === g || other.g.wake >= CLEAR_AHEAD) continue;
+          expect(Math.abs(other.g.z - g.z)).toBeGreaterThan(half + other.half);
+        }
+      }
     });
   });
 

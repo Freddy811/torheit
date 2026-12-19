@@ -30,6 +30,7 @@
  *       ],
  *       enemies: [                   // optional; at ≥ 0, may lie beyond the section
  *         { at: 10, x: -1.5, count: 40, speed: 2, hp: 1 },
+ *         { at: 50, count: 80, speed: 20, wake: 45 }, // optional wake: stands until the army is this close
  *       ],
  *     },
  *     // … more sections
@@ -41,10 +42,11 @@
  * };
  * ```
  *
- * Enemy groups walk towards the army from the moment the level starts: a
- * group at absolute z with speed v meets an army running at 10 units/s at
+ * Enemy groups without `wake` walk towards the army from the moment the level
+ * starts: a group at absolute z with speed v meets an army running at 10 units/s at
  * about z·10/(10+v). That is why their `at` may lie past the end of their
- * section (even past the track end).
+ * section. Past the end of the bridge they would walk on air: let them wait
+ * on the bridge with `wake` instead (#110).
  *
  * New contents (obstacles, shooting gates …) are added to this format in
  * their own issues.
@@ -90,6 +92,8 @@ export interface EnemyGroupData {
   readonly x?: number;
   readonly count: number;
   readonly speed: number;
+  /** The group stands still until its centre is this close to the army's; default: it walks from the start. */
+  readonly wake?: number;
   readonly hp?: number;
 }
 
@@ -237,6 +241,7 @@ export function validateLevel(data: unknown): string[] {
         optional(`${gp}.x`, g.x, onTrack);
         integer(`${gp}.count`, g.count, 1);
         if (!isNum(g.speed) || g.speed < 0) fail(`${gp}.speed`, 'a number ≥ 0', g.speed);
+        optional(`${gp}.wake`, g.wake, positive);
         optional(`${gp}.hp`, g.hp, positive);
       });
     });
@@ -309,6 +314,7 @@ export function loadLevel(data: LevelData, index?: number): Level {
       x: e.x ?? 0,
       count: e.count,
       speed: e.speed,
+      ...(e.wake !== undefined ? { wake: e.wake } : {}),
       ...(e.hp !== undefined ? { hp: e.hp } : {}),
     }));
     start += length;

@@ -197,3 +197,38 @@ describe('LevelRun: outcome', () => {
     expect(level.outcome).toBe('victory');
   });
 });
+
+describe('LevelRun: waiting groups (#110)', () => {
+  const waiting = (count = 30): EnemyGroupInit => ({ z: 55, count, speed: 12, wake: 35 });
+
+  it('stand still until the army is close enough, then charge', () => {
+    const level = makeLevel(makeTrack({ enemies: [waiting()] }), 1, 1e6);
+    const group = level.field.enemies[0]!;
+    runUntil(level, () => level.army.distance > 19.8);
+    expect(group.z).toBe(55);
+    runUntil(level, () => level.army.distance > 21);
+    expect(group.z).toBeLessThan(55);
+  });
+
+  it('set off at the same moment at any frame rate', () => {
+    const at = (dt: number) => {
+      const level = makeLevel(makeTrack({ enemies: [{ ...waiting(), wake: 34.987 }] }), 1, 1e6);
+      for (let t = 0; t < 3.5 - dt / 2; t += dt) stepLevel(level, dt, 0);
+      return level.field.enemies[0]!.z;
+    };
+    // The army is at 21 after 3.5 s; the group has walked since it was 34.987 away.
+    const expected = 55 - 12 * ((21 - (55 - 34.987)) / 6);
+    expect(at(1 / 20)).toBeCloseTo(expected, 6);
+    expect(at(1 / 60)).toBeCloseTo(expected, 6);
+    expect(at(1 / 144)).toBeCloseTo(expected, 6);
+  });
+
+  it('keep the whole horde on the bridge when they close in on an army at its edge', () => {
+    const level = makeLevel(makeTrack({ enemies: [{ z: 60, count: 400, speed: 1 }] }), 3, 1e6);
+    const group = level.field.enemies[0]!;
+    runUntil(level, () => level.contacts.length > 0, 3.4);
+    expect(level.army.x).toBeCloseTo(3.4);
+    expect(group.x).toBeGreaterThan(1);
+    expect(group.x + 2.2).toBeLessThanOrEqual(3.5);
+  });
+});
