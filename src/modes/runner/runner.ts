@@ -78,6 +78,7 @@ export class Runner {
     this.steering.targetX = 0;
     resetEdgeSqueeze(this.squeeze);
     resetArmyTrail(this.trail);
+    this.army.reset();
     this.camera.cancelSweep();
   }
 
@@ -116,7 +117,8 @@ export class Runner {
     const shownCount = scene.shownCount(); // crate bonus shows with the burst
     labels.begin(); // crates, enemies and the finale target add their numbers
     scene.update(dt, time, camera.zoom, squeeze);
-    army.update(shownCount, level.army.x, armyZ, time, dt, squeeze, this.trail, lateralLimit(level.track, EDGE_MARGIN));
+    army.update(shownCount, level.army.x, armyZ, time, dt, squeeze, this.trail, lateralLimit(level.track, EDGE_MARGIN), scene.falling);
+    scene.falling.update(dt); // both sides have reported who fell
     if (shownCount > 0) labels.add(String(shownCount), level.army.x + army.shiftX, 1.7 * camera.zoom, armyZ, 0.9 * camera.zoom);
     camera.update(dt, level.army.count, level.army.x, armyZ);
     labels.end(this.stage.camera);

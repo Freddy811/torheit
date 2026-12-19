@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createArmyTrail, stepArmyTrail } from '../logic/army-trail.ts';
 import { createEdgeSqueeze } from '../logic/edge-squeeze.ts';
 import { ARMY_FORMATION, ARMY_MAX_HALF_WIDTH, ArmyView } from './army-view.ts';
+import { FallingView } from './falling-view.ts';
 
 const m = new THREE.Matrix4();
 const p = new THREE.Vector3();
@@ -123,5 +124,46 @@ describe('ArmyView', () => {
     ARMY_FORMATION.offset(35, 36, target);
     const f = figure(view, 35);
     expect(Math.hypot(f.x, f.z)).toBeGreaterThan(Math.hypot(target.x, target.z));
+  });
+
+  it.each([
+    [40, 30, 10],
+    [300, 250, 50],
+    // Above 300 the army stays full on screen; a share of the figures falls anyway.
+    [5000, 4950, 9],
+    [6000, 4200, 90],
+  ])('lets soldiers fall when %i become %i', (from, to, fallen) => {
+    const view = new ArmyView();
+    const falling = new FallingView(3.25);
+    const draw = (size: number) =>
+      view.update(size, 0, 0, 0, 1 / 60, createEdgeSqueeze(), createArmyTrail(), 3.25, falling);
+    for (let i = 0; i < 60; i++) draw(from);
+    expect(falling.figures.active).toBe(0);
+    draw(to);
+    expect(falling.figures.active).toBe(fallen);
+    expect(view.mesh.count).toBe(Math.min(to, 300));
+    draw(to);
+    expect(falling.figures.active).toBe(fallen);
+  });
+
+  it('refills a full army from its whole rear, not from one place', () => {
+    const view = new ArmyView();
+    settle(view, 5000);
+    const end = ARMY_FORMATION.halfLength(5000) - 0.5;
+    for (let size = 4990; size > 4700; size -= 10) view.update(size, 0, 0, 0, 1 / 60);
+    const rear = Array.from({ length: 300 }, (_, i) => figure(view, i)).filter((f) => f.z > end);
+    expect(rear.filter((f) => f.x < -0.7).length).toBeGreaterThan(1);
+    expect(rear.filter((f) => f.x > 0.7).length).toBeGreaterThan(1);
+    expect(Math.max(...rear.map((f) => f.z))).toBeLessThan(end + 0.6);
+  });
+
+  it('does not show a new level\'s small army as losses', () => {
+    const view = new ArmyView();
+    const falling = new FallingView();
+    view.update(5000, 0, -300, 0, 1 / 60, undefined, undefined, Infinity, falling);
+    view.reset();
+    view.update(1, 0, 0, 0, 1 / 60, undefined, undefined, Infinity, falling);
+    expect(falling.figures.active).toBe(0);
+    expect(view.mesh.count).toBe(1);
   });
 });

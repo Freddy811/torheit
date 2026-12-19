@@ -1,15 +1,19 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   GROUP_MAX_FIGURES,
   GROUP_MAX_HALF_WIDTH,
+  groupFigures,
   groupHalfLength,
   isWaiting,
   type EnemyGroup,
   type EnemyGroupInit,
 } from '../logic/enemies.ts';
 import { formationFor } from '../logic/formation.ts';
+import { createRandom } from '../logic/random.ts';
+import { closeGap, pickFront } from '../logic/ranks.ts';
 import { FORMATION_SPACING } from './army-view.ts';
+import type { FallingView } from './falling-view.ts';
+import { ENEMY_RED, createFigureGeometry } from './figure.ts';
 import { ImpactDelay } from './impact-delay.ts';
 import type { NumberLabels } from './number-label.ts';
 
@@ -24,13 +28,19 @@ import type { NumberLabels } from './number-label.ts';
  * figures vanish as the shots land (see `ImpactDelay`). A group killed by the
  * logic keeps walking on screen until its last shots arrive.
  *
+ * Every figure that goes falls over (`FallingView`, #111), mostly near the
+ * front, and those behind move up. A horde of more than `GROUP_MAX_FIGURES`
+ * starts with that many figures and loses them all the way (`groupFigures`).
+ * So it may be drawn shorter than the logic's, but always behind the same
+ * front row.
+ *
  * Contact (`contact`): the logic resolves the 1:1 fight at once; the view
  * lets both numbers fall together over `CONTACT_TIME` while the group sticks
  * to the army's front, and a "−N" rises above the army. The army's share of
  * that is `armyContactPending()`, to be added to the army's shown count.
  *
- * Draw calls: all figures of all groups are one InstancedMesh (hidden when
- * empty); the numbers go into the shared `NumberLabels` batch. Nothing is
+ * Draw calls: all standing figures of all groups are one InstancedMesh (hidden
+ * when empty); the numbers go into the shared `NumberLabels` batch. Nothing is
  * allocated per frame apart from the label strings.
  *
  * Coordinates: the logic runs along +distance, the scene towards −z.
@@ -48,24 +58,8 @@ const AHEAD_CULL = 100;
 /** Groups keep to the bridge's width, as in the logic (enemies.ts). */
 const GROUP_FORMATION = formationFor(FORMATION_SPACING, GROUP_MAX_HALF_WIDTH);
 
-const ENEMY_RED = '#e23b3b';
-
-/**
- * Low-poly figure without a face, the same shape as the army's
- * (`army-view.ts`): body, head and two legs, merged into one geometry.
- */
-function createFigureGeometry(): THREE.BufferGeometry {
-  const body = new THREE.CylinderGeometry(0.13, 0.17, 0.42, 6).translate(0, 0.47, 0);
-  const head = new THREE.IcosahedronGeometry(0.13, 0).translate(0, 0.8, 0);
-  const legL = new THREE.BoxGeometry(0.09, 0.26, 0.09).translate(-0.07, 0.13, 0);
-  const legR = new THREE.BoxGeometry(0.09, 0.26, 0.09).translate(0.07, 0.13, 0);
-  const parts = [body, head, legL, legR].map((g) => (g.index ? g.toNonIndexed() : g));
-  const merged = mergeGeometries(parts);
-  for (const g of new Set([body, head, legL, legR, ...parts])) g.dispose();
-  if (!merged) throw new Error('Could not build figure geometry');
-  merged.computeVertexNormals();
-  return merged;
-}
+/** How fast figures close the gaps, in 1/s (like the army's). */
+const CLOSE_RATE = 5;
 
 export class EnemiesView {
   readonly mesh: THREE.InstancedMesh;
@@ -87,6 +81,14 @@ export class EnemiesView {
   /** Count shown per group (as of the last `update`). */
   private readonly shown: Int32Array;
 
+  /** Figures drawn per group, and where each is: x from the group's middle, z behind its front row. */
+  private readonly figures: Int32Array;
+  private readonly posX: Float32Array[];
+  private readonly posZ: Float32Array[];
+  /** Distance front row − label, following the drawn horde's length softly. */
+  private readonly middle: Float32Array;
+  private readonly random = createRandom(0x6c078965);
+
   private readonly dummy = new THREE.Object3D();
   private readonly offset = { x: 0, z: 0 };
   private readonly uploadRange = { start: 0, count: 0 };
@@ -97,6 +99,7 @@ export class EnemiesView {
   constructor(
     private readonly groups: readonly EnemyGroupInit[],
     private readonly labels: NumberLabels,
+    private readonly falling?: FallingView,
   ) {
     const n = groups.length;
     this.front = new Float64Array(n);
@@ -108,8 +111,14 @@ export class EnemiesView {
     this.punch = new Float32Array(n);
     this.shown = new Int32Array(n);
 
+    this.figures = new Int32Array(n);
+    this.middle = new Float32Array(n);
+
     // A group never grows, so its start size bounds its figures.
-    const capacity = groups.reduce((sum, g) => sum + Math.min(g.count, GROUP_MAX_FIGURES), 0);
+    const sizes = groups.map((g) => Math.min(g.count, GROUP_MAX_FIGURES));
+    this.posX = sizes.map((size) => new Float32Array(size));
+    this.posZ = sizes.map((size) => new Float32Array(size));
+    const capacity = sizes.reduce((sum, size) => sum + size, 0);
     const material = new THREE.MeshLambertMaterial({ color: ENEMY_RED, flatShading: true });
     this.mesh = new THREE.InstancedMesh(createFigureGeometry(), material, Math.max(1, capacity));
     this.mesh.frustumCulled = false;
@@ -171,6 +180,8 @@ export class EnemiesView {
     this.impacts.update(dt, this.onLand);
     const capacity = this.mesh.instanceMatrix.count;
 
+    const glide = 1 - Math.exp(-CLOSE_RATE * Math.max(0, dt));
+
     let figures = 0;
     for (let i = 0; i < this.groups.length; i++) {
       const group = states[i]!;
@@ -179,6 +190,7 @@ export class EnemiesView {
       this.contactLeft[i] = Math.max(0, this.contactLeft[i]! - dt);
 
       // Position: the logic's while it is alive; afterwards it walks on until the last shot lands.
+      const frontBefore = this.front[i]!;
       const inContact = this.contactLeft[i]! > 0;
       if (inContact) {
         const atContact = group.count + this.contactLost[i]!;
@@ -200,29 +212,41 @@ export class EnemiesView {
         this.labels.add(`−${this.contactLost[i]}`, armyX, (2.6 + after * 1.2) * ls, -armyDistance, 0.8 * ls);
       }
 
-      const z = this.front[i]! + groupHalfLength(shown, FORMATION_SPACING);
-      if (shown === 0 || z < armyDistance - BEHIND_CULL) continue;
-      if (z > armyDistance + AHEAD_CULL) continue;
+      const front = this.front[i]!;
+      if (front < armyDistance - BEHIND_CULL || front > armyDistance + AHEAD_CULL) continue;
 
-      const sceneZ = -z;
+      const posX = this.posX[i]!;
+      const posZ = this.posZ[i]!;
       const gx = this.x[i]!;
-      const n = Math.min(shown, GROUP_MAX_FIGURES);
+      const n = groupFigures(shown, this.groups[i]!.count);
+      const speed = dt > 0 ? (frontBefore - front) / dt : 0; // towards the army: scene +z
+      for (let left = this.figures[i]!; left > n; left--) {
+        const k = pickFront(posZ, left, this.random);
+        this.falling?.enemy(gx + posX[k]!, -(front + posZ[k]!), speed);
+        closeGap(posX, posZ, left, k);
+      }
+      this.figures[i] = n;
+      if (n === 0) continue;
+
+      const halfLength = groupHalfLength(n, FORMATION_SPACING);
+      this.middle[i]! += (halfLength - this.middle[i]!) * glide;
       // A charging horde bounces faster; a waiting one only shifts from foot to foot.
       const waiting = isWaiting(group, armyDistance);
       const stride = waiting ? 5 : 8 + group.speed * 0.5;
       const hop = waiting ? 0.03 : 0.08;
       for (let k = 0; k < n && figures < capacity; k++) {
         GROUP_FORMATION.offset(k, n, this.offset);
+        const px = (posX[k] = posX[k]! + (this.offset.x - posX[k]!) * glide);
+        const pz = (posZ[k] = posZ[k]! + (halfLength + this.offset.z - posZ[k]!) * glide);
         const phase = time * stride + k * 1.7 + i;
-        // Mirrored in z: the group's front faces the army.
-        this.dummy.position.set(gx + this.offset.x, Math.abs(Math.sin(phase)) * hop, sceneZ - this.offset.z);
+        this.dummy.position.set(gx + px, Math.abs(Math.sin(phase)) * hop, -(front + pz));
         this.dummy.rotation.set(0.15, Math.PI, Math.sin(phase) * 0.08);
         this.dummy.updateMatrix();
         this.mesh.setMatrixAt(figures++, this.dummy.matrix);
       }
 
       const size = (0.9 + 0.15 * this.punch[i]!) * ls;
-      this.labels.add(String(shown), gx, 1.7 * ls, sceneZ, size, String(this.groups[i]!.count).length);
+      this.labels.add(String(shown), gx, 1.7 * ls, -(front + this.middle[i]!), size, String(this.groups[i]!.count).length);
     }
 
     this.mesh.count = figures;
@@ -242,6 +266,13 @@ export class EnemiesView {
       this.front[i] = g.z - groupHalfLength(g.count, FORMATION_SPACING);
       this.x[i] = g.x ?? 0;
       this.shown[i] = g.count;
+      const n = (this.figures[i] = groupFigures(g.count, g.count));
+      const halfLength = (this.middle[i] = groupHalfLength(n, FORMATION_SPACING));
+      for (let k = 0; k < n; k++) {
+        GROUP_FORMATION.offset(k, n, this.offset);
+        this.posX[i]![k] = this.offset.x;
+        this.posZ[i]![k] = halfLength + this.offset.z;
+      }
     });
     this.contactLost.fill(0);
     this.contactLeft.fill(0);

@@ -9,6 +9,7 @@ import { FORMATION_SPACING } from '../../../core/render/army-view.ts';
 import { BossView } from './boss-view.ts';
 import { CratesView } from '../../../core/render/crates-view.ts';
 import { CONTACT_TIME, EnemiesView } from '../../../core/render/enemies-view.ts';
+import { FallingView } from '../../../core/render/falling-view.ts';
 import { GatesView } from '../../../core/render/gates-view.ts';
 import type { NumberLabels } from '../../../core/render/number-label.ts';
 import { ShotsView, shotFlightTime } from '../../../core/render/shots-view.ts';
@@ -16,6 +17,8 @@ import { Track } from './track.ts';
 
 /** How long a "−N" (contact or crate bounce) stays up; the result waits for it. */
 const LOSS_EFFECT_TIME = 1.1;
+/** Falling figures stay this far from the edge of the bridge. */
+const FALL_MARGIN = 0.25;
 
 /**
  * Everything drawn for one level (bridge, gates, crates, enemy groups, shots,
@@ -34,6 +37,8 @@ export class LevelScene {
   readonly crateView: CratesView;
   readonly enemyView: EnemiesView;
   readonly bossView: BossView;
+  /** Soldiers and enemies falling over; the runner updates it once the army is placed too. */
+  readonly falling: FallingView;
   /** Weapon the tracers show: switches when the crate visibly bursts. */
   private shownWeapon: WeaponId;
   /** Soldiers from crates that burst in the logic but not yet on screen. */
@@ -52,13 +57,15 @@ export class LevelScene {
     this.shownWeapon = level.armament.weapon;
     this.gateView = new GatesView(level.gatePairs, track.width, labels);
     this.crateView = new CratesView(trackCrates(track), labels);
-    this.enemyView = new EnemiesView(trackEnemies(track), labels);
+    this.falling = new FallingView(track.width / 2 - FALL_MARGIN);
+    this.enemyView = new EnemiesView(trackEnemies(track), labels, this.falling);
     this.bossView = new BossView(level.boss, labels, track.width);
     this.group.add(
       new Track(track).group,
       this.gateView.group,
       this.crateView.group,
       this.enemyView.mesh,
+      this.falling.mesh,
       this.bossView.group,
       this.shots.mesh,
     );
