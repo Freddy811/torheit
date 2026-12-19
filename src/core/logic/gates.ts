@@ -4,12 +4,33 @@
  * Pure logic: no DOM, no Three.js. The army is just a number here.
  */
 
-export type GateOp = 'add' | 'sub' | 'mul' | 'div';
-
-export interface Gate {
-  readonly op: GateOp;
+/** Gates whose number never changes. */
+export interface FixedGate {
+  readonly op: 'add' | 'sub' | 'mul' | 'div';
   /** The number shown on the gate. Must be a non-negative integer. */
   readonly value: number;
+}
+
+/**
+ * A shooting gate ("Schießtor"): starts negative, every hit raises it by 1
+ * until it is at `max`. The gate on the track holds the start value; during a
+ * run `currentGate` (gate-pairs.ts) gives the same gate with its live value.
+ */
+export interface ShootingGate {
+  readonly op: 'shoot';
+  /** Signed integer: soldiers added (> 0) or taken away (< 0). */
+  readonly value: number;
+  /** The value never rises above this integer. */
+  readonly max: number;
+}
+
+export type Gate = FixedGate | ShootingGate;
+export type GateOp = Gate['op'];
+
+/** The shooting gate after `hits` more hits: +1 each, whatever their damage, up to its maximum. */
+export function hitShootingGate(gate: ShootingGate, hits: number): ShootingGate {
+  assertCount(hits, 'hits');
+  return { ...gate, value: Math.max(gate.value, Math.min(gate.max, gate.value + hits)) };
 }
 
 /**
@@ -19,11 +40,16 @@ export interface Gate {
  * - sub: count − N, never below 0
  * - mul: count × N
  * - div: count ÷ N, rounded down; ÷0 leaves the army at 0
+ * - shoot: count + value as it stands (negative takes soldiers away), never below 0
  *
  * The result is always a non-negative integer.
  */
 export function applyGate(count: number, gate: Gate): number {
   assertCount(count, 'count');
+  if (gate.op === 'shoot') {
+    if (!Number.isInteger(gate.value)) throw new RangeError(`gate value must be an integer, got ${gate.value}`);
+    return Math.max(0, count + gate.value);
+  }
   assertCount(gate.value, 'gate value');
 
   switch (gate.op) {
@@ -38,13 +64,18 @@ export function applyGate(count: number, gate: Gate): number {
   }
 }
 
-/** True for gates that are drawn blue (good), false for red (bad). */
+/** True for gates that are drawn blue (good), false for red (bad). A shooting gate turns blue above 0. */
 export function isGoodGate(gate: Gate): boolean {
+  if (gate.op === 'shoot') return gate.value > 0;
   return gate.op === 'add' || gate.op === 'mul';
 }
 
-/** Label shown on the gate, e.g. "+20", "−15", "×3", "÷4". */
+/** Label shown on the gate, e.g. "+20", "−15", "×3", "÷4"; a shooting gate at 0 shows "0". */
 export function gateLabel(gate: Gate): string {
+  if (gate.op === 'shoot') {
+    const sign = gate.value > 0 ? '+' : gate.value < 0 ? '−' : '';
+    return `${sign}${Math.abs(gate.value)}`;
+  }
   const symbol = { add: '+', sub: '−', mul: '×', div: '÷' }[gate.op];
   return `${symbol}${gate.value}`;
 }

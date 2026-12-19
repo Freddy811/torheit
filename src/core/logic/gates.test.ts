@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyGate, gateLabel, isGoodGate, type Gate } from './gates.ts';
+import { applyGate, gateLabel, hitShootingGate, isGoodGate, type Gate, type ShootingGate } from './gates.ts';
 
 const add = (value: number): Gate => ({ op: 'add', value });
 const sub = (value: number): Gate => ({ op: 'sub', value });
@@ -66,6 +66,37 @@ describe('applyGate – edge cases', () => {
     expect(() => applyGate(1.5, add(1))).toThrow(RangeError);
     expect(() => applyGate(1, add(-1))).toThrow(RangeError);
     expect(() => applyGate(1, mul(2.5))).toThrow(RangeError);
+  });
+});
+
+describe('shooting gate', () => {
+  const start: ShootingGate = { op: 'shoot', value: -30, max: 40 };
+
+  it('GDD example: starts at −30, 45 hits make it +15', () => {
+    const gate = hitShootingGate(start, 45);
+    expect(gate.value).toBe(15);
+    expect(applyGate(12, gate)).toBe(27);
+    expect(start.value).toBe(-30);
+  });
+
+  it('takes soldiers away while negative, never below 0', () => {
+    expect(applyGate(50, start)).toBe(20);
+    expect(applyGate(12, start)).toBe(0);
+    expect(applyGate(12, hitShootingGate(start, 30))).toBe(12);
+  });
+
+  it('stops at its maximum', () => {
+    expect(hitShootingGate(start, 70).value).toBe(40);
+    expect(hitShootingGate(start, 5000).value).toBe(40);
+  });
+
+  it('turns from red to blue once it is above 0', () => {
+    const shown = [29, 30, 31].map((hits) => hitShootingGate(start, hits)).map((g) => [gateLabel(g), isGoodGate(g)]);
+    expect(shown).toEqual([
+      ['−1', false],
+      ['0', false],
+      ['+1', true],
+    ]);
   });
 });
 

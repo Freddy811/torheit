@@ -314,3 +314,53 @@ describe('LevelRun: fixed logic step (#113)', () => {
     }
   });
 });
+
+describe('LevelRun: shooting gates (#23)', () => {
+  const gatePair: GatePair = {
+    distance: 45,
+    left: { op: 'add', value: 1 },
+    right: { op: 'shoot', value: -30, max: 400 },
+  };
+  const play = (frame: (f: number) => number, x: (distance: number) => number, pair = gatePair) => {
+    const track = makeTrack({ gatePair: pair, enemies: [{ z: 70, count: 5000, speed: 0 }] });
+    const level = makeLevel(track, 20, 1e6);
+    let gateHits = 0;
+    let passed = 0;
+    for (let f = 0; level.army.distance < 46; f++) {
+      stepLevel(level, frame(f), () => x(level.army.distance));
+      for (const h of level.hits) if (h.target.kind === 'gate') gateHits += h.shots;
+      passed += level.gateEvents.length;
+    }
+    expect(passed).toBe(1);
+    return { count: level.army.count, gateHits, value: level.gates.shooting[0]!.gate.value };
+  };
+
+  it('every hit on the way counts, the value at the gate line is applied', () => {
+    const { count, gateHits, value } = play(() => DT, () => 1);
+    // 20 pistols over 30 units at 6 units/s: about 100 shots.
+    expect(gateHits).toBeGreaterThan(95);
+    expect(gateHits).toBeLessThanOrEqual(100);
+    expect(value).toBe(-30 + gateHits);
+    expect(count).toBe(20 + value);
+  });
+
+  it('does not rise past its maximum', () => {
+    const pair: GatePair = { ...gatePair, right: { op: 'shoot', value: -30, max: 25 } };
+    expect(play(() => DT, () => 1, pair)).toEqual({ count: 45, gateHits: 55, value: 25 });
+  });
+
+  it('stays as it is while the army runs on the other side', () => {
+    expect(play(() => DT, () => -1)).toEqual({ count: 21, gateHits: 0, value: -30 });
+  });
+
+  it('takes the same hits at any frame rate, also when the army changes sides', () => {
+    const uneven = [1 / 61, 1 / 250, 1 / 47, 1 / 300, 1 / 144, 1 / 1000];
+    const x = (distance: number) => (distance > 25 && distance < 31.3 ? -1 : 1);
+    const expected = play(() => DT, x);
+    expect(expected.gateHits).toBeGreaterThan(50);
+    expect(expected.gateHits).toBeLessThan(95);
+    for (const frame of [() => 1 / 20, () => 1 / 30, () => 1 / 120, () => 1 / 144, (f: number) => uneven[f % uneven.length]!]) {
+      expect(play(frame, x)).toEqual(expected);
+    }
+  });
+});

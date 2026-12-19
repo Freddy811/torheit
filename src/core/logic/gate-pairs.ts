@@ -11,7 +11,7 @@
  *   (same convention as `steering.ts` and the steer input).
  */
 
-import { applyGate, type Gate } from './gates.ts';
+import { applyGate, type Gate, type ShootingGate } from './gates.ts';
 
 export type GateSide = 'left' | 'right';
 
@@ -32,6 +32,7 @@ export interface GatePassedEvent {
   /** Index of the pair in the list given to `updateGatePairs`. */
   readonly pairIndex: number;
   readonly side: GateSide;
+  /** The gate as it was applied; a shooting gate has its value at that moment. */
   readonly gate: Gate;
   readonly before: number;
   readonly after: number;
@@ -45,6 +46,15 @@ export interface DefeatEvent {
 
 export type GateEvent = GatePassedEvent | DefeatEvent;
 
+/** A shooting gate during a run: a target for the army's shots (weapons.ts). */
+export interface ShootingGateState {
+  readonly pairIndex: number;
+  readonly side: GateSide;
+  readonly pair: GatePair;
+  /** The gate with its live value; replaced on every hit. */
+  gate: ShootingGate;
+}
+
 /**
  * Per-run state: which pairs have already fired. The army size is not kept
  * here: `army` is the run's one army, changed in place.
@@ -53,10 +63,28 @@ export interface GateRunState {
   readonly army: { count: number };
   defeated: boolean;
   readonly usedPairs: Set<number>;
+  /** All shooting gates of the pairs; give the same array to `Battlefield.gates`. */
+  readonly shooting: ShootingGateState[];
 }
 
-export function createGateRun(army: { count: number }): GateRunState {
-  return { army, defeated: false, usedPairs: new Set() };
+/** Starts a run. `pairs` is the list later given to `updateGatePairs`; needed if it has shooting gates. */
+export function createGateRun(army: { count: number }, pairs: readonly GatePair[] = []): GateRunState {
+  const shooting: ShootingGateState[] = [];
+  pairs.forEach((pair, pairIndex) => {
+    for (const side of ['left', 'right'] as const) {
+      const gate = pair[side];
+      if (gate.op === 'shoot') shooting.push({ pairIndex, side, pair, gate });
+    }
+  });
+  return { army, defeated: false, usedPairs: new Set(), shooting };
+}
+
+/** The gate as it stands in this run: a shooting gate with its live value, any other gate as it is. */
+export function currentGate(pairs: readonly GatePair[], run: GateRunState, pairIndex: number, side: GateSide): Gate {
+  const gate = pairs[pairIndex]![side];
+  if (gate.op !== 'shoot') return gate;
+  for (const s of run.shooting) if (s.pairIndex === pairIndex && s.side === side) return s.gate;
+  throw new Error(`no state for the shooting gate of pair ${pairIndex}: pass the pairs to createGateRun`);
 }
 
 /** Which side of the pair the army at lateral position `x` goes through. */
@@ -105,7 +133,7 @@ export function updateGatePairs(
 
     const pair = pairs[next]!;
     const side = pickGateSide(pair, x);
-    const gate = pair[side];
+    const gate = currentGate(pairs, run, next, side);
     const before = run.army.count;
     const after = applyGate(before, gate);
 

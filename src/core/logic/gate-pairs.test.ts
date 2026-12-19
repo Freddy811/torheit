@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Gate } from './gates.ts';
+import { hitShootingGate, type Gate, type ShootingGate } from './gates.ts';
 import {
   createGateRun,
+  currentGate,
   pickGate,
   pickGateSide,
   updateGatePairs,
@@ -211,5 +212,36 @@ describe('updateGatePairs – one army, reused events array', () => {
     expect(out).toHaveLength(1);
     expect(updateGatePairs(pairs, run, 11, 12, LEFT, out)).toBe(out);
     expect(out).toHaveLength(0);
+  });
+});
+
+describe('shooting gates in a run', () => {
+  const shoot: ShootingGate = { op: 'shoot', value: -30, max: 40 };
+  const pairs: GatePair[] = [
+    { distance: 10, left: add(5), right: shoot },
+    { distance: 20, left: shoot, right: shoot },
+  ];
+
+  it('apply their live value, each gate its own', () => {
+    const run = createGateRun({ count: 100 }, pairs);
+    expect(run.shooting.map((s) => [s.pairIndex, s.side])).toEqual([[0, 'right'], [1, 'left'], [1, 'right']]);
+    run.shooting[0]!.gate = hitShootingGate(shoot, 45);
+    expect(currentGate(pairs, run, 0, 'right')).toEqual({ op: 'shoot', value: 15, max: 40 });
+    expect(currentGate(pairs, run, 0, 'left')).toBe(pairs[0]!.left);
+
+    expect(updateGatePairs(pairs, run, 0, 25, RIGHT)).toMatchObject([
+      { gate: { value: 15 }, before: 100, after: 115 },
+      { gate: { value: -30 }, before: 115, after: 85 },
+    ]);
+    expect(shoot.value).toBe(-30); // the level data stays as it is for the next run
+  });
+
+  it('lose the level when they take the last soldier', () => {
+    const run = createGateRun({ count: 30 }, pairs);
+    expect(updateGatePairs(pairs, run, 0, 10, RIGHT).map((e) => e.type)).toEqual(['gate', 'defeat']);
+  });
+
+  it('need the pairs when the run is created', () => {
+    expect(() => updateGatePairs(pairs, createGateRun({ count: 30 }), 0, 10, RIGHT)).toThrow(/createGateRun/);
   });
 });
