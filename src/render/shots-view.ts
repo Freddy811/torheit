@@ -1,16 +1,17 @@
 import * as THREE from 'three';
-import { visibleFigures } from '../logic/formation.ts';
+import { MAX_FIGURES, visibleFigures } from '../logic/formation.ts';
 import type { WeaponId } from '../logic/weapons.ts';
 import { ARMY_FORMATION } from './army-view.ts';
 
 /**
  * How one weapon's shots look. Shots are pure presentation: the damage comes
  * from the logic (`stepShooting` → `HitEvent`). Only a representative number
- * of shots is drawn: at most `maxPerSecond`, however many the army fires.
+ * of shots is drawn: it grows with the army up to `peakPerSecond` (see
+ * `visibleShotRate`), however many the army really fires.
  */
 interface TracerStyle {
-  /** Upper limit of visible tracers per second. */
-  readonly maxPerSecond: number;
+  /** Visible tracers per second of a full formation (`MAX_FIGURES` figures). */
+  readonly peakPerSecond: number;
   /** Cross-section of the tracer. */
   readonly thickness: number;
   /** Length of the tracer along its flight direction. */
@@ -20,14 +21,32 @@ interface TracerStyle {
   readonly color: THREE.Color;
 }
 
-/** Pistol: few, fat, slow yellow bolts. Machine gun: a dense stream of thin, fast orange streaks. */
+/** Pistol: fat, slow yellow bolts, loosely spaced. Machine gun: a dense stream of thin, fast orange streaks. */
 const STYLES: Readonly<Record<WeaponId, TracerStyle>> = {
-  pistol: { maxPerSecond: 8, thickness: 0.14, length: 0.45, speed: 24, color: new THREE.Color('#ffe14d') },
-  machineGun: { maxPerSecond: 45, thickness: 0.06, length: 1.1, speed: 42, color: new THREE.Color('#ff7a1a') },
+  pistol: { peakPerSecond: 170, thickness: 0.15, length: 0.45, speed: 24, color: new THREE.Color('#ffe14d') },
+  machineGun: { peakPerSecond: 600, thickness: 0.07, length: 1.1, speed: 42, color: new THREE.Color('#ff7a1a') },
 };
 
-/** Fixed pool size: enough for the machine gun's stream over the full range. */
-export const SHOT_POOL_SIZE = 64;
+/**
+ * Fixed pool size: the machine gun's peak stream over the full range (about
+ * 300) plus the opening volley and pistol tracers still flying after a switch.
+ */
+export const SHOT_POOL_SIZE = 640;
+
+/** Below 1 so that small armies already look busy; a lone soldier still shows every single shot. */
+const RATE_GROWTH = 0.6;
+
+/** Upper limit of visible tracers per second for an army of `armyCount` soldiers. */
+export function visibleShotRate(weapon: WeaponId, armyCount: number): number {
+  return STYLES[weapon].peakPerSecond * Math.pow(visibleFigures(armyCount) / MAX_FIGURES, RATE_GROWTH);
+}
+
+/** An army that has not fired for a moment opens with a volley worth this many seconds of its rate. */
+const VOLLEY_TIME = 0.06;
+/** Shots kept for the next frame when the visible rate is used up. */
+const MAX_BACKLOG = 3;
+/** Targets that can be shot at in one frame (shots spill over from a destroyed target to the next). */
+const MAX_TARGETS = 8;
 
 /**
  * Seconds a tracer of `weapon` needs for a path of `distance` track units.
@@ -39,12 +58,19 @@ export function shotFlightTime(weapon: WeaponId, distance: number): number {
 
 /** Height at which shots leave the figures and hit the target. */
 const MUZZLE_Y = 0.55;
+/** In a crowd shots leave just above the heads instead, so those from the rear are not hidden by the figures in front. */
+const CROWD_MUZZLE_Y = 1;
+/** From this many figures on the army counts as a crowd (in between the height blends over). */
+const CROWD_FIGURES = 20;
+/** Share of the aim that follows the figure's own side (left shoots left) instead of chance. Keeps the stream wide. */
+const AIM_BY_SIDE = 0.7;
 const TARGET_Y = 0.6;
 
 /**
  * Visible shots from the army to its target: a fixed pool drawn as one
  * InstancedMesh (one draw call). All state lives in preallocated typed
- * arrays; nothing is allocated per frame.
+ * arrays; nothing is allocated per frame, and only the slots in use are
+ * uploaded to the GPU.
  *
  * Coordinates are scene coordinates (the army runs towards −z).
  */
@@ -53,6 +79,7 @@ export class ShotsView {
 
   // Per active tracer, packed into [0, active).
   private readonly fromX = new Float32Array(SHOT_POOL_SIZE);
+  private readonly fromY = new Float32Array(SHOT_POOL_SIZE);
   private readonly fromZ = new Float32Array(SHOT_POOL_SIZE);
   private readonly toX = new Float32Array(SHOT_POOL_SIZE);
   private readonly toZ = new Float32Array(SHOT_POOL_SIZE);
@@ -60,23 +87,23 @@ export class ShotsView {
   private readonly progress = new Float32Array(SHOT_POOL_SIZE);
   /** Progress per second (speed ÷ path length). */
   private readonly rate = new Float32Array(SHOT_POOL_SIZE);
-  private readonly style = new Uint8Array(SHOT_POOL_SIZE); // 0 pistol, 1 machine gun
   private active = 0;
 
-  /** Shots reported by the logic but not yet shown. */
-  private pending = 0;
-  /** Seconds until the next tracer may be shown. */
-  private cooldown = 0;
-  private seed = 1;
-  /** Where the latest reported shots went (scene coordinates) and the target's width. */
-  private targetX = 0;
-  private targetZ = 0;
-  private targetSpread = 0;
-  /** A final shot waits to be spawned (see `fire`), and where it goes. */
-  private finalPending = false;
-  private finalX = 0;
-  private finalZ = 0;
+  /** Targets reported since the last `update`, packed into [0, targets). Scene coordinates. */
+  private readonly targetX = new Float32Array(MAX_TARGETS);
+  private readonly targetZ = new Float32Array(MAX_TARGETS);
+  private readonly targetSpread = new Float32Array(MAX_TARGETS);
+  /** Shots reported for the target but not shown. */
+  private readonly targetShots = new Float32Array(MAX_TARGETS);
+  private readonly targetFinal = new Uint8Array(MAX_TARGETS);
+  private targets = 0;
 
+  /** Tracers that may be shown now; refills at the visible rate. */
+  private budget = 1;
+  private seed = 1;
+
+  private readonly matrixRange = { start: 0, count: 0 };
+  private readonly colorRange = { start: 0, count: 0 };
   private readonly dummy = new THREE.Object3D();
   private readonly offset = { x: 0, z: 0 };
 
@@ -94,103 +121,137 @@ export class ShotsView {
    * Reports shots the logic fired this step at a target (from a `HitEvent`):
    * scene position `x`/`z`, lateral `spread` of the target.
    *
-   * `final` marks the shots that destroyed the target: one tracer is then
-   * spawned in the next `update` regardless of the visible rate, from the
-   * army centre straight at (x, z), so it lands exactly after
-   * `shotFlightTime(weapon, distance from army centre)`, when the views show
-   * the target bursting. No further tracers go to that target.
+   * `final` marks the shots that destroyed the target: at least one tracer is
+   * then spawned in the next `update` regardless of the visible rate, from
+   * the army centre straight at (x, z). No further tracers go to that target.
+   *
+   * Every tracer lands `shotFlightTime(weapon, distance from army centre)`
+   * after it was spawned, whichever figure it came from. So the tracers land
+   * together with the numbers of their `HitEvent`, and none is still under way
+   * when the views show the target bursting.
    */
   fire(shots: number, targetX: number, targetZ: number, spread: number, final = false): void {
-    if (final) {
-      this.finalPending = true;
-      this.finalX = targetX;
-      this.finalZ = targetZ;
-      this.pending = 0;
-      return;
+    // Shots left over from the last frame go along to the current target.
+    const open = this.targets > 0 && this.targetFinal[this.targets - 1] === 0;
+    if (!open) {
+      if (this.targets === MAX_TARGETS) return;
+      this.targetShots[this.targets++] = 0;
     }
-    // A small backlog only: once the target is gone, just a few more tracers fly.
-    this.pending = Math.min(this.pending + shots, 3);
-    this.targetX = targetX;
-    this.targetZ = targetZ;
-    this.targetSpread = spread;
+    const i = this.targets - 1;
+    this.targetShots[i]! += shots;
+    this.targetX[i] = targetX;
+    this.targetZ[i] = targetZ;
+    this.targetSpread[i] = spread;
+    this.targetFinal[i] = final ? 1 : 0;
   }
 
   /**
-   * Advances tracers by `dt` and spawns new ones for pending shots, at most
-   * the weapon's visible rate. `armyX`/`armyZ` are the army centre in scene
+   * Advances tracers by `dt` and spawns new ones for the reported shots, at
+   * most the army's visible rate. `armyX`/`armyZ` are the army centre in scene
    * coordinates, `armyCount` the soldiers (shots start at a random figure).
    */
   update(dt: number, weapon: WeaponId, armyCount: number, armyX: number, armyZ: number): void {
-    const style = STYLES[weapon];
-    const interval = 1 / style.maxPerSecond;
-
-    this.cooldown = Math.max(this.cooldown - dt, -interval);
-    const figures = visibleFigures(armyCount);
-    if (this.finalPending && figures > 0) {
-      this.finalPending = false;
-      this.spawn(weapon, armyX, armyZ, this.finalX, this.finalZ);
-    }
-    while (this.pending >= 1 && this.cooldown <= 0 && figures > 0) {
-      this.pending -= 1;
-      this.cooldown += interval;
-      ARMY_FORMATION.offset(Math.floor(this.random() * figures), armyCount, this.offset);
-      const tx = this.targetX + (this.random() - 0.5) * this.targetSpread;
-      this.spawn(weapon, armyX + this.offset.x, armyZ + this.offset.z, tx, this.targetZ);
-    }
-    if (figures === 0) {
-      this.pending = 0;
-      this.finalPending = false;
-    }
+    const rate = visibleShotRate(weapon, armyCount);
+    this.budget = Math.min(this.budget + rate * dt, 1 + rate * Math.max(dt, VOLLEY_TIME));
+    const activeBefore = this.active;
+    this.spawnReported(weapon, armyCount, armyX, armyZ);
+    let colorsChanged = this.active !== activeBefore;
 
     let i = 0;
     while (i < this.active) {
       this.progress[i]! += this.rate[i]! * dt;
       if (this.progress[i]! >= 1) {
         this.remove(i);
+        colorsChanged = true;
         continue; // slot i now holds the former last tracer
       }
       this.place(i);
       i++;
     }
     this.mesh.count = this.active;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    if (this.active === 0) return;
+    uploadFirst(this.mesh.instanceMatrix, this.active, this.matrixRange);
+    if (colorsChanged) uploadFirst(this.mesh.instanceColor!, this.active, this.colorRange);
   }
 
   /** Removes every tracer, e.g. on a restart. */
   clear(): void {
     this.active = 0;
-    this.pending = 0;
-    this.finalPending = false;
-    this.cooldown = 0;
+    this.targets = 0;
+    this.budget = 1;
     this.mesh.count = 0;
   }
 
-  /** Starts a tracer from (fx, fz) to (tx, tz), scene coordinates. */
-  private spawn(weapon: WeaponId, fx: number, fz: number, tx: number, tz: number): void {
+  /** Spawns tracers for the targets reported since the last frame. */
+  private spawnReported(weapon: WeaponId, armyCount: number, armyX: number, armyZ: number): void {
+    const figures = visibleFigures(armyCount);
+    const halfWidth = ARMY_FORMATION.halfWidth(armyCount);
+    const muzzleY = MUZZLE_Y + (CROWD_MUZZLE_Y - MUZZLE_Y) * Math.min(1, (figures - 1) / (CROWD_FIGURES - 1));
+    let backlog = 0;
+    for (let k = 0; k < this.targets && figures > 0; k++) {
+      const x = this.targetX[k]!;
+      const z = this.targetZ[k]!;
+      const flightTime = shotFlightTime(weapon, Math.hypot(x - armyX, z - armyZ));
+      let shots = this.targetShots[k]!;
+      const final = this.targetFinal[k] === 1;
+      if (final) {
+        this.spawn(weapon, armyX, muzzleY, armyZ, x, z, flightTime);
+        shots -= 1;
+      }
+      while (shots >= 1 && this.budget >= 1) {
+        shots -= 1;
+        this.budget -= 1;
+        ARMY_FORMATION.offset(Math.floor(this.random() * figures), armyCount, this.offset);
+        const side = halfWidth > 0 ? (this.offset.x / halfWidth) * 0.5 : 0; // −0.5 … 0.5
+        const aim = side * AIM_BY_SIDE + (this.random() - 0.5) * (1 - AIM_BY_SIDE);
+        const tx = x + aim * this.targetSpread[k]!;
+        this.spawn(weapon, armyX + this.offset.x, muzzleY, armyZ + this.offset.z, tx, z, flightTime);
+      }
+      if (!final) backlog = Math.min(shots, MAX_BACKLOG);
+    }
+    // Only the last target can still be standing. A small backlog only: if it
+    // drops out of sight, just a few more tracers fly.
+    if (backlog > 0) {
+      const last = this.targets - 1;
+      this.targetX[0] = this.targetX[last]!;
+      this.targetZ[0] = this.targetZ[last]!;
+      this.targetSpread[0] = this.targetSpread[last]!;
+      this.targetShots[0] = backlog;
+      this.targetFinal[0] = 0;
+      this.targets = 1;
+    } else {
+      this.targets = 0;
+    }
+  }
+
+  /** Starts a tracer from (fx, fy, fz) to (tx, tz), scene coordinates. */
+  private spawn(weapon: WeaponId, fx: number, fy: number, fz: number, tx: number, tz: number, flightTime: number): void {
     if (this.active === SHOT_POOL_SIZE) return; // pool full: shot stays invisible, damage is unaffected
     const i = this.active++;
     this.fromX[i] = fx;
+    this.fromY[i] = fy;
     this.fromZ[i] = fz;
     this.toX[i] = tx;
     this.toZ[i] = tz;
     this.progress[i] = 0;
+    this.rate[i] = 1 / flightTime;
+    // Size and direction never change in flight; `place` only moves the tracer.
     const style = STYLES[weapon];
-    this.rate[i] = 1 / shotFlightTime(weapon, Math.hypot(tx - fx, tz - fz));
-    this.style[i] = weapon === 'pistol' ? 0 : 1;
-    this.mesh.setColorAt(i, style.color);
-  }
-
-  private place(i: number): void {
-    const style = this.style[i] === 0 ? STYLES.pistol : STYLES.machineGun;
-    const t = this.progress[i]!;
-    const dx = this.toX[i]! - this.fromX[i]!;
-    const dz = this.toZ[i]! - this.fromZ[i]!;
-    this.dummy.position.set(this.fromX[i]! + dx * t, MUZZLE_Y + (TARGET_Y - MUZZLE_Y) * t, this.fromZ[i]! + dz * t);
-    this.dummy.rotation.set(0, Math.atan2(dx, dz), 0);
+    this.dummy.rotation.set(0, Math.atan2(tx - fx, tz - fz), 0);
     this.dummy.scale.set(style.thickness, style.thickness, style.length);
     this.dummy.updateMatrix();
     this.mesh.setMatrixAt(i, this.dummy.matrix);
+    this.mesh.setColorAt(i, style.color);
+  }
+
+  /** Writes the position of tracer `i` into its instance matrix. */
+  private place(i: number): void {
+    const t = this.progress[i]!;
+    const m = this.mesh.instanceMatrix.array;
+    const o = i * 16 + 12; // translation column
+    m[o] = this.fromX[i]! + (this.toX[i]! - this.fromX[i]!) * t;
+    m[o + 1] = this.fromY[i]! + (TARGET_Y - this.fromY[i]!) * t;
+    m[o + 2] = this.fromZ[i]! + (this.toZ[i]! - this.fromZ[i]!) * t;
   }
 
   /** Swaps the last active tracer into slot `i`. */
@@ -198,13 +259,14 @@ export class ShotsView {
     const last = --this.active;
     if (i === last) return;
     this.fromX[i] = this.fromX[last]!;
+    this.fromY[i] = this.fromY[last]!;
     this.fromZ[i] = this.fromZ[last]!;
     this.toX[i] = this.toX[last]!;
     this.toZ[i] = this.toZ[last]!;
     this.progress[i] = this.progress[last]!;
     this.rate[i] = this.rate[last]!;
-    this.style[i] = this.style[last]!;
-    this.mesh.setColorAt(i, this.style[i] === 0 ? STYLES.pistol.color : STYLES.machineGun.color);
+    this.mesh.instanceMatrix.array.copyWithin(i * 16, last * 16, last * 16 + 16);
+    this.mesh.instanceColor!.array.copyWithin(i * 3, last * 3, last * 3 + 3);
   }
 
   /** Small deterministic PRNG (mulberry32-style), allocation-free. */
@@ -215,4 +277,15 @@ export class ShotsView {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
+}
+
+/**
+ * Marks only the first `count` instances for upload instead of the whole
+ * pool. `range` is reused; `addUpdateRange` would allocate one per call.
+ */
+function uploadFirst(attribute: THREE.InstancedBufferAttribute, count: number, range: { start: number; count: number }): void {
+  range.count = count * attribute.itemSize;
+  attribute.clearUpdateRanges();
+  attribute.updateRanges.push(range);
+  attribute.needsUpdate = true;
 }
