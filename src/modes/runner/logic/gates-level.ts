@@ -1,6 +1,6 @@
 /**
  * The test level behind `?gates` (#24): shooting gates to try out on a phone
- * until the first real level has some (from level 11 on). An ordinary level,
+ * without playing up to level 11, the first real one with some. An ordinary level,
  * one case per section:
  *
  * 1. Pistol: the left gate turns positive, the right one gets better but

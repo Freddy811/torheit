@@ -4,13 +4,13 @@ Torheit ist das Spiel, das die Fake-Ads versprechen: Du führst eine wachsende S
 
 Das vollständige Konzept steht im [Game Design Document](docs/GDD.md).
 
-**Status:** Phase 1 ist fertig: 10 Level von Anfang bis Ende spielbar, mit Rechen-Toren, Waffenkisten, Gegnerhorden und Boss. Phase 2 (Spieltiefe) läuft.
+**Status:** Phase 1 ist fertig: 10 handgebaute Level mit Rechen-Toren, Waffenkisten, Gegnerhorden und Boss. Phase 2 (Spieltiefe) läuft: Dazu kommen Level 11–20 aus dem Level-Generator mit Schießtoren.
 
 ## Spielen
 
 Die aktuelle Version von `main` läuft auf GitHub Pages: <https://freddy811.github.io/torheit/>
 
-Steuerung: Maus oder Finger ziehen, alternativ A/D oder Pfeiltasten. Tippen (oder Enter) startet ein Level und geht nach dem Ergebnis weiter; P oder Esc pausiert, von dort geht es auch ins Hauptmenü. Das erreichte Level wird im Browser gespeichert und lässt sich im Hauptmenü zurücksetzen.
+Steuerung: Maus oder Finger ziehen, alternativ A/D oder Pfeiltasten. Tippen (oder Enter) startet ein Level und geht nach dem Ergebnis weiter; P oder Esc pausiert, von dort geht es auch ins Hauptmenü. Das erreichte Level wird im Browser gespeichert und lässt sich im Hauptmenü zurücksetzen. Nach Level 20 beginnt das Spiel wieder bei Level 1.
 
 Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Start-Armee, `?mg` Start mit Maschinengewehr, `?level=2` direkt dieses Level, `?gates` Testlevel mit Schießtoren, `?stumble` etwa alle zwei Sekunden stolpert ein Soldat (sonst nur alle 8–15 Sekunden), `?stress` Leistungsmessung.
 
@@ -37,6 +37,7 @@ Voraussetzung: Node.js 22 oder neuer (die CI nutzt die Version aus `.nvmrc`).
 | `npm run preview` | Den Build lokal ansehen |
 | `npm test` | Unit-Tests (Vitest) einmal ausführen; `npm run test:watch` im Watch-Modus |
 | `npm run typecheck` | TypeScript prüfen |
+| `npm run levels` | Level 11–20 neu erzeugen (siehe unten), dauert etwa eine halbe Minute |
 
 ### Aufbau von `src/`
 
@@ -58,6 +59,10 @@ Einen neuen Modus anlegen:
 1. Ordner `modes/<name>/` mit `logic/`, `render/` und einer Einstiegsklasse nach dem Vorbild von `runner.ts` (`load`, `step`, `settled`, `draw`).
 2. Bausteine aus `core/` nutzen. Nie aus einem anderen Modus importieren: Was zwei Modi brauchen, zieht in den Kern um.
 3. In `main.ts` anschließen.
+
+### Level-Generator
+
+Level 11–20 baut `modes/runner/logic/level-generator.ts` aus den Bausteinen in `level-blocks.ts`, jeder mit einem Mindest-Level. Sie liegen fertig geprüft in `generated-levels.json`, das Spiel selbst erzeugt nichts. Wer am Generator, an den Bausteinen oder an Spielwerten etwas ändert, das diese Level betrifft, bekommt einen roten Test und erzeugt die Datei mit `npm run levels` neu.
 
 Jeder Push und Pull Request läuft durch die CI (Typecheck, Tests, Build). Ein Push auf `main` deployt automatisch nach GitHub Pages.
 

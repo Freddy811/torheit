@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS } from './levels.ts';
+import { LEVELS, LEVEL_DATA } from './levels.ts';
 import { RUNNER_CONFIG } from './runner-config.ts';
 import { checkLevel } from './level-check.ts';
 import type { Level } from './level-format.ts';
 import { createRandom } from '../../../core/logic/random.ts';
 import { createLevelRun, stepLevel, type LevelRun } from './level-run.ts';
-import { applyGate, type GateOp } from '../../../core/logic/gates.ts';
+import { applyGate, hitShootingGate, type Gate, type GateOp } from '../../../core/logic/gates.ts';
 import { armyWidth } from '../../../core/logic/army.ts';
 import { GROUP_MAX_FIGURES, GROUP_MAX_HALF_WIDTH, groupHalfLength, isWaiting } from '../../../core/logic/enemies.ts';
 import { WEAPONS } from '../../../core/logic/weapons.ts';
@@ -186,9 +186,13 @@ const TRAPS: Record<string, readonly { gate: number; obvious: 'left' | 'right'; 
   ],
 };
 
-describe('the 10 levels', () => {
-  it('are 10, named Level 1 to Level 10, each starting with 1 soldier', () => {
-    expect(LEVELS.map((l) => l.name)).toEqual(Array.from({ length: 10 }, (_, i) => `Level ${i + 1}`));
+/** The levels built by hand. The rules for all levels hold for the generated ones (11 to 20) as well. */
+const HAND_BUILT = LEVEL_DATA.length;
+
+describe('the 20 levels', () => {
+  it('are 20, named Level 1 to Level 20, each starting with 1 soldier, the first 10 built by hand', () => {
+    expect(HAND_BUILT).toBe(10);
+    expect(LEVELS.map((l) => l.name)).toEqual(Array.from({ length: 20 }, (_, i) => `Level ${i + 1}`));
     expect(LEVELS.every((l) => l.startArmy === 1)).toBe(true);
   });
 
@@ -209,13 +213,20 @@ describe('the 10 levels', () => {
         expect(enemies.length, level.name).toBeGreaterThan(0);
         expect(crates.length, level.name).toBe(0);
       } else {
-        // 7–10: a weapon crate in every level.
+        // From 7 on: a weapon crate in every level.
         expect(crates.some((c) => c.content.kind === 'weapon'), level.name).toBe(true);
       }
+      // From 11 on: shooting gates in every level, and none before.
+      expect(ops(i).has('shoot'), level.name).toBe(i >= 10);
     });
-    // Level 10 is the first real boss: the most HP and the fastest strikes.
+    // Level 10 is the first real boss: the most HP and the fastest strikes so far.
     const boss = LEVELS[9]!.boss;
-    expect(LEVELS.every((l) => l.boss.hp <= boss.hp && l.boss.strikeInterval >= boss.strikeInterval)).toBe(true);
+    expect(LEVELS.slice(0, 9).every((l) => l.boss.hp <= boss.hp && l.boss.strikeInterval >= boss.strikeInterval)).toBe(true);
+    // From there on every boss is stronger than the one before.
+    for (let i = 10; i < LEVELS.length; i++) {
+      expect(LEVELS[i]!.boss.hp, LEVELS[i]!.name).toBeGreaterThan(LEVELS[i - 1]!.boss.hp);
+      expect(LEVELS[i]!.boss.strikeInterval, LEVELS[i]!.name).toBeLessThanOrEqual(LEVELS[i - 1]!.boss.strikeInterval);
+    }
   });
 
   LEVELS.forEach((level, i) => {
@@ -352,7 +363,7 @@ describe('the 10 levels', () => {
     });
   });
 
-  LEVELS.slice(3).forEach((level, j) => {
+  LEVELS.slice(3, HAND_BUILT).forEach((level, j) => {
     const i = j + 3;
     it(`${level.name} has a trap where the obvious gate is the wrong one`, () => {
       const traps = TRAPS[level.name] ?? [];
@@ -373,7 +384,7 @@ describe('the 10 levels', () => {
   });
 });
 
-/** The route that takes, at every gate pair, the gate that leaves more soldiers (played step by step). */
+/** The route that takes, at every gate pair, the gate that leaves more soldiers (played step by step), a shooting gate shot up to its maximum. */
 function greedyRoute(level: Level): number[] {
   const pairs = trackGatePairs(level.track);
   const sides: number[] = [];
@@ -382,7 +393,8 @@ function greedyRoute(level: Level): number[] {
     const { beforeGate } = play(level, [...sides, ...Array<number>(pairs.length - g).fill(-1)]);
     const before = beforeGate[g] ?? 0;
     const pair = pairs[g]!;
-    sides.push(applyGate(before, pair.right) > applyGate(before, pair.left) ? 1 : -1);
+    const after = (gate: Gate) => applyGate(before, gate.op === 'shoot' ? hitShootingGate(gate, gate.max - gate.value) : gate);
+    sides.push(after(pair.right) > after(pair.left) ? 1 : -1);
   }
   return sides;
 }

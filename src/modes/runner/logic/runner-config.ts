@@ -6,7 +6,7 @@
 
 import { FORMATION_SPACING } from '../../../core/logic/formation.ts';
 import type { LevelRunConfig } from './level-run.ts';
-import { RUN_SPEED } from './levels.ts';
+import { RUN_SPEED } from './level-plan.ts';
 
 export const RUNNER_CONFIG: LevelRunConfig = {
   speed: RUN_SPEED, // track units per second
