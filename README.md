@@ -4,7 +4,7 @@ Torheit ist das Spiel, das die Fake-Ads versprechen: Du führst eine wachsende S
 
 Das vollständige Konzept steht im [Game Design Document](docs/GDD.md).
 
-**Status:** Grundgerüst – eine laufende Platzhalter-Szene, noch keine Spielmechanik.
+**Status:** Phase 1 ist fertig: 10 Level von Anfang bis Ende spielbar, mit Rechen-Toren, Waffenkisten, Gegnerhorden und Boss. Phase 2 (Spieltiefe) läuft.
 
 ## Spielen
 
@@ -12,7 +12,16 @@ Die aktuelle Version von `main` läuft auf GitHub Pages: <https://freddy811.gith
 
 Steuerung: Maus oder Finger ziehen, alternativ A/D oder Pfeiltasten. Tippen (oder Enter) startet ein Level und geht nach dem Ergebnis weiter; P oder Esc pausiert, von dort geht es auch ins Hauptmenü. Das erreichte Level wird im Browser gespeichert und lässt sich im Hauptmenü zurücksetzen.
 
-Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Start-Armee, `?mg` Start mit Maschinengewehr, `?level=2` direkt dieses Level, `?stress` Leistungsmessung.
+Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Start-Armee, `?mg` Start mit Maschinengewehr, `?level=2` direkt dieses Level, `?gates` Testlevel mit Schießtoren, `?stress` Leistungsmessung.
+
+`?gates` spielt statt der echten Level ein kurzes Testlevel mit Schießtoren, etwa 25 Sekunden lang: <https://freddy811.github.io/torheit/?gates>. Wer erst kurz vor dem ersten Tor die Seite wechselt, verliert, weil dann kein Tor genug Treffer hat. Der Spielstand bleibt unberührt.
+
+| Abschnitt | Waffe | Linkes Tor | Rechtes Tor |
+| --- | --- | --- | --- |
+| 1 | Pistole | wird positiv | steigt, bleibt aber negativ |
+| 2 | Pistole | erreicht früh sein Maximum, danach treffen die Schüsse die Kiste dahinter | erreicht sein Maximum später |
+| 3 | Kiste mit Maschinengewehr vor dem Tor | zählt schnell hoch | normales Tor (+100): Die Schüsse gehen auf die Horde dahinter |
+| 4 | Maschinengewehr, Horde vor dem Tor | erreicht sein Maximum | große Zahlen |
 
 `?stress` startet sofort eine Szene mit voller Last: 300 Soldaten mit Maschinengewehr, vier bis fünf Horden zu je 300 Figuren in Sicht, Dauerfeuer. Nach einer Minute steht unten links das Ergebnis: Bilder pro Sekunde im Schnitt und im langsamsten Prozent, längstes Bild, Rechenzeit pro Bild (JS), Draw Calls. Ist die Bildrate niedrig, die Rechenzeit aber klein, bremst die Grafik und nicht der Code. Der Spielstand bleibt unberührt.
 

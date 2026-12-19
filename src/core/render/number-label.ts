@@ -193,9 +193,11 @@ export class NumberLabels {
    * units; `end` makes it smaller if the label would not fit the picture.
    * A number that counts down passes the `digits` it started with: it is then
    * fitted as if it still had them, so it does not jump with every digit it
-   * loses. Characters beyond `maxGlyphs` for this frame are dropped.
+   * loses. `maxWidth` (world units) makes the label smaller if it would be
+   * wider, also counting `digits`. Characters beyond `maxGlyphs` for this
+   * frame are dropped.
    */
-  add(text: string, x: number, y: number, z: number, height: number, digits = 0): void {
+  add(text: string, x: number, y: number, z: number, height: number, digits = 0, maxWidth = Infinity): void {
     const { glyphs, spaceWidth, digitWidth } = this.atlas;
     const first = this.count;
     let total = 0;
@@ -218,8 +220,9 @@ export class NumberLabels {
     const widest = Math.max(text.length, digits) * (digitWidth + KERNING) - KERNING;
     const l = 3 * this.labelCount++;
     this.sizes[l] = this.count;
-    this.sizes[l + 1] = height;
-    this.sizes[l + 2] = Math.max(total, widest);
+    const width = Math.max(total, widest);
+    this.sizes[l + 1] = Math.min(height, maxWidth / width);
+    this.sizes[l + 2] = width;
   }
 
   /**

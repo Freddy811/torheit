@@ -57,7 +57,7 @@ export class LevelScene {
   ) {
     const track = level.track;
     this.shownWeapon = level.armament.weapon;
-    this.gateView = new GatesView(level.gatePairs, track.width, labels);
+    this.gateView = new GatesView(level.gatePairs, level.gates.shooting, track.width, labels);
     this.crateView = new CratesView(trackCrates(track), labels);
     this.falling = new FallingView(track.width / 2 - FALL_MARGIN);
     this.enemyView = new EnemiesView(trackEnemies(track), labels, this.falling);
@@ -96,6 +96,7 @@ export class LevelScene {
           break;
         }
         case 'gate': {
+          this.gateView.hit(e.target.index, e.shots, delay);
           this.shots.fire(e.shots, e.x, -e.z, GATE_SHOT_SPREAD, e.destroyed);
           break;
         }
@@ -126,7 +127,7 @@ export class LevelScene {
     const { level } = this;
     const { army, enemies, lag } = level.shown;
     const crates = level.field.crates;
-    this.gateView.update(army.distance, time);
+    this.gateView.update(dt, army.distance, time);
     this.crateView.update(dt, crates, army.distance, time, labelScale);
     this.enemyView.update(dt, enemies, army.distance, army.x, time, labelScale);
     const fight = level.fight;

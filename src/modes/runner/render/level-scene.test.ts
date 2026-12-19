@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Crate } from '../../../core/logic/crates.ts';
 import type { EnemyGroupInit } from '../../../core/logic/enemies.ts';
+import { currentGate } from '../../../core/logic/gate-pairs.ts';
+import type { Gate } from '../../../core/logic/gates.ts';
 import { DEFAULT_BOSS } from '../logic/boss.ts';
+import { GATES_LEVEL } from '../logic/gates-level.ts';
 import { createLevelRun, stepLevel } from '../logic/level-run.ts';
 import { LEVELS, RUN_SPEED } from '../logic/levels.ts';
 import { trackLength, type Track } from '../logic/track.ts';
@@ -147,6 +150,40 @@ describe('LevelScene: enemy groups', () => {
     for (let k = 0; k < 600 && !scene.enemyView.shownGone(0); k++) step();
     expect(level.field.enemies[0]!.count).toBe(0);
     expect(scene.enemyView.shownGone(0)).toBe(true);
+  });
+});
+
+describe('LevelScene: shooting gates (#24)', () => {
+  it('counts the gate up with the landing shots and has caught up when the army passes', () => {
+    const level = createLevelRun(GATES_LEVEL.track, GATES_LEVEL.startArmy, 'pistol', GATES_LEVEL.boss, { ...CONFIG, speed: RUN_SPEED });
+    const scene = new LevelScene(level, labels);
+    const value = (gate: Gate) => (gate.op === 'shoot' ? gate.value : NaN);
+    let behind = 0;
+    let passed = 0;
+    for (let f = 0; f < 3000 && level.outcome === null; f++) {
+      const before = level.gatePairs.map((_, i) => value(scene.gateView.shownGate(i, 'left')));
+      stepLevel(level, DT, -1.2);
+      scene.handle(f * DT);
+      scene.update(DT, f * DT);
+      level.gatePairs.forEach((_, i) => {
+        if (level.gates.usedPairs.has(i)) return;
+        const shown = value(scene.gateView.shownGate(i, 'left'));
+        const real = value(currentGate(level.gatePairs, level.gates, i, 'left'));
+        expect(shown).toBeLessThanOrEqual(real);
+        expect(shown).toBeGreaterThanOrEqual(before[i]!);
+        if (shown < real) behind++;
+      });
+      for (const e of level.gateEvents) {
+        if (e.type !== 'gate') continue;
+        passed++;
+        expect(scene.gateView.shownGate(e.pairIndex, e.side)).toEqual(e.gate);
+        // Hardly a jump: near the gate the shots land almost at once.
+        const jump = value(e.gate) - before[e.pairIndex]!;
+        expect(jump).toBeLessThanOrEqual(Math.max(1, 0.05 * Math.abs(value(e.gate))));
+      }
+    }
+    expect(passed).toBe(level.gatePairs.length);
+    expect(behind).toBeGreaterThan(30);
   });
 });
 

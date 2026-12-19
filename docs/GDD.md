@@ -78,6 +78,7 @@ Schießtore sind das Markenzeichen der Ads: Wer genügend Feuerkraft hat, macht 
 - Die Armee beschießt nur das Tor des Paars, vor dem sie gerade läuft. Von der anderen Seite gehen die Schüsse am Schießtor vorbei auf das nächste Ziel.
 - Sonst gilt wie überall: Das nächste Ziel kommt zuerst. Kisten und Horden vor dem Tor fangen die Schüsse ab.
 - Ein Treffer zählt immer 1, egal wie viel Schaden die Waffe macht.
+- Die Zahl am Tor steigt, wenn die Schüsse sichtbar einschlagen. Bei Treffern leuchtet das Tor auf und die Zahl hüpft. Ist das Maximum erreicht, wird der Balken oben dick und golden (#24).
 
 ### Waffenkisten
 
