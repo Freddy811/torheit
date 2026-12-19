@@ -58,8 +58,8 @@ describe('weapon table', () => {
 
 describe('damagePerSecond', () => {
   it('is soldiers × damage × fire rate', () => {
-    expect(damagePerSecond(10, WEAPONS.pistol)).toBe(10 * 1 * 2);
-    expect(damagePerSecond(10, WEAPONS.machineGun)).toBe(10 * 1 * 6);
+    expect(damagePerSecond(10, WEAPONS.pistol)).toBe(10 * 1 * 1);
+    expect(damagePerSecond(10, WEAPONS.machineGun)).toBe(10 * 1 * 3);
     expect(damagePerSecond(0, WEAPONS.machineGun)).toBe(0);
   });
 });
@@ -110,7 +110,7 @@ describe('stepShooting', () => {
     let damage = 0;
     for (let i = 0; i < 60; i++) damage += totalDamage(stepShooting(armament, army, f, DT));
     expect(damage).toBe(damagePerSecond(10, WEAPONS.pistol));
-    expect(f.crates[0]!.hp).toBe(1000 - 20);
+    expect(f.crates[0]!.hp).toBe(1000 - 10);
   });
 
   it('is deterministic: the same steps give the same result', () => {
@@ -122,16 +122,16 @@ describe('stepShooting', () => {
       return f.crates[0]!.hp;
     };
     expect(run()).toBe(run());
-    // 7 × 6 shots/s × 137/60 s = 95.9 → 95 whole shots.
-    expect(run()).toBe(500 - 95);
+    // 7 × 3 shots/s × 137/60 s = 47.95 → 47 whole shots.
+    expect(run()).toBe(500 - 47);
   });
 
   it('carries fractional shots between steps', () => {
     const army = { count: 1, distance: 100 };
     const f = field([crate(110, 100)]);
     const armament = createArmament('pistol');
-    expect(stepShooting(armament, army, f, 0.3)).toEqual([]);
-    const events = stepShooting(armament, army, f, 0.3);
+    expect(stepShooting(armament, army, f, 0.6)).toEqual([]);
+    const events = stepShooting(armament, army, f, 0.6);
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ target: { kind: 'crate', index: 0 }, shots: 1, damage: 1, destroyed: false });
   });
@@ -156,7 +156,7 @@ describe('stepShooting', () => {
   it('spills extra shots to the next target and reports each hit', () => {
     const army = { count: 10, distance: 100 };
     const f = field([crate(105, 3), crate(115, 100)], [{ count: 4, z: 110, speed: 0 }]);
-    const events = stepShooting(createArmament('pistol'), army, f, 1); // 20 shots
+    const events = stepShooting(createArmament('pistol'), army, f, 2); // 20 shots
     expect(events.map((e) => [e.target.kind, e.shots, e.destroyed])).toEqual([
       ['crate', 3, true],
       ['enemy', 4, true],
@@ -178,9 +178,9 @@ describe('stepShooting', () => {
     const f: Battlefield = { ...field(), boss: { z: 110, x: 0, hp: 50 } };
     const events = stepShooting(createArmament('machineGun'), { count: 5, distance: 100 }, f, 1);
     expect(events).toEqual([
-      { target: { kind: 'boss' }, z: 110, x: 0, shots: 30, damage: 30, killed: 0, destroyed: false },
+      { target: { kind: 'boss' }, z: 110, x: 0, shots: 15, damage: 15, killed: 0, destroyed: false },
     ]);
-    expect(f.boss!.hp).toBe(20);
+    expect(f.boss!.hp).toBe(35);
   });
 });
 
@@ -189,23 +189,23 @@ describe('weapon switch', () => {
     const army = { count: 10, distance: 100 };
     const f = field([crate(110, 1000)]);
     const armament = createArmament('pistol');
-    expect(totalDamage(stepShooting(armament, army, f, 1))).toBe(20);
+    expect(totalDamage(stepShooting(armament, army, f, 1))).toBe(10);
     switchWeapon(armament, 'machineGun');
-    expect(totalDamage(stepShooting(armament, army, f, 1))).toBe(60);
+    expect(totalDamage(stepShooting(armament, army, f, 1))).toBe(30);
   });
 
   it('a bursting crate with a machine gun switches the weapon', () => {
     const army = { count: 10, distance: 100 };
     const f = field([crate(110, 5, { kind: 'weapon', weapon: 'machineGun' }), crate(118, 1000)]);
     const armament = createArmament('pistol');
-    const events = stepShooting(armament, army, f, 0.5); // 10 pistol shots: 5 burst the crate, 5 spill over
+    const events = stepShooting(armament, army, f, 1); // 10 pistol shots: 5 burst the crate, 5 spill over
     expect(events.map((e) => [e.target, e.shots, e.destroyed])).toEqual([
       [{ kind: 'crate', index: 0 }, 5, true],
       [{ kind: 'crate', index: 1 }, 5, false],
     ]);
     expect(armament.weapon).toBe('machineGun');
     expect(f.crates[0]!.status).toBe('burst');
-    expect(totalDamage(stepShooting(armament, army, f, 0.5))).toBe(30);
+    expect(totalDamage(stepShooting(armament, army, f, 1))).toBe(30);
   });
 
   it('a bursting crate with soldiers raises the army count', () => {
@@ -242,14 +242,14 @@ describe('enemies against the weapons', () => {
 
   it('weapon values plug straight into stepEncounter', () => {
     const run = (weapon: 'pistol' | 'machineGun') => {
-      const enc = createEncounter(10, createEnemyGroup({ count: 100, z: 120, speed: 6 }));
+      const enc = createEncounter(10, createEnemyGroup({ count: 60, z: 120, speed: 6 }));
       const config = { ...WEAPONS[weapon], armyZ: 100, contactDistance: 1 };
       while (!enc.resolved) stepEncounter(enc, DT, config);
       return enc;
     };
-    // Pistol: 20 shots/s for ~3.2 s in range ≈ 63 kills of 100, contact costs soldiers.
+    // Pistol: 10 shots/s for ~3.2 s in range ≈ 32 kills of 60, contact costs soldiers.
     expect(run('pistol').army).toBeLessThan(10);
-    // Machine gun: 60 shots/s (≈ 190 in the same time) wipes the group out before contact.
+    // Machine gun: 30 shots/s (≈ 95 in the same time) wipes the group out before contact.
     const mg = run('machineGun');
     expect(mg.group.count).toBe(0);
     expect(mg.army).toBe(10);

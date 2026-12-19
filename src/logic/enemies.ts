@@ -11,6 +11,8 @@
  * `{ ...WEAPONS[armament.weapon], armyZ, contactDistance }` (weapons.ts).
  */
 
+import { armyDepth } from './army.ts';
+
 /** HP of a standard enemy: one hit kills it. */
 export const STANDARD_ENEMY_HP = 1;
 
@@ -22,10 +24,18 @@ export const GROUP_MAX_HALF_WIDTH = 2.2;
 
 /**
  * A group takes up the room of at most this many figures (and draws no more);
- * above it only its number grows. Several groups are on screen at once, so
- * this is lower than the army's `MAX_FIGURES`.
+ * above it only its number grows. The same as the army's `MAX_FIGURES`.
  */
-export const GROUP_MAX_FIGURES = 150;
+export const GROUP_MAX_FIGURES = 300;
+
+/**
+ * Distance from a group's centre to its front row, for logic and view alike:
+ * half the length of the drawn formation (`spacing` apart, never wider than
+ * `GROUP_MAX_HALF_WIDTH`).
+ */
+export function groupHalfLength(count: number, spacing: number): number {
+  return armyDepth(Math.min(count, GROUP_MAX_FIGURES), spacing, GROUP_MAX_HALF_WIDTH) / 2;
+}
 
 export interface EnemyGroup {
   /** Enemies still alive. Shown above the group. Non-negative integer. */

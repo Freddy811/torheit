@@ -84,6 +84,9 @@ Schießtore sind das Markenzeichen der Ads: Wer genügend Feuerkraft hat, macht 
 
 - Gegnergruppen kommen entgegen und zeigen ihre Anzahl über sich.
 - Abgeschossene Gegner sterben vor dem Kontakt. Bei Kontakt fallen beide Seiten 1:1.
+- Gruppen sind große rote Horden, oft größer als die eigene Armee. Langsame Wellen fallen im Beschuss, wenn die Armee groß genug ist. Dazwischen stürmen schnelle Horden an, von denen ein Teil durchkommt.
+- Unter Beschuss rücken die hinteren Gegner auf: Die Horde wird kürzer, aber ihre Front kommt weiter näher.
+- Eine Horde ist höchstens so breit wie die Brücke und wird mit höchstens 300 Figuren gezeichnet.
 - Gegner können eigene Typen haben: schnelle Läufer, gepanzerte Schilde (brauchen 5 Treffer), Bogenschützen aus der Distanz.
 
 ### Hindernisse
@@ -112,8 +115,8 @@ Die Armee hat immer genau eine Waffe für alle Soldaten. Fahrzeuge kommen als So
 
 | Waffe | Schaden | Feuerrate | Stärke |
 | --- | --- | --- | --- |
-| Pistole | 1 | niedrig | Startwaffe |
-| Maschinengewehr | 1 | hoch | Schießtore schnell hochzählen |
+| Pistole | 1 | niedrig (1 Schuss/s) | Startwaffe |
+| Maschinengewehr | 1 | hoch (3 Schüsse/s) | Schießtore schnell hochzählen |
 | Schrotflinte | 3 pro Kugel, 5 Kugeln | niedrig | Nahe Gegnergruppen |
 | Raketenwerfer | 20, Flächenschaden | sehr niedrig | Kisten und Bosse |
 | Laser | 2, durchdringend | mittel | Lange Gegnerreihen |
@@ -152,8 +155,8 @@ Die Ads leben davon, dass die offensichtliche Wahl falsch ist. Torheit baut solc
 
 | Level | Neues Element | Ziel |
 | --- | --- | --- |
-| 1–3 | Nur +N und ×N, harmlose Gegnergruppen und Soldaten-Kisten zum Abschießen | Steuerung lernen |
-| 4–6 | −N, ÷N, erste gefährliche Gegnergruppen | Rechnen lernen |
+| 1–3 | Nur +N und ×N, Horden und Soldaten-Kisten zum Abschießen, höchstens ein kleiner Nahkampf | Steuerung lernen |
+| 4–6 | −N, ÷N, anstürmende Horden, die durchkommen | Rechnen lernen |
 | 7–10 | Waffenkisten, erster Boss | Feuerkraft verstehen |
 | 11–20 | Schießtore, Hindernisse | Abwägen zwischen Schießen und Ausweichen |
 | 21–30 | Wandertore, Fahrzeuge, Gegnertypen | Alles kombinieren |
@@ -162,8 +165,15 @@ Die Ads leben davon, dass die offensichtliche Wahl falsch ist. Torheit baut solc
 Zum Tempo gilt:
 
 - Die Armee läuft 10 Einheiten/s. Auf jedem Weg, der gewinnt, vergehen nie mehr als 3 Sekunden, ohne dass etwas passiert: ein Tor, ein zerstörtes Ziel, ein Kampf oder ein Bossschlag.
-- Schon in Level 1 wächst die Armee auf über 1000. Ein einzelnes falsches Tor kostet dort noch nicht den Sieg.
+- Schon in Level 1 wächst die Armee auf über 1000. In Level 1–3 kostet ein einzelnes falsches Tor noch nicht den Sieg.
 - Begründung: Beim ersten Handy-Test (#79) waren 60–120 Sekunden mit bis zu 15 Sekunden Leerlauf zwischen zwei Toren zu langsam und langweilig.
+
+Zu den Gegnergruppen gilt (#98):
+
+- Ab Level 4 kommt in fast jedem Abschnitt eine Horde bis zur Armee durch, auch auf dem besten Weg. Jeder dieser Nahkämpfe kostet dort etwa 5–10 % der Armee, im ganzen Level höchstens ein Viertel der Soldaten.
+- Schlechte Wege verlieren viel oder alles: Die meisten enden vor dem Boss. Es gibt aber in jedem Level mehrere Wege zum Sieg.
+- Die Hordengrößen richten sich nach der Armee auf dem besten Weg. Wer ein Tor, eine Kiste oder eine Waffe ändert, muss alle Horden dahinter nachziehen.
+- Ein Kampf geht bei jeder Bildrate gleich aus.
 
 Nach drei Niederlagen im selben Level senkt das Spiel die Boss-HP leicht, damit niemand festhängt.
 
@@ -269,6 +279,7 @@ Zweiter Spielmodus mit fester Kanone und anstürmenden Gegnern. Beschrieben im e
 - **Ton:** Ernst gemeintes, faires Spiel mit Augenzwinkern; Humor nur in Texten, Sound und Juice, keine inszenierten Fail-Momente (#53).
 - **Name:** „Torheit“ bleibt (#54).
 - **Tempo:** Kurze, dichte Level statt 60–120 Sekunden, Ziele zum Abschießen ab Level 1 (#79).
+- **Gegnergruppen:** Große Horden mit spürbaren Verlusten auch auf dem besten Weg. Dafür halbe Feuerrate (Pistole 1 statt 2, Maschinengewehr 3 statt 6 Schüsse/s), damit ein Kampf nicht bei kleinen Unterschieden zwischen „kein Verlust“ und „alles verloren“ kippt (#98).
 - **Testen:** Desktop zuerst, nach jedem gemergten Feature kurzer Handy-Check über die Pages-URL; das 60-fps-Ziel gilt fürs Mittelklasse-Handy (#55).
 - **Bestenlisten:** Nur lokale Bestwerte im Browser (localStorage), keine Online-Bestenliste, kein Server (#56).
 - **Fortschritt zurücksetzen:** Löscht immer den ganzen Speicherstand, später auch Münzen und Upgrades (#101).

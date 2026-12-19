@@ -29,7 +29,9 @@ export interface Weapon {
 }
 
 /**
- * The weapon table. "niedrig" fire rate = 2 shots/s, "hoch" = 6 shots/s.
+ * The weapon table. "niedrig" fire rate = 1 shot/s, "hoch" = 3 shots/s. Every
+ * shot kills an enemy, so at twice these rates an army shot down hordes
+ * several times its size and contact fights were all or nothing (#98).
  * The range is the same for both: about 3 s of running at the
  * game's speed (`RUN_SPEED` in levels.ts).
  *
@@ -38,8 +40,8 @@ export interface Weapon {
  * encounter config.
  */
 export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = {
-  pistol: { id: 'pistol', name: 'Pistole', damage: 1, fireRate: 2, range: 30 },
-  machineGun: { id: 'machineGun', name: 'Maschinengewehr', damage: 1, fireRate: 6, range: 30 },
+  pistol: { id: 'pistol', name: 'Pistole', damage: 1, fireRate: 1, range: 30 },
+  machineGun: { id: 'machineGun', name: 'Maschinengewehr', damage: 1, fireRate: 3, range: 30 },
 };
 
 /** Every army starts a level with this weapon. */

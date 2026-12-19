@@ -20,12 +20,12 @@
 import { armyDepth, armyWidth, createArmy, type Army } from './army.ts';
 import { contactCrate, createCrateState, touchesCrate } from './crates.ts';
 import {
-  GROUP_MAX_FIGURES,
-  GROUP_MAX_HALF_WIDTH,
   createEnemyGroup,
+  groupHalfLength,
   isInContact,
   moveEnemyGroup,
   resolveContact,
+  type EnemyGroup,
 } from './enemies.ts';
 import { createBoss, createFinale, stepFinale, type Boss, type BossConfig, type Finale } from './boss.ts';
 import { createGateRun, updateGatePairs, type GateEvent, type GatePair, type GateRunState } from './gate-pairs.ts';
@@ -66,6 +66,13 @@ export interface LevelRunConfig {
   readonly enemyHoming: number;
 }
 
+/**
+ * `stepLevel` splits a frame into parts no longer than this (seconds). A big
+ * army fires a few percent of its size per frame, so whole frames would make
+ * a fight end differently at 60 Hz, at 120 Hz and after a dropped frame.
+ */
+export const MAX_LOGIC_STEP = 1 / 240;
+
 /** A group reached the army: both sides lost `lost`. `gap` = group z − army distance at that moment. */
 export interface ContactEvent {
   readonly index: number;
@@ -104,11 +111,11 @@ export interface LevelRun {
   outcome: Outcome | null;
 
   // What happened in the last step (reused, valid until the next step).
+  /** Scratch store for `updateTrackRun`: only the last part of the step. */
   readonly trackEvents: TrackEvent[];
   readonly gateEvents: GateEvent[];
-  hits: readonly HitEvent[];
-  /** Reused store for the boss fight's hits (`hits` points here in the finale). */
-  readonly bossHits: HitEvent[];
+  /** At most one entry per target in a row: hits of the frame's parts are added up. */
+  readonly hits: HitEvent[];
   readonly contacts: ContactEvent[];
   readonly bounces: BounceEvent[];
   readonly strikes: StrikeEvent[];
@@ -147,7 +154,6 @@ export function createLevelRun(
     trackEvents: [],
     gateEvents: [],
     hits: [],
-    bossHits: [],
     contacts: [],
     bounces: [],
     strikes: [],
@@ -156,25 +162,29 @@ export function createLevelRun(
 }
 
 /**
- * Advances the level by `dt` seconds with the army steered towards lateral
- * position `steerX` (clamped to the track). Order: run forward, gates,
- * enemy groups walk, shots, contact fights, crate bounces. From the finale
+ * Advances the level by `dt` seconds (one frame) with the army steered
+ * towards lateral position `steerX` (clamped to the track), in equal parts of
+ * at most `MAX_LOGIC_STEP`. Order in each part: run forward, gates, enemy
+ * groups walk, shots, contact fights, crate bounces. From the finale
  * zone on the army stands and fights the boss instead (shots and strikes
  * from `stepFinale`). Sets `outcome` once the army is at 0 (defeat) or
  * the boss is down (victory).
  */
 export function stepLevel(level: LevelRun, dt: number, steerX: number): void {
-  const { run, army, field, config } = level;
   level.contacts.length = 0;
   level.bounces.length = 0;
   level.strikes.length = 0;
-  level.bossHits.length = 0;
   level.gateEvents.length = 0;
-  level.trackEvents.length = 0;
-  level.hits = NO_HITS;
+  level.hits.length = 0;
   level.enteredFinale = false;
-  if (level.outcome !== null) return;
 
+  const parts = Math.max(1, Math.ceil(dt / MAX_LOGIC_STEP - 1e-6));
+  for (let i = 0; i < parts && level.outcome === null; i++) stepPart(level, dt / parts, steerX);
+}
+
+/** One part of a frame; adds what happened to the level's event arrays. */
+function stepPart(level: LevelRun, dt: number, steerX: number): void {
+  const { run, army, field, config } = level;
   steerArmy(run, steerX);
   const before = army.distance;
   for (const e of updateTrackRun(run, dt, level.trackEvents)) {
@@ -184,7 +194,7 @@ export function stepLevel(level: LevelRun, dt: number, steerX: number): void {
     haltTrackRun(run);
     level.fight = createFinale(army, level.armament, level.boss);
   }
-  updateGatePairs(level.gatePairs, level.gates, before, army.distance, army.x, level.gateEvents);
+  for (const e of updateGatePairs(level.gatePairs, level.gates, before, army.distance, army.x)) level.gateEvents.push(e);
 
   // Enemy groups walk towards the army; in range they close in sideways.
   const enemies = field.enemies;
@@ -201,29 +211,32 @@ export function stepLevel(level: LevelRun, dt: number, steerX: number): void {
 
   if (level.fight) {
     for (const e of stepFinale(level.fight, dt)) {
-      if (e.type === 'hit') level.bossHits.push(e.hit);
+      if (e.type === 'hit') addHit(level.hits, e.hit);
       else if (e.type === 'strike') level.strikes.push({ killed: e.killed });
     }
-    level.hits = level.bossHits;
   } else {
-    level.hits = stepShooting(level.armament, army, field, dt);
+    for (const hit of stepShooting(level.armament, army, field, dt)) {
+      addHit(level.hits, hit);
+      if (hit.target.kind === 'enemy') closeRanks(enemies[hit.target.index]!, hit.killed, config.spacing);
+    }
   }
 
-  // Contact: once both formations touch, both sides fall 1:1. The army's
-  // front reaches half its (width-bounded, longer) formation ahead.
+  // Contact: once the front rows touch, both sides fall 1:1. Both formations
+  // are bounded in width and drawn just like this (army-view, enemies-view).
   const armyRadius = armyDepth(army.count, config.spacing, config.maxHalfWidth) / 2;
   for (let i = 0; i < enemies.length; i++) {
     const g = enemies[i]!;
     if (level.fought[i] || army.count === 0) continue;
-    const figures = Math.min(g.count, GROUP_MAX_FIGURES);
-    const reach = armyRadius + armyDepth(figures, config.spacing, GROUP_MAX_HALF_WIDTH) / 2;
+    const reach = armyRadius + groupHalfLength(g.count, config.spacing);
     if (!isInContact(g, army.distance, reach)) continue;
+    const gap = g.z - army.distance;
     const result = resolveContact(army.count, g.count);
     army.count = result.army;
     g.count = result.enemies;
     g.frontDamage = 0;
+    closeRanks(g, result.lost, config.spacing);
     level.fought[i] = 1;
-    level.contacts.push({ index: i, lost: result.lost, gap: g.z - army.distance });
+    level.contacts.push({ index: i, lost: result.lost, gap });
   }
 
   // Running into a crate with HP left: bounce off and lose soldiers.
@@ -243,4 +256,28 @@ export function stepLevel(level: LevelRun, dt: number, steerX: number): void {
   else if (army.count === 0) level.outcome = 'defeat';
 }
 
-const NO_HITS: readonly HitEvent[] = [];
+/**
+ * After `lost` enemies of a group fell: it gets shorter, but those behind move
+ * up, so its front row stays where it was and keeps coming.
+ */
+function closeRanks(group: EnemyGroup, lost: number, spacing: number): void {
+  if (group.count === 0 || lost === 0) return;
+  group.z -= groupHalfLength(group.count + lost, spacing) - groupHalfLength(group.count, spacing);
+}
+
+/** Adds a hit to the frame's hits; one on the same target as the last is added up with it. */
+function addHit(hits: HitEvent[], hit: HitEvent): void {
+  const last = hits[hits.length - 1];
+  if (!last || last.target.kind !== hit.target.kind || targetIndex(last) !== targetIndex(hit)) {
+    hits.push(hit);
+    return;
+  }
+  hits[hits.length - 1] = {
+    ...hit,
+    shots: last.shots + hit.shots,
+    damage: last.damage + hit.damage,
+    killed: last.killed + hit.killed,
+  };
+}
+
+const targetIndex = ({ target }: HitEvent): number => (target.kind === 'boss' ? -1 : target.index);

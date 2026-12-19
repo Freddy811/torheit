@@ -2,9 +2,11 @@
  * The 10 hand-built levels of the MVP in the level format
  * (`logic/level-format.ts`), following the GDD "Schwierigkeitskurve":
  *
- * - Levels 1–3: only +N and ×N gates; small enemy groups and soldier crates
- *   to shoot that cannot hurt a well-steered army (learn to steer).
- * - Levels 4–6: −N and ÷N gates, enemy groups that hurt (learn to count).
+ * - Levels 1–3: only +N and ×N gates; enemy hordes and soldier crates to
+ *   shoot; one small charge right at the start shows what contact costs, and
+ *   a single wrong gate never costs the victory (learn to steer).
+ * - Levels 4–6: −N and ÷N gates; in almost every section a horde charges and
+ *   part of it gets through, also on the best route (learn to count).
  * - Levels 7–10: weapon crates, level 10 is the first real boss (understand
  *   firepower).
  *
@@ -13,6 +15,12 @@
  * checks them, plays every gate route of every level (the best one must
  * win, a bad one must lose) and checks the pace: 30–45 s for levels 1–3, up
  * to 60 s after that, and never long without anything happening.
+ *
+ * Horde sizes (#98): with N soldiers a slow wave is about N (pistol) to 3N
+ * (machine gun) and just gets shot down by an army on the best route; a
+ * `charge` is sized so that about 5–10 % of that army fall in the contact
+ * fight. Both depend on the army at that point, so changing a gate, a crate
+ * or a weapon means resizing every horde behind it.
  *
  * Timing: the army runs 10 units/s. A level has sections of one length (4–6 s
  * each, the last one shorter) with the gate near the start; behind it come two or three targets,
@@ -42,7 +50,7 @@ interface GroupPlan {
   /**
    * Where the group's centre would meet the army's, measured from the
    * section's gate (may lie beyond the section). With speed 3 the army opens
-   * fire 23 units before that point, and contact comes up to 10 units before it.
+   * fire 23 units before that point, and contact comes up to 12 units before it.
    */
   readonly meet: number;
   readonly count: number;
@@ -89,109 +97,129 @@ function level(
   };
 }
 
-/** Enemies of a section in waves of 18 units (about 2 s) one after another; 0 leaves a wave out. */
+/** Enemies of a section in slow waves of 18 units (about 2 s) one after another; 0 leaves a wave out. */
 const waves = (speed: number, ...counts: number[]): GroupPlan[] =>
   counts
     .map((count, i) => ({ meet: 25 + 18 * i, count, speed, x: i % 2 === 0 ? -0.8 : 0.8 }))
     .filter((group) => group.count > 0);
 
+/**
+ * Where a charging horde meets the army, as the section's 1st, 2nd or 3rd
+ * wave. The 3rd is a bit early, so the fight is over before the next gate.
+ */
+const CHARGE_MEET = { 1: 25, 2: 43, 3: 53 } as const;
+
+/**
+ * A horde that storms towards the army as the `slot`-th wave of a section. It
+ * is under fire for a much shorter time than a slow wave, so part of it gets
+ * through. The speed also sets how hard a mistake hits: the faster the horde,
+ * the less its losses depend on the army's size, and the milder the fight
+ * goes for an army that is a little too small.
+ */
+const charge = (speed: number, slot: keyof typeof CHARGE_MEET, count: number): GroupPlan => ({
+  meet: CHARGE_MEET[slot],
+  count,
+  speed,
+  x: slot === 2 ? 0.8 : -0.8,
+});
+
 export const LEVEL_DATA: readonly LevelData[] = [
-  // Level 1: only + and ×. From 1 to over 1000 soldiers, mowing down one group after the other.
-  level('Level 1', 46, { hp: 6500, strikeInterval: 2.5 }, [
-    { left: add(10), right: mul(5), groups: waves(3, 5, 6) },
-    { left: mul(3), right: add(10), groups: waves(3, 22, 28) },
-    { left: add(20), right: mul(4), groups: waves(3, 90, 110) },
-    { left: mul(2), right: add(50), groups: waves(3, 180, 220) },
-    { left: add(150), right: mul(2), groups: waves(3, 320, 400) },
-    { left: mul(2), right: add(300), groups: waves(3, 700) },
+  // Level 1: only + and ×. A first small charge costs a soldier or two, then one horde after the other falls.
+  level('Level 1', 46, { hp: 3700, strikeInterval: 2.5 }, [
+    { left: add(12), right: mul(12), groups: [...waves(3, 14), charge(20, 2, 14)] },
+    { left: mul(3), right: add(15), groups: waves(3, 43, 50) },
+    { left: add(70), right: mul(4), groups: waves(3, 150, 175) },
+    { left: mul(2), right: add(100), groups: waves(3, 255, 290) },
+    { left: add(200), right: mul(2), groups: waves(3, 495, 570) },
+    { left: mul(2), right: add(400), groups: waves(3, 1400) },
   ]),
   // Level 2: + and ×, the first crates: shoot them for more soldiers.
-  level('Level 2', 44, { hp: 19000, strikeInterval: 2.5 }, [
-    { left: mul(5), right: add(8), groups: waves(3, 5), crates: [{ after: 25, x: 1.2, hp: 25, content: soldiers(5) }] },
-    { left: add(15), right: mul(4), groups: waves(3, 28, 36) },
-    { left: mul(3), right: add(40), groups: waves(3, 120, 160), crates: [{ after: 25, x: -1.2, hp: 200, content: soldiers(40) }] },
-    { left: add(150), right: mul(2), groups: waves(3, 280, 350) },
-    { left: mul(3), right: add(300), groups: waves(3, 700, 900) },
-    { left: add(500), right: mul(2), groups: waves(3, 1500) },
+  level('Level 2', 44, { hp: 7700, strikeInterval: 2.5 }, [
+    { left: mul(8), right: add(8), groups: [charge(20, 1, 16)], crates: [{ after: 25, x: 1.2, hp: 13, content: soldiers(5) }] },
+    { left: add(28), right: mul(4), groups: waves(3, 52, 59) },
+    { left: mul(3), right: add(60), groups: waves(3, 135, 200), crates: [{ after: 25, x: -1.2, hp: 100, content: soldiers(40) }] },
+    { left: add(150), right: mul(2), groups: waves(3, 295, 340) },
+    { left: mul(3), right: add(400), groups: waves(3, 920, 1060) },
+    { left: add(700), right: mul(2), groups: waves(3, 2450) },
   ]),
   // Level 3: + and ×, groups and crates mixed.
-  level('Level 3', 46, { hp: 30000, strikeInterval: 2.5 }, [
-    { left: add(12), right: mul(5), groups: waves(3, 7, 8) },
-    { left: mul(4), right: add(25), groups: waves(3, 35, 45), crates: [{ after: 27, x: -1.2, hp: 80, content: soldiers(20) }] },
-    { left: mul(2), right: add(80), groups: waves(3, 120, 160) },
-    { left: mul(3), right: add(150), groups: waves(3, 350, 450) },
-    { left: add(600), right: mul(2), groups: waves(3, 700, 900), crates: [{ after: 27, x: 1.2, hp: 1500, content: soldiers(200) }] },
-    { left: mul(3), right: add(900), groups: waves(3, 2400) },
+  level('Level 3', 46, { hp: 12900, strikeInterval: 2.5 }, [
+    { left: add(12), right: mul(12), groups: [...waves(3, 14), charge(20, 2, 14)] },
+    { left: mul(4), right: add(25), groups: waves(3, 55, 81), crates: [{ after: 27, x: -1.2, hp: 40, content: soldiers(20) }] },
+    { left: mul(2), right: add(80), groups: waves(3, 160, 160) },
+    { left: mul(3), right: add(200), groups: waves(3, 400, 400) },
+    { left: add(600), right: mul(2), groups: waves(3, 860, 1180), crates: [{ after: 27, x: 1.2, hp: 750, content: soldiers(200) }] },
+    { left: mul(3), right: add(1200), groups: waves(3, 3550) },
   ]),
-  // Level 4: the first red gates, the first groups that hurt.
-  // Trap (gate 3): "Große Zahl, schlechte Wahl" – +100 next to ×3 at 63 soldiers.
-  level('Level 4', 48, { hp: 11000, strikeInterval: 2 }, [
-    { left: add(20), right: mul(5), groups: waves(3, 8, 10) },
-    { left: mul(3), right: sub(10), groups: waves(3, 55, 65) },
-    { left: add(100), right: mul(3), groups: waves(3, 200, 240) },
-    { left: sub(60), right: div(2), groups: waves(3, 150, 180) },
-    { left: mul(4), right: add(250), groups: waves(3, 480, 580) },
-    { left: add(400), right: mul(3), groups: waves(3, 1500) },
+  // Level 4: the first red gates; from here on a charge in almost every section gets through.
+  // Trap (gate 3): "Große Zahl, schlechte Wahl" – +100 next to ×3 at about 59 soldiers.
+  level('Level 4', 48, { hp: 2650, strikeInterval: 2 }, [
+    { left: add(20), right: mul(15), groups: waves(4, 23, 24) },
+    { left: mul(3), right: sub(10), groups: [...waves(4, 68), charge(22, 2, 54)] },
+    { left: add(100), right: mul(3), groups: [...waves(4, 160), charge(22, 2, 140)] },
+    { left: sub(60), right: div(2), groups: [...waves(4, 110), charge(22, 2, 92)] },
+    { left: mul(4), right: add(250), groups: [...waves(4, 325), charge(22, 2, 270)] },
+    { left: add(600), right: mul(3), groups: [charge(22, 1, 790)] },
   ]),
   // Level 5: the lesser evil between two red gates.
   // Trap (gate 2): "Kleine Armee, falscher Multiplikator" – ×5 next to +40 at 3 soldiers.
-  level('Level 5', 48, { hp: 14500, strikeInterval: 2 }, [
-    { left: mul(2), right: add(2), groups: waves(2, 3, 4) },
-    { left: mul(5), right: add(40), groups: waves(3, 40, 50) },
-    { left: mul(4), right: add(60), groups: waves(3, 170, 200) },
-    { left: div(2), right: sub(40), groups: waves(3, 130, 150) },
-    { left: add(150), right: mul(4), groups: waves(4, 500, 580) },
-    { left: mul(4), right: add(500), groups: waves(4, 1800) },
+  level('Level 5', 48, { hp: 3650, strikeInterval: 2 }, [
+    { left: mul(2), right: add(2), groups: waves(2, 4, 4) },
+    { left: mul(5), right: add(40), groups: [...waves(4, 47), charge(22, 2, 38)] },
+    { left: mul(4), right: add(90), groups: [...waves(4, 150), charge(22, 2, 130)] },
+    { left: div(2), right: sub(40), groups: [...waves(4, 115), charge(22, 2, 93)] },
+    { left: add(220), right: mul(4), groups: [...waves(4, 335), charge(22, 2, 270)] },
+    { left: mul(4), right: add(900), groups: [charge(24, 1, 1040)] },
   ]),
   // Level 6: groups all the way, a red last gate.
-  // Trap (gate 4): "Reihenfolge zählt" – +150 beats ×2 at about 110 soldiers, the × comes after.
-  level('Level 6', 50, { hp: 7000, strikeInterval: 2 }, [
-    { left: add(15), right: mul(5), groups: waves(2, 5, 7) },
-    { left: mul(4), right: sub(5), groups: waves(3, 45, 60) },
-    { left: div(2), right: add(50), groups: waves(3, 100, 120) },
-    { left: mul(2), right: add(150), groups: waves(3, 250, 300) },
-    { left: mul(5), right: sub(100), groups: waves(4, 1000, 1300) },
-    { left: sub(300), right: div(3), groups: waves(4, 650) },
+  // Trap (gate 4): "Reihenfolge zählt" – +130 beats ×2 at about 105 soldiers, the × comes after.
+  level('Level 6', 50, { hp: 1960, strikeInterval: 2 }, [
+    { left: add(15), right: mul(12), groups: waves(3, 20, 20) },
+    { left: mul(4), right: sub(5), groups: [...waves(4, 70), charge(22, 2, 55)] },
+    { left: div(2), right: add(50), groups: [...waves(4, 115), charge(22, 2, 93)] },
+    { left: mul(2), right: add(130), groups: [...waves(4, 200), charge(22, 2, 175)] },
+    { left: mul(5), right: add(800), groups: [...waves(4, 900), charge(22, 2, 720)] },
+    { left: sub(200), right: div(2), groups: [charge(24, 1, 540)] },
   ]),
   // Level 7: the first weapon crate – shoot it and the machine gun mows the groups down.
-  // Trap (gate 3): "Große Zahl, schlechte Wahl" – +150 next to ×3 at about 84 soldiers.
-  level('Level 7', 56, { hp: 52000, strikeInterval: 2 }, [
-    { left: mul(5), right: add(20), groups: waves(3, 6, 8, 8) },
-    { left: add(40), right: mul(4), groups: waves(3, 80, 0, 300), crates: [{ after: 36, hp: 200, content: MG }] },
-    { left: add(150), right: mul(3), groups: waves(3, 700, 850, 1000) },
-    { left: div(2), right: sub(60), groups: waves(4, 500, 650, 750) },
-    { left: mul(4), right: add(400), groups: waves(4, 2000, 2400, 2800) },
-    { left: add(700), right: mul(3), groups: waves(4, 7000) },
+  // Trap (gate 3): "Große Zahl, schlechte Wahl" – +120 next to ×3 at about 78 soldiers.
+  level('Level 7', 56, { hp: 10000, strikeInterval: 2 }, [
+    { left: mul(15), right: add(20), groups: waves(4, 20, 20, 25) },
+    { left: add(40), right: mul(4), groups: [...waves(4, 74, 0), charge(20, 3, 205)], crates: [{ after: 36, hp: 100, content: MG }] },
+    { left: add(120), right: mul(3), groups: [...waves(5, 465, 465), charge(28, 3, 380)] },
+    { left: div(2), right: sub(60), groups: [...waves(5, 335, 335), charge(28, 3, 280)] },
+    { left: mul(4), right: add(410), groups: [...waves(5, 1140, 1140), charge(28, 3, 940)] },
+    { left: add(800), right: mul(3), groups: [charge(28, 1, 2800)] },
   ]),
   // Level 8: a soldier crate early, the weapon crate late.
   // Traps: gate 2 "Kleine Armee, falscher Multiplikator" (×4 next to +50), gate 5 "Große Zahl, schlechte Wahl".
-  level('Level 8', 56, { hp: 60000, strikeInterval: 2 }, [
-    { left: add(6), right: mul(2), groups: waves(2, 4, 6, 7) },
-    { left: mul(4), right: add(50), groups: waves(3, 45, 0, 90), crates: [{ after: 36, x: -1.5, hp: 150, content: soldiers(30) }] },
-    { left: sub(20), right: div(2), groups: waves(3, 75, 85, 95) },
-    { left: mul(4), right: add(120), groups: waves(3, 260, 0, 800), crates: [{ after: 36, hp: 600, content: MG }] },
-    { left: add(200), right: mul(2), groups: waves(4, 1500, 1800, 2100) },
-    { left: mul(5), right: add(1000), groups: waves(4, 8000) },
+  level('Level 8', 56, { hp: 11900, strikeInterval: 2 }, [
+    { left: add(6), right: mul(5), groups: waves(2, 10, 10, 14) },
+    { left: mul(4), right: add(50), groups: [...waves(4, 62, 0), charge(22, 3, 75)], crates: [{ after: 36, x: -1.5, hp: 75, content: soldiers(30) }] },
+    { left: sub(20), right: div(2), groups: [...waves(4, 67, 67), charge(22, 3, 53)] },
+    { left: mul(4), right: add(150), groups: [...waves(4, 195, 0), charge(28, 3, 380)], crates: [{ after: 36, hp: 300, content: MG }] },
+    { left: add(200), right: mul(2), groups: [...waves(5, 970, 970), charge(28, 3, 670)] },
+    { left: mul(5), right: add(1400), groups: [charge(28, 1, 3350)] },
   ]),
-  // Level 9: the weapon crate comes first, then the groups come fast.
-  // Traps: gate 3 "Reihenfolge zählt" (+60 before the ×4), gate 5 "Große Zahl, schlechte Wahl".
-  level('Level 9', 58, { hp: 75000, strikeInterval: 1.8 }, [
-    { left: mul(5), right: add(10), groups: waves(3, 0, 12, 18), crates: [{ after: 28, x: 1.2, hp: 45, content: MG }] },
-    { left: add(20), right: mul(3), groups: waves(4, 80, 100, 120) },
-    { left: mul(2), right: add(60), groups: waves(5, 220, 270, 320) },
-    { left: mul(4), right: div(2), groups: waves(4, 900, 1100, 1300) },
-    { left: add(200), right: mul(2), groups: waves(5, 1700, 2100, 2500) },
-    { left: mul(5), right: add(1000), groups: waves(5, 11000) },
+  // Level 9: the weapon crate comes first, then the hordes get huge.
+  // Traps: gate 3 "Reihenfolge zählt" (+50 before the ×4), gate 5 "Große Zahl, schlechte Wahl".
+  level('Level 9', 58, { hp: 16500, strikeInterval: 1.8 }, [
+    { left: mul(8), right: add(10), groups: waves(3, 0, 39, 40), crates: [{ after: 28, x: 1.2, hp: 23, content: MG }] },
+    { left: add(20), right: mul(3), groups: [...waves(5, 99, 99), charge(28, 3, 70)] },
+    { left: mul(2), right: add(50), groups: [...waves(5, 215, 215), charge(28, 3, 165)] },
+    { left: mul(4), right: div(2), groups: [...waves(5, 660, 660), charge(28, 3, 450)] },
+    { left: add(200), right: mul(2), groups: [...waves(6, 1200, 1200), charge(28, 3, 880)] },
+    { left: mul(5), right: add(2000), groups: [charge(28, 1, 4300)] },
   ]),
   // Level 10: the first real boss – big HP, fast strikes. Without the machine gun it stands.
   // Traps: gate 2 "Kleine Armee, falscher Multiplikator", gate 6 "Große Zahl, schlechte Wahl".
-  level('Level 10', 60, { hp: 125000, strikeInterval: 1.5 }, [
-    { left: add(5), right: mul(2), groups: waves(2, 4, 6, 6) },
-    { left: mul(5), right: add(60), groups: waves(3, 50, 0, 180), crates: [{ after: 36, x: -1.2, hp: 180, content: MG }] },
-    { left: mul(3), right: sub(20), groups: waves(4, 500, 600, 700) },
-    { left: div(2), right: sub(80), groups: waves(4, 280, 330, 380) },
-    { left: add(200), right: mul(4), groups: waves(4, 1300, 0, 2300), crates: [{ after: 40, hp: 5000, content: soldiers(300) }] },
-    { left: mul(10), right: add(2000), groups: waves(5, 12000) },
+  level('Level 10', 60, { hp: 39000, strikeInterval: 1.5 }, [
+    { left: add(5), right: mul(4), groups: waves(2, 7, 7, 7) },
+    { left: mul(5), right: add(60), groups: [...waves(4, 60, 0), charge(20, 3, 165)], crates: [{ after: 36, x: -1.2, hp: 90, content: MG }] },
+    { left: mul(3), right: add(100), groups: [...waves(5, 390, 390), charge(28, 3, 320)] },
+    { left: div(2), right: sub(80), groups: [...waves(5, 215, 215), charge(28, 3, 195)] },
+    { left: add(250), right: mul(4), groups: [...waves(6, 630, 0), charge(28, 3, 1040)], crates: [{ after: 40, hp: 1200, content: soldiers(300) }] },
+    { left: mul(10), right: add(4500), groups: [charge(28, 1, 10000)] },
   ]),
 ];
 

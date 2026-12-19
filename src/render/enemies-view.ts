@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GROUP_MAX_FIGURES, GROUP_MAX_HALF_WIDTH, type EnemyGroup, type EnemyGroupInit } from '../logic/enemies.ts';
+import {
+  GROUP_MAX_FIGURES,
+  GROUP_MAX_HALF_WIDTH,
+  groupHalfLength,
+  type EnemyGroup,
+  type EnemyGroupInit,
+} from '../logic/enemies.ts';
 import { formationFor } from '../logic/formation.ts';
 import { FORMATION_SPACING } from './army-view.ts';
 import { ImpactDelay } from './impact-delay.ts';
@@ -9,7 +15,8 @@ import type { NumberLabels } from './number-label.ts';
 /**
  * Enemy groups (GDD "Mechaniken > Gegnerhorden", "Look & Feel"): red,
  * faceless figures in the same spiral formation as the army, walking towards
- * it, with their number above the group.
+ * it, with their number above the group. A group is placed by its front row:
+ * that is what touches the army in the logic, however many figures are shown.
  *
  * What is shown follows the visible shots, not the logic: kills are reported
  * with the tracers' flight time (`hit`), so the number counts down and the
@@ -64,8 +71,8 @@ export class EnemiesView {
 
   /** Kills dealt by the logic but not yet landed, per group index. */
   private readonly impacts = new ImpactDelay();
-  /** Shown forward position (logic z while alive, then walks on until the last shot lands). */
-  private readonly z: Float64Array;
+  /** Forward position of the front row (the logic's while alive, then walks on until the last shot lands). */
+  private readonly front: Float64Array;
   private readonly x: Float64Array;
   /** Enemies (and soldiers) lost in the contact fight, and seconds left of it. */
   private readonly contactLost: Int32Array;
@@ -81,6 +88,7 @@ export class EnemiesView {
 
   private readonly dummy = new THREE.Object3D();
   private readonly offset = { x: 0, z: 0 };
+  private readonly uploadRange = { start: 0, count: 0 };
   private readonly onLand = (key: number): void => {
     this.punch[key] = 1;
   };
@@ -90,7 +98,7 @@ export class EnemiesView {
     private readonly labels: NumberLabels,
   ) {
     const n = groups.length;
-    this.z = new Float64Array(n);
+    this.front = new Float64Array(n);
     this.x = new Float64Array(n);
     this.contactLost = new Int32Array(n);
     this.contactLeft = new Float32Array(n);
@@ -172,11 +180,12 @@ export class EnemiesView {
       // Position: the logic's while it is alive; afterwards it walks on until the last shot lands.
       const inContact = this.contactLeft[i]! > 0;
       if (inContact) {
-        this.z[i] = armyDistance + this.contactGap[i]!;
+        const atContact = group.count + this.contactLost[i]!;
+        this.front[i] = armyDistance + this.contactGap[i]! - groupHalfLength(atContact, FORMATION_SPACING);
       } else if (group.count > 0) {
-        this.z[i] = group.z;
+        this.front[i] = group.z - groupHalfLength(group.count, FORMATION_SPACING);
       } else if (this.contactSince[i]! < 0) {
-        this.z[i]! -= group.speed * dt;
+        this.front[i]! -= group.speed * dt;
       }
       this.x[i] = group.x;
 
@@ -190,15 +199,17 @@ export class EnemiesView {
         this.labels.add(`−${this.contactLost[i]}`, armyX, (2.6 + after * 1.2) * ls, -armyDistance, 0.8 * ls);
       }
 
-      if (shown === 0 || this.z[i]! < armyDistance - BEHIND_CULL) continue;
-      if (this.z[i]! > armyDistance + AHEAD_CULL) continue;
+      const z = this.front[i]! + groupHalfLength(shown, FORMATION_SPACING);
+      if (shown === 0 || z < armyDistance - BEHIND_CULL) continue;
+      if (z > armyDistance + AHEAD_CULL) continue;
 
-      const sceneZ = -this.z[i]!;
+      const sceneZ = -z;
       const gx = this.x[i]!;
       const n = Math.min(shown, GROUP_MAX_FIGURES);
+      const stride = 8 + group.speed * 0.5; // a charging horde bounces faster
       for (let k = 0; k < n && figures < capacity; k++) {
         GROUP_FORMATION.offset(k, n, this.offset);
-        const phase = time * 10 + k * 1.7 + i;
+        const phase = time * stride + k * 1.7 + i;
         // Mirrored in z: the group's front faces the army.
         this.dummy.position.set(gx + this.offset.x, Math.abs(Math.sin(phase)) * 0.08, sceneZ - this.offset.z);
         this.dummy.rotation.set(0.15, Math.PI, Math.sin(phase) * 0.08);
@@ -212,14 +223,19 @@ export class EnemiesView {
 
     this.mesh.count = figures;
     this.mesh.visible = figures > 0;
-    if (figures > 0) this.mesh.instanceMatrix.needsUpdate = true;
+    if (figures === 0) return;
+    // Upload only the figures in use: the buffer holds every horde of the level.
+    const matrices = this.mesh.instanceMatrix;
+    this.uploadRange.count = figures * 16;
+    matrices.updateRanges[0] = this.uploadRange;
+    matrices.needsUpdate = true;
   }
 
   /** Back to the start of a run: every group at its start, no effects. */
   reset(): void {
     this.impacts.clear();
     this.groups.forEach((g, i) => {
-      this.z[i] = g.z;
+      this.front[i] = g.z - groupHalfLength(g.count, FORMATION_SPACING);
       this.x[i] = g.x ?? 0;
       this.shown[i] = g.count;
     });
