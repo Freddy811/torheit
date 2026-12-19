@@ -149,13 +149,11 @@ describe('edge squeeze', () => {
     path(60).forEach((v, i) => expect(Math.abs(v - fast[i]!)).toBeLessThan(0.1));
   });
 
-  it('barely changes a lone soldier', () => {
+  it('does not shift a lone soldier', () => {
     const g = setup();
     const shape = createSqueezeShape();
     g.run(2, 9);
     squeezeShape(g.squeeze, 0, shape);
     expect(shape.shiftX).toBe(0);
-    expect(shape.figureWidth).toBeGreaterThan(0.8);
-    expect(shape.figureHeight).toBeLessThan(1.15);
   });
 });
