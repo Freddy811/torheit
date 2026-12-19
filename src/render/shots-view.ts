@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createEdgeSqueeze, createSqueezeShape, squeezeShape, type EdgeSqueeze } from '../logic/edge-squeeze.ts';
 import { MAX_FIGURES, visibleFigures } from '../logic/formation.ts';
 import type { WeaponId } from '../logic/weapons.ts';
 import { ARMY_FORMATION } from './army-view.ts';
@@ -56,6 +57,8 @@ export function shotFlightTime(weapon: WeaponId, distance: number): number {
   return Math.max(0.5, distance) / STYLES[weapon].speed;
 }
 
+const NO_SQUEEZE: Readonly<EdgeSqueeze> = createEdgeSqueeze();
+
 /** Height at which shots leave the figures and hit the target. */
 const MUZZLE_Y = 0.55;
 /** In a crowd shots leave just above the heads instead, so those from the rear are not hidden by the figures in front. */
@@ -105,6 +108,7 @@ export class ShotsView {
   private readonly matrixRange = { start: 0, count: 0 };
   private readonly colorRange = { start: 0, count: 0 };
   private readonly dummy = new THREE.Object3D();
+  private readonly shape = createSqueezeShape();
   private readonly offset = { x: 0, z: 0 };
 
   constructor() {
@@ -148,12 +152,14 @@ export class ShotsView {
   /**
    * Advances tracers by `dt` and spawns new ones for the reported shots, at
    * most the army's visible rate. `armyX`/`armyZ` are the army centre in scene
-   * coordinates, `armyCount` the soldiers (shots start at a random figure).
+   * coordinates, `armyCount` the soldiers (shots start at a random figure,
+   * also while the army is drawn squeezed against the edge, #96).
    */
-  update(dt: number, weapon: WeaponId, armyCount: number, armyX: number, armyZ: number): void {
+  update(dt: number, weapon: WeaponId, armyCount: number, armyX: number, armyZ: number, squeeze = NO_SQUEEZE): void {
     const rate = visibleShotRate(weapon, armyCount);
     this.budget = Math.min(this.budget + rate * dt, 1 + rate * Math.max(dt, VOLLEY_TIME));
     const activeBefore = this.active;
+    squeezeShape(squeeze, ARMY_FORMATION.halfWidth(armyCount), this.shape);
     this.spawnReported(weapon, armyCount, armyX, armyZ);
     let colorsChanged = this.active !== activeBefore;
 
@@ -185,6 +191,7 @@ export class ShotsView {
   /** Spawns tracers for the targets reported since the last frame. */
   private spawnReported(weapon: WeaponId, armyCount: number, armyX: number, armyZ: number): void {
     const figures = visibleFigures(armyCount);
+    const { width, length, shiftX } = this.shape;
     const halfWidth = ARMY_FORMATION.halfWidth(armyCount);
     const muzzleY = MUZZLE_Y + (CROWD_MUZZLE_Y - MUZZLE_Y) * Math.min(1, (figures - 1) / (CROWD_FIGURES - 1));
     let backlog = 0;
@@ -195,7 +202,7 @@ export class ShotsView {
       let shots = this.targetShots[k]!;
       const final = this.targetFinal[k] === 1;
       if (final) {
-        this.spawn(weapon, armyX, muzzleY, armyZ, x, z, flightTime);
+        this.spawn(weapon, armyX + shiftX, muzzleY, armyZ, x, z, flightTime);
         shots -= 1;
       }
       while (shots >= 1 && this.budget >= 1) {
@@ -205,7 +212,7 @@ export class ShotsView {
         const side = halfWidth > 0 ? (this.offset.x / halfWidth) * 0.5 : 0; // −0.5 … 0.5
         const aim = side * AIM_BY_SIDE + (this.random() - 0.5) * (1 - AIM_BY_SIDE);
         const tx = x + aim * this.targetSpread[k]!;
-        this.spawn(weapon, armyX + this.offset.x, muzzleY, armyZ + this.offset.z, tx, z, flightTime);
+        this.spawn(weapon, armyX + shiftX + this.offset.x * width, muzzleY, armyZ + this.offset.z * length, tx, z, flightTime);
       }
       if (!final) backlog = Math.min(shots, MAX_BACKLOG);
     }

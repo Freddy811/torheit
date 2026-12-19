@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { createEdgeSqueeze } from '../logic/edge-squeeze.ts';
+import { ARMY_FORMATION } from './army-view.ts';
 import { SHOT_POOL_SIZE, ShotsView, shotFlightTime, visibleShotRate } from './shots-view.ts';
 
 const DT = 1 / 60;
@@ -115,6 +117,21 @@ describe('ShotsView density', () => {
     view.fire(40, -1, -18, 1, true); // spill-over: both get their tracers
     view.update(DT, 'machineGun', 300, 0, 0);
     expect(view.mesh.count).toBeGreaterThan(15);
+  });
+
+  it('starts shots at the figures of an army squeezed against the edge (#96)', () => {
+    const view = new ShotsView();
+    const squeeze = createEdgeSqueeze();
+    squeeze.amount.value = squeeze.lean.value = 1; // fully, at the right edge
+    const half = ARMY_FORMATION.halfWidth(300);
+    let minX = Infinity;
+    for (let k = 0; k < 20; k++) {
+      view.clear();
+      view.fire(30, 0, -20, 0);
+      view.update(0.05, 'machineGun', 300, 0, 1e6, squeeze); // target endlessly far: x stays put
+      for (let i = 0; i < view.mesh.count; i++) minX = Math.min(minX, view.mesh.instanceMatrix.array[i * 16 + 12]!);
+    }
+    expect(minX).toBeGreaterThan(-half * 0.41); // squeezed inner side, not −half
   });
 
   it('uploads only the tracers in use', () => {

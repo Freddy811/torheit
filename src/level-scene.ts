@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { armyWidth } from './logic/army.ts';
+import type { EdgeSqueeze } from './logic/edge-squeeze.ts';
 import { trackCrates, trackEnemies } from './logic/track.ts';
 import type { LevelRun } from './logic/level-run.ts';
 import type { WeaponId } from './logic/weapons.ts';
@@ -105,7 +106,7 @@ export class LevelScene {
    * Advances the effects and places everything for this frame (dt 0 while
    * paused). Call between `labels.begin()` and `labels.end()`.
    */
-  update(dt: number, time: number, labelScale = 1): void {
+  update(dt: number, time: number, labelScale = 1, squeeze?: Readonly<EdgeSqueeze>): void {
     const { level } = this;
     const army = level.army;
     const crates = level.field.crates;
@@ -139,7 +140,7 @@ export class LevelScene {
       else this.hiddenBonus += content.amount;
     }
     if (!weaponInFlight) this.shownWeapon = level.armament.weapon;
-    this.shots.update(dt, this.shownWeapon, this.shownCount(), army.x, -army.distance);
+    this.shots.update(dt, this.shownWeapon, this.shownCount(), army.x, -army.distance, squeeze);
   }
 
   /**

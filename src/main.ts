@@ -157,7 +157,7 @@ function frame(now: number): void {
   const armyZ = -level.army.distance;
   const shownCount = scene.shownCount(); // crate bonus shows with the burst
   labels.begin(); // crates, enemies and the finale target add their numbers
-  scene.update(dt, time, camera.zoom);
+  scene.update(dt, time, camera.zoom, squeeze);
   army.update(shownCount, level.army.x, armyZ, time, dt, squeeze);
   if (shownCount > 0) labels.add(String(shownCount), level.army.x + army.shiftX, 1.7 * camera.zoom, armyZ, 0.9 * camera.zoom);
   labels.end();
