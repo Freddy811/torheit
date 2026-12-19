@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createArmy } from './army.ts';
-import { createGateRun, updateGatePairs } from './gate-pairs.ts';
+import { createArmy } from '../../../core/logic/army.ts';
+import { createGateRun, updateGatePairs } from '../../../core/logic/gate-pairs.ts';
 import {
   createTrackRun,
   finaleStart,

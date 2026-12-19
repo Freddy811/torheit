@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import { CameraSweep } from '../logic/camera-sweep.ts';
-import { formationRadius } from '../logic/formation.ts';
+import { formationRadius } from '../../../core/logic/formation.ts';
 
 /**
  * Camera that sits behind and above the army and looks down the track

@@ -44,7 +44,7 @@ const BEHIND_CULL = 6;
 /** Nor are groups further ahead than this: the fog hides them, at any camera zoom. */
 const AHEAD_CULL = 100;
 
-/** Groups keep to the bridge's width, as in the logic (level-run.ts). */
+/** Groups keep to the bridge's width, as in the logic (enemies.ts). */
 const GROUP_FORMATION = formationFor(FORMATION_SPACING, GROUP_MAX_HALF_WIDTH);
 
 const ENEMY_RED = '#e23b3b';

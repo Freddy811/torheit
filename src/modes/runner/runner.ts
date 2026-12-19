@@ -1,0 +1,136 @@
+import { SteerInput } from '../../core/input/steer-input.ts';
+import { createArmyTrail, resetArmyTrail, stepArmyTrail } from '../../core/logic/army-trail.ts';
+import { createEdgeSqueeze, resetEdgeSqueeze, stepEdgeSqueeze } from '../../core/logic/edge-squeeze.ts';
+import {
+  STEER_RESPONSIVENESS,
+  steerBy,
+  stepSteering,
+  type SteeringConfig,
+  type SteeringState,
+} from '../../core/logic/steering.ts';
+import type { WeaponId } from '../../core/logic/weapons.ts';
+import { ARMY_FORMATION, ARMY_MAX_HALF_WIDTH, ArmyView, FORMATION_SPACING } from '../../core/render/army-view.ts';
+import { NumberLabels } from '../../core/render/number-label.ts';
+import type { Stage } from '../../app/render/stage.ts';
+import { createLevelRun, stepLevel, type LevelRun, type LevelRunConfig } from './logic/level-run.ts';
+import { LEVELS, RUN_SPEED } from './logic/levels.ts';
+import { lateralLimit } from './logic/track.ts';
+import { CameraRig } from './render/camera-rig.ts';
+import { LevelScene } from './render/level-scene.ts';
+
+const EDGE_MARGIN = 0.25; // keeps the outer figures' bodies on the bridge
+const LEVEL_CONFIG: LevelRunConfig = {
+  speed: RUN_SPEED, // track units per second
+  margin: EDGE_MARGIN,
+  spacing: FORMATION_SPACING,
+  maxHalfWidth: ARMY_MAX_HALF_WIDTH,
+  enemyHoming: 2.5,
+};
+
+export interface RunnerOptions {
+  /** Army size every level starts with, or null for the level's own. */
+  readonly startArmy: number | null;
+  readonly startWeapon: WeaponId;
+}
+
+/**
+ * The runner mode: steers the army down the track of one level and draws it.
+ * It knows nothing about menus, pause or progress; main.ts calls `step` and
+ * `draw` every frame, reads `level` for what happened and loads levels.
+ */
+export class Runner {
+  /** The level being played: logic (LevelRun) and its views (LevelScene), built anew for every level and restart. */
+  level: LevelRun;
+  scene: LevelScene;
+
+  private readonly army = new ArmyView();
+  private readonly labels = new NumberLabels();
+  private readonly input: SteerInput;
+  private readonly camera: CameraRig;
+  // Formation (#14): the army centre may go as far as its formation stays on the bridge.
+  private readonly steeringConfig: SteeringConfig = { halfWidth: 0, responsiveness: STEER_RESPONSIVENESS };
+  private readonly steering: SteeringState = { x: 0, targetX: 0 };
+  private readonly squeeze = createEdgeSqueeze(); // looks only (#96)
+  private readonly trail = createArmyTrail(); // looks only (#102)
+  private time = 0;
+
+  constructor(
+    container: HTMLElement,
+    private readonly stage: Stage,
+    levelIndex: number,
+    private readonly options: RunnerOptions,
+  ) {
+    stage.scene.add(this.army.mesh, this.labels.mesh);
+    this.level = this.createLevel(levelIndex);
+    this.scene = new LevelScene(this.level, this.labels);
+    stage.scene.add(this.scene.group);
+    this.input = new SteerInput(container, { dragRange: this.level.track.width * 1.2, keySpeed: 9 });
+    this.camera = new CameraRig(stage.camera, stage.fog, FORMATION_SPACING, this.level.army.count);
+  }
+
+  /** Replaces the current level by a fresh one. */
+  load(levelIndex: number): void {
+    this.scene.dispose();
+    this.level = this.createLevel(levelIndex);
+    this.scene = new LevelScene(this.level, this.labels);
+    this.stage.scene.add(this.scene.group);
+    this.steering.x = 0;
+    this.steering.targetX = 0;
+    resetEdgeSqueeze(this.squeeze);
+    resetArmyTrail(this.trail);
+    this.camera.cancelSweep();
+  }
+
+  /**
+   * Advances the game by `dt` seconds (0 while paused). Call every frame; the
+   * army only runs and steers while `running`. Afterwards `level` tells
+   * whether it entered the finale or the level was decided.
+   */
+  step(dt: number, running: boolean): void {
+    const { level, scene, steering, steeringConfig } = this;
+    this.time += dt;
+    const steer = this.input.consume(dt);
+    let cutOff = 0;
+    if (running) {
+      steeringConfig.halfWidth = lateralLimit(level.track, EDGE_MARGIN + ARMY_FORMATION.halfWidth(scene.shownCount()));
+      cutOff = steerBy(steering, steer, steeringConfig);
+      stepSteering(steering, dt, steeringConfig);
+      stepLevel(level, dt, steering.x);
+      scene.handle(this.time);
+      if (level.enteredFinale) this.camera.sweepTo(level.boss.x, scene.bossView.sceneZ); // a look at the boss and back (#17)
+    }
+    stepEdgeSqueeze(this.squeeze, cutOff, running && this.input.held, steering, steeringConfig.halfWidth, dt);
+    stepArmyTrail(this.trail, level.army.x, dt);
+  }
+
+  /** True once the last shots, a contact fight or a "−N" have played out. */
+  settled(): boolean {
+    return this.scene.settled();
+  }
+
+  /** Places everything for this frame, camera included. Call once after `step`. */
+  draw(dt: number): void {
+    const { level, scene, army, labels, camera, squeeze, time } = this;
+    // Logic runs forward along +distance; the scene runs towards −z.
+    const armyZ = -level.army.distance;
+    const shownCount = scene.shownCount(); // crate bonus shows with the burst
+    labels.begin(); // crates, enemies and the finale target add their numbers
+    scene.update(dt, time, camera.zoom, squeeze);
+    army.update(shownCount, level.army.x, armyZ, time, dt, squeeze, this.trail, lateralLimit(level.track, EDGE_MARGIN));
+    if (shownCount > 0) labels.add(String(shownCount), level.army.x + army.shiftX, 1.7 * camera.zoom, armyZ, 0.9 * camera.zoom);
+    labels.end();
+
+    camera.update(dt, level.army.count, level.army.x, armyZ);
+  }
+
+  private createLevel(index: number): LevelRun {
+    const data = LEVELS[index]!;
+    return createLevelRun(
+      data.track,
+      this.options.startArmy ?? data.startArmy,
+      this.options.startWeapon,
+      data.boss,
+      LEVEL_CONFIG,
+    );
+  }
+}

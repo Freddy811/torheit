@@ -47,7 +47,7 @@ export type GateEvent = GatePassedEvent | DefeatEvent;
 
 /**
  * Per-run state: which pairs have already fired. The army size is not kept
- * here: `army` is the run's one army (`TrackRun.army`), changed in place.
+ * here: `army` is the run's one army, changed in place.
  */
 export interface GateRunState {
   readonly army: { count: number };

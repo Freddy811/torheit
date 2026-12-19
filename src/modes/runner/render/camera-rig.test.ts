@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_FIGURES } from '../logic/formation.ts';
-import { FORMATION_SPACING } from './army-view.ts';
+import { MAX_FIGURES } from '../../../core/logic/formation.ts';
+import { FORMATION_SPACING } from '../../../core/render/army-view.ts';
 import {
   BASE_AHEAD,
   BASE_BACK,

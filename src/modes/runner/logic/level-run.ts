@@ -17,19 +17,19 @@
  * the renderer can show it; they are valid until the next step.
  */
 
-import { armyDepth, armyWidth, createArmy, type Army } from './army.ts';
-import { contactCrate, createCrateState, touchesCrate } from './crates.ts';
+import { armyDepth, armyWidth, createArmy, type Army } from '../../../core/logic/army.ts';
+import { contactCrate, createCrateState, touchesCrate } from '../../../core/logic/crates.ts';
 import {
+  closeRanks,
   createEnemyGroup,
   groupHalfLength,
   isInContact,
   moveEnemyGroup,
   resolveContact,
-  type EnemyGroup,
-} from './enemies.ts';
+} from '../../../core/logic/enemies.ts';
 import { createBoss, createFinale, stepFinale, type Boss, type BossConfig, type Finale } from './boss.ts';
-import { createGateRun, updateGatePairs, type GateEvent, type GatePair, type GateRunState } from './gate-pairs.ts';
-import type { Outcome } from './game-flow.ts';
+import { createGateRun, updateGatePairs, type GateEvent, type GatePair, type GateRunState } from '../../../core/logic/gate-pairs.ts';
+import type { Outcome } from '../../../app/logic/game-flow.ts';
 import {
   createTrackRun,
   steerArmy,
@@ -51,7 +51,7 @@ import {
   type Battlefield,
   type HitEvent,
   type WeaponId,
-} from './weapons.ts';
+} from '../../../core/logic/weapons.ts';
 
 export interface LevelRunConfig {
   /** Forward speed in track units per second. */
@@ -254,15 +254,6 @@ function stepPart(level: LevelRun, dt: number, steerX: number): void {
   // As in stepFinale: a boss at 0 HP wins over an empty army.
   if (level.boss.hp <= 0) level.outcome = 'victory';
   else if (army.count === 0) level.outcome = 'defeat';
-}
-
-/**
- * After `lost` enemies of a group fell: it gets shorter, but those behind move
- * up, so its front row stays where it was and keeps coming.
- */
-function closeRanks(group: EnemyGroup, lost: number, spacing: number): void {
-  if (group.count === 0 || lost === 0) return;
-  group.z -= groupHalfLength(group.count + lost, spacing) - groupHalfLength(group.count, spacing);
 }
 
 /** Adds a hit to the frame's hits; one on the same target as the last is added up with it. */

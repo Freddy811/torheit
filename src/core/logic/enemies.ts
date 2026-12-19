@@ -98,6 +98,15 @@ export function applyHits(group: EnemyGroup, hits: number, damage = 1): number {
   return killed;
 }
 
+/**
+ * After `lost` enemies of a group fell: it gets shorter, but those behind move
+ * up, so its front row stays where it was and keeps coming.
+ */
+export function closeRanks(group: EnemyGroup, lost: number, spacing: number): void {
+  if (group.count === 0 || lost === 0) return;
+  group.z -= groupHalfLength(group.count + lost, spacing) - groupHalfLength(group.count, spacing);
+}
+
 /** True once the group has reached the army (and still has enemies). */
 export function isInContact(group: EnemyGroup, armyZ: number, contactDistance: number): boolean {
   return group.count > 0 && group.z - armyZ <= contactDistance;
@@ -127,8 +136,8 @@ export function isDefeated(army: number): boolean {
 
 /**
  * One running encounter between an army size and a single enemy group: a
- * stand-alone helper for tests and balancing. The game itself runs groups in
- * `LevelRun` (level-run.ts), where `Army.count` is the only army size.
+ * stand-alone helper for tests and balancing. A mode runs its groups itself,
+ * with `Army.count` as the only army size.
  */
 export interface Encounter {
   army: number;

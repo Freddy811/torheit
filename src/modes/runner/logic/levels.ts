@@ -1,6 +1,6 @@
 /**
  * The 10 hand-built levels of the MVP in the level format
- * (`logic/level-format.ts`), following the GDD "Schwierigkeitskurve":
+ * (`level-format.ts`), following the GDD "Schwierigkeitskurve":
  *
  * - Levels 1–3: only +N and ×N gates; enemy hordes and soldier crates to
  *   shoot; one small charge right at the start shows what contact costs, and
@@ -28,8 +28,8 @@
  * range 3 s ahead of the army.
  */
 
-import type { Gate } from './logic/gates.ts';
-import { loadLevel, type CrateData, type Level, type LevelData } from './logic/level-format.ts';
+import type { Gate } from '../../../core/logic/gates.ts';
+import { loadLevel, type CrateData, type Level, type LevelData } from './level-format.ts';
 
 /** Forward speed of the army in track units per second. */
 export const RUN_SPEED = 10;

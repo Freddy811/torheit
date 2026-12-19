@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS, RUN_SPEED } from './levels.ts';
-import type { Level } from './logic/level-format.ts';
-import { createLevelRun, stepLevel, type LevelRun } from './logic/level-run.ts';
-import { applyGate, type GateOp } from './logic/gates.ts';
-import { GROUP_MAX_FIGURES } from './logic/enemies.ts';
-import { trackCrates, trackEnemies, trackGatePairs } from './logic/track.ts';
+import type { Level } from './level-format.ts';
+import { createLevelRun, stepLevel, type LevelRun } from './level-run.ts';
+import { applyGate, type GateOp } from '../../../core/logic/gates.ts';
+import { GROUP_MAX_FIGURES } from '../../../core/logic/enemies.ts';
+import { trackCrates, trackEnemies, trackGatePairs } from './track.ts';
 
 const DT = 1 / 60;
-/** The game's settings (main.ts). */
+/** The game's settings (runner.ts). */
 const CONFIG = { speed: RUN_SPEED, margin: 0.25, spacing: 0.55, maxHalfWidth: 2.2, enemyHoming: 2.5 };
 /** GDD "Eckdaten": Level-Dauer 30–60 Sekunden on the best route, levels 1–3 at most 45. */
 const MIN_SECONDS = 30;

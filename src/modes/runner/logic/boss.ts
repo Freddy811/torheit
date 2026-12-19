@@ -22,9 +22,9 @@
  * ```
  */
 
-import type { Army } from './army.ts';
+import type { Army } from '../../../core/logic/army.ts';
 import { haltTrackRun, trackLength, type TrackRun } from './track.ts';
-import { WEAPONS, type Armament, type HitEvent, type HpTarget } from './weapons.ts';
+import { WEAPONS, type Armament, type HitEvent, type HpTarget } from '../../../core/logic/weapons.ts';
 
 /**
  * How much of the army one boss strike wipes out.

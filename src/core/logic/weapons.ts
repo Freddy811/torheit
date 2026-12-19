@@ -32,8 +32,8 @@ export interface Weapon {
  * The weapon table. "niedrig" fire rate = 1 shot/s, "hoch" = 3 shots/s. Every
  * shot kills an enemy, so at twice these rates an army shot down hordes
  * several times its size and contact fights were all or nothing (#98).
- * The range is the same for both: about 3 s of running at the
- * game's speed (`RUN_SPEED` in levels.ts).
+ * The range is the same for both: about 3 s of running in the
+ * runner mode.
  *
  * `damage`, `fireRate` and `range` match the fields of `EncounterConfig`
  * (enemies.ts), so `{ ...WEAPONS[id], armyZ, contactDistance }` is a complete
@@ -72,9 +72,9 @@ export function switchWeapon(armament: Armament, weapon: WeaponId): void {
 }
 
 /**
- * Anything else with a forward position and HP, e.g. the boss (`Boss` in
- * boss.ts). The boss fight itself runs in `stepFinale` (boss.ts); here the
- * boss is only a target that can be shot during the approach.
+ * Anything else with a forward position and HP, e.g. a boss. A
+ * boss fight itself belongs to the mode; here the boss is only a target that
+ * can be shot.
  */
 export interface HpTarget {
   readonly z: number;
