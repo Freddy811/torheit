@@ -13,7 +13,7 @@ Vorbild sind die Werbespots für Strategiespiele wie Last War oder Evony, in den
 | Genre | Hyper-Casual-Runner mit Horden-Kampf |
 | Plattform | Browser (HTML5), Handy und Desktop |
 | Format | Hochformat 9:16, am Desktop mittig mit Rand |
-| Level-Dauer | 60–120 Sekunden |
+| Level-Dauer | 30–60 Sekunden auf dem besten Weg, Level 1–3 höchstens 45 |
 | Steuerung | Ein Finger bzw. Maus, nur links/rechts |
 | Ton | Bunt und laut, ernst gemeintes faires Spiel mit Augenzwinkern |
 | Geschäftsmodell | Keins: privates Projekt, keine Werbung, keine Käufe |
@@ -152,12 +152,18 @@ Die Ads leben davon, dass die offensichtliche Wahl falsch ist. Torheit baut solc
 
 | Level | Neues Element | Ziel |
 | --- | --- | --- |
-| 1–3 | Nur +N und ×N | Steuerung lernen |
-| 4–6 | −N, ÷N, erste Gegnergruppen | Rechnen lernen |
+| 1–3 | Nur +N und ×N, harmlose Gegnergruppen und Soldaten-Kisten zum Abschießen | Steuerung lernen |
+| 4–6 | −N, ÷N, erste gefährliche Gegnergruppen | Rechnen lernen |
 | 7–10 | Waffenkisten, erster Boss | Feuerkraft verstehen |
 | 11–20 | Schießtore, Hindernisse | Abwägen zwischen Schießen und Ausweichen |
 | 21–30 | Wandertore, Fahrzeuge, Gegnertypen | Alles kombinieren |
 | ab 31 | Endlos generiert, steigende Boss-HP | Wiederspielwert |
+
+Zum Tempo gilt:
+
+- Die Armee läuft 10 Einheiten/s. Auf jedem Weg, der gewinnt, vergehen nie mehr als 3 Sekunden, ohne dass etwas passiert: ein Tor, ein zerstörtes Ziel, ein Kampf oder ein Bossschlag.
+- Schon in Level 1 wächst die Armee auf über 1000. Ein einzelnes falsches Tor kostet dort noch nicht den Sieg.
+- Begründung: Beim ersten Handy-Test (#79) waren 60–120 Sekunden mit bis zu 15 Sekunden Leerlauf zwischen zwei Toren zu langsam und langweilig.
 
 Nach drei Niederlagen im selben Level senkt das Spiel die Boss-HP leicht, damit niemand festhängt.
 
@@ -262,6 +268,7 @@ Zweiter Spielmodus mit fester Kanone und anstürmenden Gegnern. Beschrieben im e
 - **Darstellung:** 3D mit Three.js statt 2D von oben (#52).
 - **Ton:** Ernst gemeintes, faires Spiel mit Augenzwinkern; Humor nur in Texten, Sound und Juice, keine inszenierten Fail-Momente (#53).
 - **Name:** „Torheit“ bleibt (#54).
+- **Tempo:** Kurze, dichte Level statt 60–120 Sekunden, Ziele zum Abschießen ab Level 1 (#79).
 - **Testen:** Desktop zuerst, nach jedem gemergten Feature kurzer Handy-Check über die Pages-URL; das 60-fps-Ziel gilt fürs Mittelklasse-Handy (#55).
 - **Bestenlisten:** Nur lokale Bestwerte im Browser (localStorage), keine Online-Bestenliste, kein Server (#56).
 - **Fortschritt zurücksetzen:** Löscht immer den ganzen Speicherstand, später auch Münzen und Upgrades (#101).

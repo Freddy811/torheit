@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { EnemyGroup, EnemyGroupInit } from '../logic/enemies.ts';
-import { formationOffset, visibleFigures } from '../logic/formation.ts';
+import { GROUP_MAX_FIGURES, GROUP_MAX_HALF_WIDTH, type EnemyGroup, type EnemyGroupInit } from '../logic/enemies.ts';
+import { formationFor } from '../logic/formation.ts';
 import { FORMATION_SPACING } from './army-view.ts';
 import { ImpactDelay } from './impact-delay.ts';
 import type { NumberLabels } from './number-label.ts';
@@ -34,6 +34,11 @@ export const CONTACT_TIME = 0.6;
 const LOSS_LABEL_TIME = 1.1;
 /** Groups further behind the army than this are not drawn. */
 const BEHIND_CULL = 6;
+/** Nor are groups further ahead than this: the fog hides them, at any camera zoom. */
+const AHEAD_CULL = 100;
+
+/** Groups keep to the bridge's width, as in the logic (level-run.ts). */
+const GROUP_FORMATION = formationFor(FORMATION_SPACING, GROUP_MAX_HALF_WIDTH);
 
 const ENEMY_RED = '#e23b3b';
 
@@ -95,7 +100,7 @@ export class EnemiesView {
     this.shown = new Int32Array(n);
 
     // A group never grows, so its start size bounds its figures.
-    const capacity = groups.reduce((sum, g) => sum + visibleFigures(g.count), 0);
+    const capacity = groups.reduce((sum, g) => sum + Math.min(g.count, GROUP_MAX_FIGURES), 0);
     const material = new THREE.MeshLambertMaterial({ color: ENEMY_RED, flatShading: true });
     this.mesh = new THREE.InstancedMesh(createFigureGeometry(), material, Math.max(1, capacity));
     this.mesh.frustumCulled = false;
@@ -186,12 +191,13 @@ export class EnemiesView {
       }
 
       if (shown === 0 || this.z[i]! < armyDistance - BEHIND_CULL) continue;
+      if (this.z[i]! > armyDistance + AHEAD_CULL) continue;
 
       const sceneZ = -this.z[i]!;
       const gx = this.x[i]!;
-      const n = visibleFigures(shown);
+      const n = Math.min(shown, GROUP_MAX_FIGURES);
       for (let k = 0; k < n && figures < capacity; k++) {
-        formationOffset(k, FORMATION_SPACING, this.offset);
+        GROUP_FORMATION.offset(k, n, this.offset);
         const phase = time * 10 + k * 1.7 + i;
         // Mirrored in z: the group's front faces the army.
         this.dummy.position.set(gx + this.offset.x, Math.abs(Math.sin(phase)) * 0.08, sceneZ - this.offset.z);

@@ -30,15 +30,16 @@ export interface Weapon {
 
 /**
  * The weapon table. "niedrig" fire rate = 2 shots/s, "hoch" = 6 shots/s.
- * The range is the same for both: about 3 s of running at the default speed.
+ * The range is the same for both: about 3 s of running at the
+ * game's speed (`RUN_SPEED` in levels.ts).
  *
  * `damage`, `fireRate` and `range` match the fields of `EncounterConfig`
  * (enemies.ts), so `{ ...WEAPONS[id], armyZ, contactDistance }` is a complete
  * encounter config.
  */
 export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = {
-  pistol: { id: 'pistol', name: 'Pistole', damage: 1, fireRate: 2, range: 20 },
-  machineGun: { id: 'machineGun', name: 'Maschinengewehr', damage: 1, fireRate: 6, range: 20 },
+  pistol: { id: 'pistol', name: 'Pistole', damage: 1, fireRate: 2, range: 30 },
+  machineGun: { id: 'machineGun', name: 'Maschinengewehr', damage: 1, fireRate: 6, range: 30 },
 };
 
 /** Every army starts a level with this weapon. */

@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { createEdgeSqueeze } from '../logic/edge-squeeze.ts';
+import { WEAPONS } from '../logic/weapons.ts';
 import { ARMY_FORMATION } from './army-view.ts';
 import { SHOT_POOL_SIZE, ShotsView, shotFlightTime, visibleShotRate } from './shots-view.ts';
 
 const DT = 1 / 60;
 
-/** Runs `seconds` of frames, reporting `shotsPerFrame` at a target 20 units ahead. */
+/** Runs `seconds` of frames, reporting `shotsPerFrame` at a target at the edge of the weapons' range. */
 function simulate(view: ShotsView, weapon: 'pistol' | 'machineGun', shotsPerFrame: number, seconds: number, army = 300): number {
   let maxVisible = 0;
   for (let f = 0; f < Math.round(seconds / DT); f++) {
-    if (shotsPerFrame > 0) view.fire(shotsPerFrame, 0, -20, 1);
+    if (shotsPerFrame > 0) view.fire(shotsPerFrame, 0, -WEAPONS[weapon].range, 1);
     view.update(DT, weapon, army, 0, 0);
     maxVisible = Math.max(maxVisible, view.mesh.count);
   }
@@ -90,7 +91,7 @@ describe('ShotsView density', () => {
   it('keeps the rate at low frame rates', () => {
     const view = new ShotsView();
     for (let f = 0; f < 40; f++) {
-      view.fire(90, 0, -20, 1);
+      view.fire(90, 0, -WEAPONS.machineGun.range, 1);
       view.update(1 / 20, 'machineGun', 300, 0, 0);
     }
     expect(view.mesh.count).toBeGreaterThan(230);
@@ -100,10 +101,11 @@ describe('ShotsView density', () => {
     for (const weapon of ['pistol', 'machineGun'] as const) {
       const view = new ShotsView();
       simulate(view, weapon, 30, 1);
-      view.fire(30, 0, -20, 1, true);
+      const { range } = WEAPONS[weapon];
+      view.fire(30, 0, -range, 1, true);
       view.update(DT, weapon, 300, 0, 0);
       expect(view.mesh.count).toBeGreaterThan(1);
-      const frames = Math.ceil(shotFlightTime(weapon, 20) / DT);
+      const frames = Math.ceil(shotFlightTime(weapon, range) / DT);
       for (let f = 0; f < frames; f++) view.update(DT, weapon, 300, 0, 0);
       expect(view.mesh.count).toBe(0);
     }

@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS } from './levels.ts';
+import { LEVELS, RUN_SPEED } from './levels.ts';
 import type { Level } from './logic/level-format.ts';
-import { createLevelRun, stepLevel } from './logic/level-run.ts';
+import { createLevelRun, stepLevel, type LevelRun } from './logic/level-run.ts';
 import { applyGate, type GateOp } from './logic/gates.ts';
-import { finaleStart, trackCrates, trackEnemies, trackGatePairs } from './logic/track.ts';
+import { trackCrates, trackEnemies, trackGatePairs } from './logic/track.ts';
 
 const DT = 1 / 60;
 /** The game's settings (main.ts). */
-const CONFIG = { speed: 6, margin: 0.25, spacing: 0.55, maxHalfWidth: 2.2, enemyHoming: 2.5 };
-/** GDD "Eckdaten": Level-Dauer 60–120 Sekunden. */
-const MIN_SECONDS = 60;
-const MAX_SECONDS = 120;
+const CONFIG = { speed: RUN_SPEED, margin: 0.25, spacing: 0.55, maxHalfWidth: 2.2, enemyHoming: 2.5 };
+/** GDD "Eckdaten": Level-Dauer 30–60 Sekunden on the best route, levels 1–3 at most 45. */
+const MIN_SECONDS = 30;
+const MAX_SECONDS = 60;
+const MAX_SECONDS_EARLY = 45;
+/** No route, not even a lost one, takes longer than this. */
+const LONGEST_SECONDS = 75;
+/** GDD "Look & Feel": something happens all the time. Longest wait between two events. */
+const MAX_GAP_SECONDS = 3;
 
 interface PlayResult {
   outcome: string | null;
@@ -20,6 +25,25 @@ interface PlayResult {
   seconds: number;
   /** Army size right before each gate pair, in order. */
   beforeGate: number[];
+  /** Longest time without an event (see `somethingHappened`), from the start to the end. */
+  longestGap: number;
+  /** The same, but any shot at a target counts as well. */
+  longestIdle: number;
+}
+
+/**
+ * True if the last step brought something the player notices: a gate, a
+ * target shot down, a fight, a bounce, the finale, a boss strike or the end.
+ * Shots at a target that still stands do not count.
+ */
+function somethingHappened(level: LevelRun): boolean {
+  return (
+    level.gateEvents.some((e) => e.type === 'gate') ||
+    level.hits.some((h) => h.destroyed) ||
+    level.contacts.length + level.bounces.length + level.strikes.length > 0 ||
+    level.enteredFinale ||
+    level.outcome !== null
+  );
 }
 
 /** Plays a level from its start army, taking gate pair i on side `sides[i]` (−1 left, 1 right). */
@@ -28,14 +52,26 @@ function play(data: Level, sides: readonly number[]): PlayResult {
   const pairs = trackGatePairs(data.track);
   const beforeGate: number[] = [];
   let frames = 0;
+  let lastEvent = 0;
+  let longestGap = 0;
+  let lastAction = 0;
+  let longestIdle = 0;
   for (; frames < 60 * 300 && level.outcome === null; frames++) {
     // Steer towards the side of the next gate pair (or the centre after the last).
     const next = pairs.findIndex((p) => p.distance >= level.army.distance);
     const x = next < 0 ? 0 : sides[next]! * 1.5;
     stepLevel(level, DT, x);
     for (const e of level.gateEvents) if (e.type === 'gate') beforeGate.push(e.before);
+    if (somethingHappened(level)) {
+      longestGap = Math.max(longestGap, (frames + 1 - lastEvent) * DT);
+      lastEvent = frames + 1;
+    }
+    if (somethingHappened(level) || level.hits.length > 0) {
+      longestIdle = Math.max(longestIdle, (frames + 1 - lastAction) * DT);
+      lastAction = frames + 1;
+    }
   }
-  return { outcome: level.outcome, army: level.army.count, seconds: frames * DT, beforeGate };
+  return { outcome: level.outcome, army: level.army.count, seconds: frames * DT, beforeGate, longestGap, longestIdle };
 }
 
 function allRoutes(n: number): number[][] {
@@ -55,27 +91,36 @@ function bestRoute(i: number) {
   return wins.reduce((a, b) => (b.army > a.army ? b : a), wins[0]!);
 }
 
+/** Army size right before each gate and at the end of the best route's last gate. */
+function peaks(i: number): number[] {
+  const best = bestRoute(i);
+  const last = trackGatePairs(LEVELS[i]!.track).length - 1;
+  const pair = trackGatePairs(LEVELS[i]!.track)[last]!;
+  const before = best.beforeGate[last]!;
+  return [...best.beforeGate, applyGate(before, best.sides[last] === 1 ? pair.right : pair.left)];
+}
+
 /**
  * The traps from GDD "Fallen wie in den Ads", from level 4 on: on the best
  * route, the gate that looks better (`obvious`) gives fewer soldiers than
  * the other one.
  */
 const TRAPS: Record<string, readonly { gate: number; obvious: 'left' | 'right'; kind: string }[]> = {
-  'Level 4': [{ gate: 3, obvious: 'left', kind: 'Große Zahl, schlechte Wahl: +50 neben ×3' }],
-  'Level 5': [{ gate: 2, obvious: 'left', kind: 'Kleine Armee, falscher Multiplikator: ×5 neben +20' }],
-  'Level 6': [{ gate: 4, obvious: 'left', kind: 'Reihenfolge zählt: erst +40, dann ×3' }],
-  'Level 7': [{ gate: 3, obvious: 'left', kind: 'Große Zahl, schlechte Wahl: +60 neben ×3' }],
+  'Level 4': [{ gate: 3, obvious: 'left', kind: 'Große Zahl, schlechte Wahl: +100 neben ×3' }],
+  'Level 5': [{ gate: 2, obvious: 'left', kind: 'Kleine Armee, falscher Multiplikator: ×5 neben +40' }],
+  'Level 6': [{ gate: 4, obvious: 'left', kind: 'Reihenfolge zählt: erst +150, dann ×5' }],
+  'Level 7': [{ gate: 3, obvious: 'left', kind: 'Große Zahl, schlechte Wahl: +150 neben ×3' }],
   'Level 8': [
-    { gate: 2, obvious: 'left', kind: 'Kleine Armee, falscher Multiplikator: ×4 neben +25' },
-    { gate: 5, obvious: 'left', kind: 'Große Zahl, schlechte Wahl: +70 neben ×2' },
+    { gate: 2, obvious: 'left', kind: 'Kleine Armee, falscher Multiplikator: ×4 neben +50' },
+    { gate: 5, obvious: 'left', kind: 'Große Zahl, schlechte Wahl: +200 neben ×2' },
   ],
   'Level 9': [
-    { gate: 3, obvious: 'left', kind: 'Reihenfolge zählt: erst +30, dann ×3' },
-    { gate: 5, obvious: 'left', kind: 'Große Zahl, schlechte Wahl: +100 neben ×2' },
+    { gate: 3, obvious: 'left', kind: 'Reihenfolge zählt: erst +60, dann ×4' },
+    { gate: 5, obvious: 'left', kind: 'Große Zahl, schlechte Wahl: +200 neben ×2' },
   ],
   'Level 10': [
-    { gate: 2, obvious: 'left', kind: 'Kleine Armee, falscher Multiplikator: ×5 neben +30' },
-    { gate: 6, obvious: 'right', kind: 'Große Zahl, schlechte Wahl: +100 neben ×2' },
+    { gate: 2, obvious: 'left', kind: 'Kleine Armee, falscher Multiplikator: ×5 neben +60' },
+    { gate: 6, obvious: 'right', kind: 'Große Zahl, schlechte Wahl: +2000 neben ×10' },
   ],
 };
 
@@ -92,11 +137,12 @@ describe('the 10 levels', () => {
       const crates = trackCrates(level.track);
       const enemies = trackEnemies(level.track);
       if (i < 3) {
-        // 1–3: only +N and ×N, nothing else on the track.
+        // 1–3: only +N and ×N, early targets to shoot, but no weapon crates yet.
         expect([...ops(i)].sort(), level.name).toEqual(['add', 'mul']);
-        expect(crates.length + enemies.length, level.name).toBe(0);
+        expect(enemies.length, level.name).toBeGreaterThan(0);
+        expect(crates.every((c) => c.content.kind === 'soldiers'), level.name).toBe(true);
       } else if (i < 6) {
-        // 4–6: −N and ÷N, the first enemy groups, no crates yet.
+        // 4–6: −N and ÷N, enemy groups that hurt, no crates.
         expect(ops(i).has('sub') && ops(i).has('div'), level.name).toBe(true);
         expect(enemies.length, level.name).toBeGreaterThan(0);
         expect(crates.length, level.name).toBe(0);
@@ -124,15 +170,35 @@ describe('the 10 levels', () => {
       expect(greedy.beforeGate).toHaveLength(pairs.length);
     });
 
-    it(`${level.name} takes 60–120 seconds`, () => {
-      // The run up to the finale alone, from track length and running speed …
-      const runSeconds = finaleStart(level.track) / CONFIG.speed;
-      expect(runSeconds).toBeGreaterThanOrEqual(MIN_SECONDS);
-      expect(runSeconds).toBeLessThanOrEqual(MAX_SECONDS);
-      // … and the whole level with the boss fight, on the best route.
+    it(`${level.name} is short: 30–45 seconds up to level 3, then up to 60`, () => {
+      // The whole level with the boss fight, on the best route.
       const best = bestRoute(i);
       expect(best.seconds).toBeGreaterThanOrEqual(MIN_SECONDS);
-      expect(best.seconds).toBeLessThanOrEqual(MAX_SECONDS);
+      expect(best.seconds).toBeLessThanOrEqual(i < 3 ? MAX_SECONDS_EARLY : MAX_SECONDS);
+      // A weak army fights the boss for longer, but not forever.
+      for (const r of RESULTS[i]!) expect(r.seconds, r.sides.join()).toBeLessThanOrEqual(LONGEST_SECONDS);
+    });
+
+    it(`${level.name} never leaves the player waiting for long`, () => {
+      for (const r of RESULTS[i]!) {
+        // On every route that wins something happens all the time, from the start to the end.
+        if (r.outcome === 'victory') expect(r.longestGap, r.sides.join()).toBeLessThanOrEqual(MAX_GAP_SECONDS);
+        // A weak army may need longer for a target, but then it is at least shooting.
+        expect(r.longestIdle, r.sides.join()).toBeLessThanOrEqual(MAX_GAP_SECONDS);
+      }
+    });
+  });
+
+  it('grow the army a lot from the first level on, and more later', () => {
+    expect(Math.max(...peaks(0))).toBeGreaterThanOrEqual(1000);
+    expect(Math.max(...peaks(9))).toBeGreaterThan(Math.max(...peaks(0)));
+  });
+
+  it('forgive one wrong gate in level 1', () => {
+    const greedy = greedyRoute(LEVELS[0]!);
+    greedy.forEach((_, g) => {
+      const oneWrong = greedy.map((side, j) => (j === g ? -side : side));
+      expect(play(LEVELS[0]!, oneWrong).outcome, `gate ${g + 1}`).toBe('victory');
     });
   });
 
