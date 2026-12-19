@@ -4,7 +4,7 @@ import type { Gate } from '../../../core/logic/gates.ts';
 import { ARMY_MAX_HALF_WIDTH } from '../../../core/render/army-view.ts';
 import { GATES_LEVEL } from './gates-level.ts';
 import { checkLevel } from './level-check.ts';
-import { loadLevel, type SectionData } from './level-format.ts';
+import { loadLevel, type ObstacleData, type SectionData } from './level-format.ts';
 import { RUNNER_CONFIG } from './runner-config.ts';
 
 const add = (value: number): Gate => ({ op: 'add', value });
@@ -136,5 +136,45 @@ describe('checkLevel: when the army changes sides', () => {
 
   it('rejects a negative lead', () => {
     expect(() => checkLevel(shooting, { switchLead: -1 })).toThrow(RangeError);
+  });
+});
+
+describe('checkLevel: obstacles (#31)', () => {
+  const still = (obstacles: Partial<Record<number, readonly ObstacleData[]>>, startArmy: number) =>
+    makeLevel(
+      1,
+      [0, 1, 2].map((i) => ({ gates: { left: mul(1), right: mul(1) }, obstacles: obstacles[i] ?? [] })),
+      startArmy,
+    );
+  const armies = (level: ReturnType<typeof makeLevel>) =>
+    Object.fromEntries(checkLevel(level).routes.map((r) => [name(r.sides), r.army]));
+
+  it('every army passes every obstacle between two gates without a loss, whatever its route', () => {
+    const level = (n: number) =>
+      still(
+        {
+          0: [{ kind: 'saw', at: 48, x: 2.5 }],
+          1: [{ kind: 'hammer', at: 14, x: -2.5 }, { kind: 'roller', at: 48, x: -2.45 }],
+          2: [{ kind: 'abyss', at: 14, x: 2.5 }, { kind: 'saw', at: 46, x: -2.5 }],
+        },
+        n,
+      );
+    for (const n of [1, 8, 60, 300, 5000]) {
+      expect(Object.values(armies(level(n)))).toEqual(Array(8).fill(n));
+    }
+  });
+
+  it('a gate right behind one costs soldiers, the other one is free', () => {
+    const check = armies(still({ 1: [{ kind: 'abyss', at: 28, x: 2.5 }] }, 200));
+    for (const route of ['lll', 'llr', 'rll', 'rlr']) expect(check[route]).toBe(200);
+    for (const route of ['lrl', 'lrr', 'rrl', 'rrr']) {
+      expect(check[route]).toBeLessThan(170);
+      expect(check[route]).toBeGreaterThan(80);
+    }
+  });
+
+  it('a small army squeezes past it through the same gate', () => {
+    const check = armies(still({ 1: [{ kind: 'abyss', at: 28, x: 2.5 }] }, 1));
+    expect(Object.values(check)).toEqual(Array(8).fill(1));
   });
 });

@@ -3,20 +3,21 @@
  * "Aufbau einer Strecke").
  *
  * A track is a row of 3 to 6 sections, each with a gate pair and optionally
- * crates and enemy groups, followed by the finale zone with the boss or base.
+ * crates, enemy groups and obstacles, followed by the finale zone with the boss or base.
  * The army runs forward on its own at a fixed speed; the player only decides
  * its lateral position, which stays on the track.
  *
  * Pure logic: no DOM, no Three.js. Coordinates as in `army.ts`: `distance`
  * forward from the track start (0), `x` lateral with negative left. Contents
  * of a section use the same absolute coordinates (`GatePair.distance`,
- * `Crate.z`, `EnemyGroupInit.z`), so they plug straight into their modules.
+ * `Crate.z`, `EnemyGroupInit.z`, `Obstacle.z`), so they plug straight into their modules.
  */
 
 import type { Army } from '../../../core/logic/army.ts';
 import type { Crate } from '../../../core/logic/crates.ts';
 import type { EnemyGroupInit } from '../../../core/logic/enemies.ts';
 import type { GatePair } from '../../../core/logic/gate-pairs.ts';
+import type { Obstacle } from '../../../core/logic/obstacles.ts';
 import { clampToTrack } from '../../../core/logic/steering.ts';
 
 export interface TrackSection {
@@ -27,6 +28,7 @@ export interface TrackSection {
   readonly crates?: readonly Crate[];
   /** Enemy groups as level data; turn them into runtime state with `createEnemyGroup`. */
   readonly enemies?: readonly EnemyGroupInit[];
+  readonly obstacles?: readonly Obstacle[];
 }
 
 /** The zone after the last section where the boss or base stands. */
@@ -86,6 +88,11 @@ export function trackCrates(track: Track): Crate[] {
 /** All enemy groups of the track in section order. */
 export function trackEnemies(track: Track): EnemyGroupInit[] {
   return track.sections.flatMap((s) => s.enemies ?? []);
+}
+
+/** All obstacles of the track in section order. */
+export function trackObstacles(track: Track): Obstacle[] {
+  return track.sections.flatMap((s) => s.obstacles ?? []);
 }
 
 /**

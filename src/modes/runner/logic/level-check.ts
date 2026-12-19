@@ -21,6 +21,10 @@
  *   all the shots it can get. `switchLead` makes the player decide later: only
  *   that many seconds before the gate. A gate comes into range 3 s ahead, so
  *   below that a change of sides costs hits.
+ * - They dodge obstacles (#31): half a second before one that stands in the way
+ *   they steer just far enough aside, and back once the army is past it. In
+ *   the last half second before a gate the gate comes first: if it cannot be
+ *   reached on the free side, the army runs through the obstacle and pays.
  * - They do nothing cleverer: no dodging a crate on the way to a gate, no
  *   swapping sides to let shots pass a shooting gate.
  *
@@ -34,9 +38,10 @@ import type { GatePair, GateSide } from '../../../core/logic/gate-pairs.ts';
 import { formationFor } from '../../../core/logic/formation.ts';
 import { STEER_RESPONSIVENESS, stepSteering, type SteeringState } from '../../../core/logic/steering.ts';
 import { STARTING_WEAPON, type WeaponId } from '../../../core/logic/weapons.ts';
+import { FIGURE_RADIUS } from '../../../core/logic/obstacles.ts';
 import type { Level } from './level-format.ts';
 import { LOGIC_STEP, createLevelRun, stepLevel, type LevelRun } from './level-run.ts';
-import { RUNNER_CONFIG } from './runner-config.ts';
+import { DODGE_SECONDS, DODGE_SLACK, RUNNER_CONFIG } from './runner-config.ts';
 import { lateralLimit, type Track } from './track.ts';
 
 export interface CheckOptions {
@@ -125,7 +130,7 @@ export function checkLevel(level: Level, options: CheckOptions = {}): LevelCheck
     for (const side of ['left', 'right'] as const) {
       const next = side === 'left' ? structuredClone(play) : play;
       const lane = laneX(level.track, pair, side);
-      const taken = playUntil(next, pair.distance, lane) ?? early;
+      const taken = playUntil(next, pair.distance, lane, { pair, side }) ?? early;
       const route = [...sides, side];
       if (taken !== undefined && taken !== side) finish(next, route, 'missed');
       else if (next.level.outcome) finish(next, route, next.level.outcome);
@@ -147,16 +152,17 @@ export function checkLevel(level: Level, options: CheckOptions = {}): LevelCheck
 
 /**
  * Plays until the army is at or past `distance`, the level is decided or the
- * time is up, with the army steered to `x`. Returns the side on which it went
+ * time is up, with the army steered to `x`, around obstacles, and through the
+ * gate `goal` if there is one. Returns the side on which it went
  * through a gate on the way, if any.
  */
-function playUntil(play: Play, distance: number, x: number): GateSide | undefined {
+function playUntil(play: Play, distance: number, x: number, goal?: Goal): GateSide | undefined {
   const { level, steering } = play;
   const { army } = level;
   let taken: GateSide | undefined;
   const steer = (dt: number): number => {
     play.steps++;
-    steering.targetX = x;
+    steering.targetX = aim(level, x, goal);
     stepSteering(steering, dt, { halfWidth: reachX(level), responsiveness: STEER_RESPONSIVENESS });
     return steering.x;
   };
@@ -167,6 +173,47 @@ function playUntil(play: Play, distance: number, x: number): GateSide | undefine
     for (const e of level.gateEvents) if (e.type === 'gate') taken = e.side;
   }
   return taken;
+}
+
+/** The gate the player wants to go through next. */
+interface Goal {
+  readonly pair: GatePair;
+  readonly side: GateSide;
+}
+
+/** Where the player steers who wants to be at `x`: there, or beside the obstacles in the way. */
+function aim(level: LevelRun, x: number, goal?: Goal): number {
+  if (level.obstacles.length === 0) return x;
+  const beside = dodge(level, x);
+  if (beside === x || !goal) return beside;
+  const { pair, side } = goal;
+  if (pair.distance - level.army.distance > RUNNER_CONFIG.speed * DODGE_SECONDS) return beside;
+  const past = beside - (pair.splitX ?? 0);
+  return (side === 'left' ? -past : past) > DODGE_SLACK ? beside : x;
+}
+
+/** The place nearest to `x` at which no obstacle near the army touches it, or `x` if there is none. */
+function dodge(level: LevelRun, x: number): number {
+  const { army } = level;
+  const formation = formationFor(RUNNER_CONFIG.spacing, RUNNER_CONFIG.maxHalfWidth);
+  const front = army.distance + formation.halfLength(army.count) + FIGURE_RADIUS + RUNNER_CONFIG.speed * DODGE_SECONDS;
+  let left = Infinity;
+  let right = -Infinity;
+  let places = army.count;
+  for (const state of level.obstacles) {
+    if (state.status === 'passed') continue;
+    const rect = state.reach;
+    if (front < rect.distance - rect.depth / 2) continue;
+    left = Math.min(left, rect.x - rect.width / 2);
+    right = Math.max(right, rect.x + rect.width / 2);
+    places = Math.max(places, state.places);
+  }
+  const room = formation.halfWidth(places) + FIGURE_RADIUS + DODGE_SLACK;
+  if (x <= left - room || x >= right + room) return x;
+  const reach = reachX(level);
+  const ways = [left - room, right + room].filter((way) => Math.abs(way) <= reach);
+  if (ways.length === 0) return x;
+  return ways.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
 }
 
 /** How far the player can steer the army centre to each side, as in runner.ts. */

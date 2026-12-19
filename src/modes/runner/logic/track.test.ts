@@ -12,6 +12,7 @@ import {
   trackEnemies,
   trackGatePairs,
   trackLength,
+  trackObstacles,
   updateTrackRun,
   type Track,
   type TrackEvent,
@@ -27,6 +28,7 @@ const track: Track = {
       gatePair: { distance: 30, left: { op: 'sub', value: 3 }, right: { op: 'add', value: 1 } },
       crates: [{ z: 40, x: 1, width: 2, hp: 50, content: { kind: 'soldiers', amount: 5 } }],
       enemies: [{ count: 8, z: 45, speed: 2 }],
+      obstacles: [{ kind: 'abyss', z: 35, x: 3, width: 2, depth: 4, travel: 0, period: 1, phase: 0 }],
     },
     { length: 10 },
   ],
@@ -56,6 +58,7 @@ describe('track layout', () => {
     expect(trackGatePairs(track).map((p) => p.distance)).toEqual([10, 30]);
     expect(trackCrates(track)).toHaveLength(1);
     expect(trackEnemies(track)[0]!.count).toBe(8);
+    expect(trackObstacles(track).map((o) => o.kind)).toEqual(['abyss']);
   });
 
   it('rejects broken tracks', () => {

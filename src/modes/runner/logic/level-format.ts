@@ -4,7 +4,7 @@
  *
  * A level is plain data (a TypeScript object or parsed JSON) so new levels
  * need no code changes. `loadLevel` checks it and builds the track model
- * (`Track` with `GatePair`s, `Crate`s and `EnemyGroupInit`s) plus the boss.
+ * (`Track` with `GatePair`s, `Crate`s, `EnemyGroupInit`s and `Obstacle`s) plus the boss.
  *
  * Format (all positions in track units; `at` is measured forward from the
  * start of its own section, `x` laterally from the track centre, negative
@@ -33,6 +33,11 @@
  *         { at: 10, x: -1.5, count: 40, speed: 2, hp: 1 },
  *         { at: 50, count: 80, speed: 20, wake: 45 }, // optional wake: stands until the army is this close
  *       ],
+ *       obstacles: [                 // optional; kind: saw | hammer | abyss | roller
+ *         { kind: 'saw', at: 25, x: 2.5 },  // size and movement of the kind (OBSTACLE_DEFAULTS)
+ *         { kind: 'hammer', at: 40, x: -2.5, width: 1.8, depth: 1.8, period: 1.2, phase: 0.5 },
+ *         { kind: 'roller', at: 45, x: 2.5, travel: 2 }, // travel: only saw (sideways) and roller (along)
+ *       ],
  *     },
  *     // … more sections
  *   ],
@@ -49,8 +54,14 @@
  * section. Past the end of the bridge they would walk on air: let them wait
  * on the bridge with `wake` instead (#110).
  *
- * New contents (obstacles …) are added to this format in
- * their own issues.
+ * Every army can pass every obstacle without a loss, and `loadLevel` insists on
+ * it (`validateObstacles`): an obstacle leaves room for the widest army on one
+ * side, movement included, so on a bridge of width 7 it reaches in at most
+ * about 2 from the edge. Two obstacles on opposite sides are far enough apart
+ * to change sides in between, and none reaches the army at the start or while
+ * it fights the boss. An obstacle may stand right before a gate, so that this
+ * gate costs soldiers and only the other one is free. As the army always runs
+ * at the same speed, it meets a hammer at the same point of its cycle each time.
  *
  * Pure logic: no DOM, no Three.js.
  */
@@ -60,6 +71,15 @@ import type { Crate, CrateContent } from '../../../core/logic/crates.ts';
 import type { EnemyGroupInit } from '../../../core/logic/enemies.ts';
 import type { GatePair } from '../../../core/logic/gate-pairs.ts';
 import type { Gate, GateOp } from '../../../core/logic/gates.ts';
+import {
+  FIGURE_RADIUS,
+  OBSTACLE_DEFAULTS,
+  obstacleReach,
+  type Obstacle,
+  type ObstacleKind,
+} from '../../../core/logic/obstacles.ts';
+import { MAX_FIGURES, formationFor } from '../../../core/logic/formation.ts';
+import { DODGE_SECONDS, DODGE_SLACK, RUNNER_CONFIG } from './runner-config.ts';
 import type { Track, TrackSection } from './track.ts';
 import { WEAPONS } from '../../../core/logic/weapons.ts';
 
@@ -98,11 +118,26 @@ export interface EnemyGroupData {
   readonly hp?: number;
 }
 
+export interface ObstacleData {
+  readonly kind: ObstacleKind;
+  /** Forward position inside the section. */
+  readonly at: number;
+  readonly x: number;
+  // What is left out comes from `OBSTACLE_DEFAULTS`.
+  readonly width?: number;
+  readonly depth?: number;
+  readonly travel?: number;
+  readonly period?: number;
+  /** In [0, 1), default 0. */
+  readonly phase?: number;
+}
+
 export interface SectionData {
   readonly length?: number;
   readonly gates: GatePairData;
   readonly crates?: readonly CrateData[];
   readonly enemies?: readonly EnemyGroupData[];
+  readonly obstacles?: readonly ObstacleData[];
 }
 
 export interface FinaleData {
@@ -188,6 +223,7 @@ export function validateLevel(data: unknown): string[] {
       problems.push(`a level needs ${MIN_SECTIONS} to ${MAX_SECTIONS} sections, got ${sections.length}`);
     }
     sections.forEach((s: unknown, i) => validateSection(`sections[${i}]`, s));
+    if (problems.length === 0) validateObstacles(sections as SectionData[], halfWidth, problems);
   }
 
   const finale = data.finale;
@@ -246,6 +282,30 @@ export function validateLevel(data: unknown): string[] {
         optional(`${gp}.hp`, g.hp, positive);
       });
     });
+
+    optional(`${path}.obstacles`, s.obstacles, (p, list) => {
+      if (!Array.isArray(list)) return void fail(p, 'a list', list);
+      list.forEach((o: unknown, j) => validateObstacle(`${p}[${j}]`, o, inSection));
+    });
+  }
+
+  function validateObstacle(path: string, o: unknown, inSection: (p: string, v: unknown, allowStart: boolean) => void): void {
+    if (!isObj(o)) return void fail(path, 'an object', o);
+    if (typeof o.kind !== 'string' || !Object.hasOwn(OBSTACLE_DEFAULTS, o.kind)) {
+      fail(`${path}.kind`, `one of ${Object.keys(OBSTACLE_DEFAULTS).join(', ')}`, o.kind);
+    }
+    inSection(`${path}.at`, o.at, true);
+    onTrack(`${path}.x`, o.x);
+    optional(`${path}.width`, o.width, positive);
+    optional(`${path}.depth`, o.depth, positive);
+    optional(`${path}.period`, o.period, positive);
+    optional(`${path}.travel`, o.travel, (p, v) => {
+      if (o.kind !== 'saw' && o.kind !== 'roller') fail(p, 'left out (only saw and roller move)', v);
+      else if (!isNum(v) || v < 0) fail(p, 'a number ≥ 0', v);
+    });
+    optional(`${path}.phase`, o.phase, (p, v) => {
+      if (!isNum(v) || v < 0 || v >= 1) fail(p, 'a number in [0, 1)', v);
+    });
   }
 
   function validateGate(path: string, g: unknown): void {
@@ -288,6 +348,61 @@ export function validateLevel(data: unknown): string[] {
   }
 }
 
+/** How far the longest army reaches ahead of and behind its centre, bodies included. */
+const ARMY_REACH = (() => {
+  const formation = formationFor(RUNNER_CONFIG.spacing, RUNNER_CONFIG.maxHalfWidth);
+  let reach = 0;
+  for (let n = 1; n <= MAX_FIGURES; n++) reach = Math.max(reach, formation.halfLength(n));
+  return reach + FIGURE_RADIUS;
+})();
+/** The army runs this far while the player changes sides. */
+const DODGE_RUN = RUNNER_CONFIG.speed * DODGE_SECONDS;
+
+/** Every army must be able to pass all obstacles without a loss (see the top). For sections that are valid otherwise. */
+function validateObstacles(sections: readonly SectionData[], halfWidth: number, problems: string[]): void {
+  const { margin, maxHalfWidth } = RUNNER_CONFIG;
+  const needed = margin + 2 * maxHalfWidth + FIGURE_RADIUS + DODGE_SLACK;
+  const round = (n: number) => Number(n.toFixed(2));
+  const placed: { path: string; near: number; far: number; freeLeft: boolean }[] = [];
+  let start = 0;
+  sections.forEach((s, i) => {
+    (s.obstacles ?? []).forEach((data, j) => {
+      const path = `sections[${i}].obstacles[${j}]`;
+      const { x, width, distance, depth } = obstacleReach(buildObstacle(data, start));
+      const left = x - width / 2 + halfWidth;
+      const right = halfWidth - (x + width / 2);
+      if (left < 0 || right < 0) problems.push(`${path} must stay on the track, movement included`);
+      if (Math.max(left, right) < needed) {
+        problems.push(
+          `${path} must leave ${round(needed)} free on one side for the widest army, got ${round(Math.max(left, right))}`,
+        );
+      }
+      placed.push({ path, near: distance - depth / 2, far: distance + depth / 2, freeLeft: left > right });
+    });
+    start += s.length ?? DEFAULT_SECTION_LENGTH;
+  });
+
+  placed.sort((a, b) => a.near - b.near);
+  placed.forEach((o, i) => {
+    const first = ARMY_REACH + DODGE_RUN;
+    if (o.near < first) problems.push(`${o.path} must begin at least ${round(first)} behind the start, got ${round(o.near)}`);
+    if (o.far > start - ARMY_REACH) {
+      problems.push(`${o.path} must end at least ${round(ARMY_REACH)} before the finale, got ${round(start - o.far)}`);
+    }
+    for (const before of placed.slice(0, i)) {
+      const gap = 2 * ARMY_REACH + DODGE_RUN;
+      if (before.freeLeft === o.freeLeft || o.near - before.far >= gap) continue;
+      problems.push(
+        `${o.path} must be at least ${round(gap)} behind ${before.path} on the other side, got ${round(o.near - before.far)}`,
+      );
+    }
+  });
+}
+
+function buildObstacle({ at, ...data }: ObstacleData, start: number): Obstacle {
+  return { ...OBSTACLE_DEFAULTS[data.kind], phase: 0, ...data, z: start + at };
+}
+
 /**
  * Checks the level data and builds the level: section-relative positions
  * become the absolute track coordinates of `Track`, defaults are filled in.
@@ -323,8 +438,9 @@ export function loadLevel(data: LevelData, index?: number): Level {
       ...(e.wake !== undefined ? { wake: e.wake } : {}),
       ...(e.hp !== undefined ? { hp: e.hp } : {}),
     }));
+    const obstacles = (s.obstacles ?? []).map((o) => buildObstacle(o, start));
     start += length;
-    return { length, gatePair, crates, enemies };
+    return { length, gatePair, crates, enemies, ...(obstacles.length > 0 ? { obstacles } : {}) };
   });
 
   return {

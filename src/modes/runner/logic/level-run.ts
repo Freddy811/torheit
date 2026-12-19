@@ -5,12 +5,12 @@
  * The army runs (track.ts), passes gates (gate-pairs.ts), shoots at crates,
  * enemy groups, shooting gates and the finale target with the same weapon (weapons.ts),
  * fights groups that reach it (enemies.ts), bounces off crates it runs into
- * (crates.ts) and ends in the boss fight (boss.ts): on entering the finale
+ * (crates.ts), loses whoever touches an obstacle (obstacles.ts) and ends in the boss fight (boss.ts): on entering the finale
  * zone the army stops and fights the boss until one side is at 0.
  *
  * The army size has ONE home: `level.army.count` (= `run.army.count`). Gates,
- * shots, crate content, contact fights, crate bounces and the boss's strikes
- * all change that number in place.
+ * shots, crate content, contact fights, crate bounces,
+ * obstacles and the boss's strikes all change that number in place.
  *
  * Pure logic: no DOM, no Three.js. `stepLevel` plays one frame in steps of
  * fixed length (#113) and reports what happened through reused arrays on the
@@ -18,6 +18,7 @@
  * valid until the next call. Where to draw everything is in `level.shown`.
  */
 
+import { formationFor } from '../../../core/logic/formation.ts';
 import { armyDepth, armyWidth, createArmy, type Army } from '../../../core/logic/army.ts';
 import { contactCrate, createCrateState, touchesCrate } from '../../../core/logic/crates.ts';
 import {
@@ -33,6 +34,7 @@ import {
 } from '../../../core/logic/enemies.ts';
 import { createBoss, createFinale, stepFinale, type Boss, type BossConfig, type Finale } from './boss.ts';
 import { createGateRun, updateGatePairs, type GateEvent, type GatePair, type GateRunState } from '../../../core/logic/gate-pairs.ts';
+import { createObstacleState, stepObstacle, type ObstacleState } from '../../../core/logic/obstacles.ts';
 import type { Outcome } from '../../../app/logic/game-flow.ts';
 import {
   createTrackRun,
@@ -41,6 +43,7 @@ import {
   trackCrates,
   trackEnemies,
   trackGatePairs,
+  trackObstacles,
   trackLength,
   haltTrackRun,
   updateTrackRun,
@@ -101,6 +104,12 @@ export interface BounceEvent {
   readonly lost: number;
 }
 
+/** Obstacle `index` took `lost` soldiers. At most one event per obstacle and frame. */
+export interface ObstacleEvent {
+  readonly index: number;
+  readonly lost: number;
+}
+
 /** The boss struck and wiped out `killed` soldiers. */
 export interface StrikeEvent {
   readonly killed: number;
@@ -117,6 +126,8 @@ export interface ShownLevel {
   readonly army: Army;
   /** Same order as `LevelRun.field.enemies`. */
   readonly enemies: readonly EnemyGroup[];
+  /** Time to draw the obstacles at (`obstacleRect`, `hammerLift`). */
+  time: number;
   /** Seconds the picture is behind the last logic step, in [0, LOGIC_STEP]. */
   lag: number;
 }
@@ -129,6 +140,9 @@ export interface LevelRun {
   readonly gatePairs: readonly GatePair[];
   readonly gates: GateRunState;
   readonly field: Battlefield;
+  readonly obstacles: readonly ObstacleState[];
+  /** Soldiers of the army that obstacles cannot touch, e.g. helicopters (#29). */
+  immune: number;
   readonly armament: Armament;
   /** The boss at the end of the track (drawn from the start, fought in the finale). */
   readonly boss: Boss;
@@ -141,12 +155,14 @@ export interface LevelRun {
   readonly fought: Uint8Array;
   /** Set once the level is decided; the level stops changing then. */
   outcome: Outcome | null;
+  /** Logic steps played. The obstacles' clock: time = steps · LOGIC_STEP, without adding up rounding errors. */
+  steps: number;
   /** Game time not yet played, in [0, LOGIC_STEP). Belongs to the level, so a new level never inherits any. */
   rest: number;
   /** Where to draw the army and the enemy groups; updated by every `stepLevel`. */
   readonly shown: ShownLevel;
   /** How far the last step moved the army and each enemy group (its front row: closing ranks is no movement). */
-  readonly moved: { distance: number; x: number; readonly enemyZ: Float64Array; readonly enemyX: Float64Array };
+  readonly moved: { time: number; distance: number; x: number; readonly enemyZ: Float64Array; readonly enemyX: Float64Array };
 
   // What happened in the last `stepLevel` (reused, valid until the next one).
   /** Scratch store for `updateTrackRun`: only the last logic step. */
@@ -156,6 +172,7 @@ export interface LevelRun {
   readonly hits: HitEvent[];
   readonly contacts: ContactEvent[];
   readonly bounces: BounceEvent[];
+  readonly obstacleHits: ObstacleEvent[];
   readonly strikes: StrikeEvent[];
   /** True in the frame the army entered the finale zone. */
   enteredFinale: boolean;
@@ -189,6 +206,8 @@ export function createLevelRun(
       enemies: enemies.map(createEnemyGroup),
       gates: gates.shooting,
     },
+    obstacles: trackObstacles(track).map(createObstacleState),
+    immune: 0,
     armament: createArmament(weapon),
     boss: createBoss(bossConfig, trackLength(track)),
     fight: null,
@@ -198,14 +217,16 @@ export function createLevelRun(
     ),
     fought: new Uint8Array(enemies.length),
     outcome: null,
+    steps: 0,
     rest: 0,
-    shown: { army: { ...army }, enemies: enemies.map(createEnemyGroup), lag: 0 },
-    moved: { distance: 0, x: 0, enemyZ: new Float64Array(enemies.length), enemyX: new Float64Array(enemies.length) },
+    shown: { army: { ...army }, enemies: enemies.map(createEnemyGroup), time: 0, lag: 0 },
+    moved: { time: 0, distance: 0, x: 0, enemyZ: new Float64Array(enemies.length), enemyX: new Float64Array(enemies.length) },
     trackEvents: [],
     gateEvents: [],
     hits: [],
     contacts: [],
     bounces: [],
+    obstacleHits: [],
     strikes: [],
     enteredFinale: false,
   };
@@ -219,13 +240,14 @@ export function createLevelRun(
  * give the same result at any frame rate. dt = 0 (pause) changes nothing.
  *
  * Order in each step: run forward, gates, enemy groups walk, shots, contact
- * fights, crate bounces. From the finale zone on the army stands and fights
+ * fights, crate bounces, obstacles. From the finale zone on the army stands and fights
  * the boss instead (shots and strikes from `stepFinale`). Sets `outcome` once
  * the army is at 0 (defeat) or the boss is down (victory).
  */
 export function stepLevel(level: LevelRun, dt: number, steer: Steer): void {
   level.contacts.length = 0;
   level.bounces.length = 0;
+  level.obstacleHits.length = 0;
   level.strikes.length = 0;
   level.gateEvents.length = 0;
   level.hits.length = 0;
@@ -235,7 +257,7 @@ export function stepLevel(level: LevelRun, dt: number, steer: Steer): void {
   level.rest = Math.max(0, level.rest + dt - steps * LOGIC_STEP);
   for (let i = 0; i < steps; i++) {
     const { moved } = level;
-    moved.distance = moved.x = 0;
+    moved.time = moved.distance = moved.x = 0;
     moved.enemyZ.fill(0);
     moved.enemyX.fill(0);
     if (level.outcome === null) stepOnce(level, LOGIC_STEP, typeof steer === 'number' ? steer : steer(LOGIC_STEP));
@@ -248,6 +270,7 @@ function updateShown(level: LevelRun): void {
   const { army, moved, shown } = level;
   shown.lag = LOGIC_STEP - level.rest;
   const back = shown.lag / LOGIC_STEP; // 1 = at the step before the last, 0 = at the last
+  shown.time = Math.max(0, level.steps * LOGIC_STEP - back * moved.time);
   shown.army.count = army.count;
   shown.army.distance = army.distance - back * moved.distance;
   shown.army.x = army.x - back * moved.x;
@@ -265,6 +288,8 @@ function updateShown(level: LevelRun): void {
 function stepOnce(level: LevelRun, dt: number, steerX: number): void {
   const { run, army, field, config, moved } = level;
   const beforeX = army.x;
+  level.steps++;
+  moved.time = dt;
   steerArmy(run, steerX);
   const before = army.distance;
   for (const e of updateTrackRun(run, dt, level.trackEvents)) {
@@ -341,6 +366,14 @@ function stepOnce(level: LevelRun, dt: number, steerX: number): void {
     army.count = result.army.count;
   }
 
+  // Obstacles: whoever is touched falls.
+  const formation = formationFor(config.spacing, config.maxHalfWidth);
+  for (let i = 0; i < level.obstacles.length; i++) {
+    if (army.count === 0) break;
+    const lost = stepObstacle(level.obstacles[i]!, army, level.steps * LOGIC_STEP, formation, level.immune);
+    if (lost > 0) addObstacleHit(level.obstacleHits, i, lost);
+  }
+
   // As in stepFinale: a boss at 0 HP wins over an empty army.
   if (level.boss.hp <= 0) level.outcome = 'victory';
   else if (army.count === 0) level.outcome = 'defeat';
@@ -359,6 +392,12 @@ function addHit(hits: HitEvent[], hit: HitEvent): void {
     damage: last.damage + hit.damage,
     killed: last.killed + hit.killed,
   };
+}
+
+function addObstacleHit(hits: ObstacleEvent[], index: number, lost: number): void {
+  const at = hits.findIndex((h) => h.index === index);
+  if (at < 0) hits.push({ index, lost });
+  else hits[at] = { index, lost: hits[at]!.lost + lost };
 }
 
 const targetIndex = ({ target }: HitEvent): number => (target.kind === 'boss' ? -1 : target.index);

@@ -47,7 +47,7 @@ Der Code ist in einen modusneutralen Kern und Spielmodi getrennt, damit der gepl
 
 | Ordner | Was hineingehört |
 | --- | --- |
-| `core/` | Was jeder Modus braucht: Armee und Formation, Lenk-Trägheit und Eingabe, Tore, Kisten, Gegnergruppen und 1:1-Kampf, Waffen und Schüsse, Zahlenanzeige, Effekte, später Münzen und Shop. Kennt keinen Modus: Positionen und Feldbreite kommen von außen, Ergebnisse gehen als Rückgabewert oder Ereignis zurück. |
+| `core/` | Was jeder Modus braucht: Armee und Formation, Lenk-Trägheit und Eingabe, Tore, Kisten, Gegnergruppen und 1:1-Kampf, Hindernisse, Waffen und Schüsse, Zahlenanzeige, Effekte, später Münzen und Shop. Kennt keinen Modus: Positionen und Feldbreite kommen von außen, Ergebnisse gehen als Rückgabewert oder Ereignis zurück. |
 | `app/` | Der Rahmen um die Modi: Hauptmenü, Spielablauf mit Pause und Speicherstand, HUD, Ergebnis-Bildschirm, Bühne (Renderer, Licht), FPS-Anzeige. Kennt ebenfalls keinen Modus. |
 | `modes/runner/` | Der Runner: Strecke, Auto-Lauf, Kamera, Level-Format und Level-Daten, Finale mit Boss. `runner.ts` ist der Einstieg, `logic/level-check.ts` prüft, ob ein Level schaffbar ist. |
 | `main.ts` | Steckt alles zusammen: URL-Schalter, Bedienung des Ablaufs, Bildschleife. |

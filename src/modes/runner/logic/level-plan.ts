@@ -10,9 +10,9 @@ import { groupHalfLength } from '../../../core/logic/enemies.ts';
 import { FORMATION_SPACING } from '../../../core/logic/formation.ts';
 import type { Gate } from '../../../core/logic/gates.ts';
 import { DEFAULT_FINALE_LENGTH, type CrateData, type LevelData } from './level-format.ts';
+import { RUN_SPEED } from './runner-config.ts';
 
-/** Forward speed of the army in track units per second. */
-export const RUN_SPEED = 10;
+export { RUN_SPEED };
 
 export const MG = { kind: 'weapon', weapon: 'machineGun' } as const;
 export const soldiers = (amount: number) => ({ kind: 'soldiers', amount }) as const;
