@@ -34,6 +34,8 @@ const HIT_GLOW = 0.14;
 const HIT_JUMP = 0.16;
 /** A number takes up at most this share of its gate's width, so it stays inside even while it jumps. */
 const LABEL_SHARE = 1 / (1 + HIT_JUMP);
+/** Numbers and crosshairs are in front of everything that belongs to the gate, also the marks on the bar (#132). */
+const LABEL_FRONT = POST_SIZE / 2 + MARK_OUT + 0.02;
 /** How fast glow and jump fade, per second. */
 const HIT_FADE = 7;
 /** In a stream of shots the number jumps again once the last jump has faded to this. */
@@ -216,7 +218,7 @@ export class GatesView {
         const chosen = pass?.side === side;
         this.label(gate, chosen, cx, z, k, sy, jump, shot?.chars, w * LABEL_SHARE);
         // Sinks with the gate, but makes way at once for the number that pops up.
-        if (shot && !chosen) this.labels.add(CROSSHAIR, cx, h + CROSSHAIR_Y * sy, z, CROSSHAIR_SIZE * sy);
+        if (shot && !chosen) this.labels.add(CROSSHAIR, cx, h + CROSSHAIR_Y * sy, z, CROSSHAIR_SIZE * sy, 0, Infinity, LABEL_FRONT);
       }
     });
 
@@ -258,10 +260,10 @@ export class GatesView {
     if (chosen) {
       // The chosen value pops up and grows while the gate sinks.
       const size = (1 + k * 0.6) * jump;
-      this.labels.add(gateLabel(gate), x, LABEL_Y + k * 2.2, z, LABEL_HEIGHT * size, chars, maxWidth * size);
+      this.labels.add(gateLabel(gate), x, LABEL_Y + k * 2.2, z, LABEL_HEIGHT * size, chars, maxWidth * size, LABEL_FRONT);
     } else if (sy > 0.35) {
       const size = sy * jump;
-      this.labels.add(gateLabel(gate), x, LABEL_Y * sy, z, LABEL_HEIGHT * size, chars, maxWidth * size);
+      this.labels.add(gateLabel(gate), x, LABEL_Y * sy, z, LABEL_HEIGHT * size, chars, maxWidth * size, LABEL_FRONT);
     }
   }
 

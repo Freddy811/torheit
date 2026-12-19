@@ -267,6 +267,24 @@ describe('GatesView: telling gates apart', () => {
   });
 });
 
+describe('GatesView: depth of the numbers (#132)', () => {
+  it('puts numbers and crosshairs in front of every part of the gate, also while it sinks', () => {
+    const run = createGateRun({ count: 10 }, [PAIR]);
+    const fronts: [string, number][] = [];
+    const labels = {
+      add: (text: string, _x: number, _y: number, _z: number, _h: number, _d = 0, _w = Infinity, front = 0) => fronts.push([text, front]),
+    } as unknown as NumberLabels;
+    const view = new GatesView([PAIR], run.shooting, 7, labels);
+    view.update(DT, 0, DT);
+    expect(fronts.map(([text]) => text)).toContain(CROSSHAIR);
+    const deepest = Math.max(...boxes(view.group.children[1] as THREE.InstancedMesh).map((b) => b.depth));
+    view.handle(updateGatePairs([PAIR], run, 19.9, 20, -1), DT);
+    view.update(DT, 20, 0.2);
+    expect(fronts).toHaveLength(5); // two numbers and a crosshair, then the numbers of the sinking pair
+    for (const [text, front] of fronts) expect(front, text).toBeGreaterThan(deepest / 2);
+  });
+});
+
 describe('barShare', () => {
   it('runs from 0 at the start value to 1 at the maximum', () => {
     expect([-30, 5, 40].map((v) => barShare(v, -30, 40))).toEqual([0, 0.5, 1]);
