@@ -64,6 +64,8 @@ body {
   background: rgb(0 0 0 / 55%);
   color: #fff;
   font: 12px/1.4 ui-monospace, monospace;
+  white-space: pre;
+  z-index: 1; /* readable on top of the result screen */
   pointer-events: none;
 }
 

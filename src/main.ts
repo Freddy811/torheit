@@ -7,6 +7,7 @@ import {
   endLevel,
   enterFinale,
   gameDt,
+  memoryProgressStore,
   nextLevel,
   pause,
   resetProgress,
@@ -25,15 +26,18 @@ import { ResultScreen } from './app/render/result-screen.ts';
 import { Stage } from './app/render/stage.ts';
 import { STARTING_WEAPON, type WeaponId } from './core/logic/weapons.ts';
 import { LEVELS } from './modes/runner/logic/levels.ts';
+import { STRESS_LEVEL } from './modes/runner/logic/stress-level.ts';
 import { Runner } from './modes/runner/runner.ts';
 
 const MAX_DT = 1 / 20; // avoid huge jumps after a stalled tab
 
 // Debug switches: ?army=300 start army, ?mg start with the machine gun,
-// ?level=2 play that level (1-based), ?debug fps / draw-call meter.
+// ?level=2 play that level (1-based), ?debug fps / draw-call meter,
+// ?stress measure the frame rate in a scene with full load (#22).
 const params = new URLSearchParams(location.search);
 const START_SIZE = Math.max(0, Math.floor(Number(params.get('army')))) || START_ARMY;
-const START_WEAPON: WeaponId = params.has('mg') ? 'machineGun' : STARTING_WEAPON;
+const STRESS = params.has('stress');
+const START_WEAPON: WeaponId = params.has('mg') || STRESS ? 'machineGun' : STARTING_WEAPON;
 
 const container = document.getElementById('game');
 if (!container) throw new Error('#game container missing');
@@ -47,11 +51,15 @@ function localStorageOrNull(): Storage | null {
     return null; // e.g. blocked storage: play without saving
   }
 }
-const flow = createGameFlow(LEVELS.length, storageProgressStore(localStorageOrNull()), START_SIZE);
+const levels = STRESS ? [STRESS_LEVEL] : LEVELS;
+// The stress scene must not touch the saved progress.
+const store = STRESS ? memoryProgressStore() : storageProgressStore(localStorageOrNull());
+const flow = createGameFlow(levels.length, store, START_SIZE);
 const levelParam = Math.floor(Number(params.get('level')));
-if (levelParam >= 1) flow.level = Math.min(levelParam, LEVELS.length) - 1;
+if (levelParam >= 1) flow.level = Math.min(levelParam, levels.length) - 1;
 
 const runner = new Runner(container, stage, flow.level, {
+  levels,
   startArmy: params.has('army') ? START_SIZE : null, // ?army=N overrides the level's start army
   startWeapon: START_WEAPON,
 });
@@ -61,10 +69,14 @@ function loadLevel(): void {
   flow.startArmy = runner.level.army.count;
 }
 
+function start(): void {
+  if (startLevel(flow) && STRESS) fps?.startMeasuring();
+}
+
 // Flow controls: the main menu or a tap on the overlay to start / continue, pause by button, P / Esc
 // or when the tab is hidden.
 function proceed(): void {
-  if (flow.phase === 'menu' || flow.phase === 'start') startLevel(flow);
+  if (flow.phase === 'menu' || flow.phase === 'start') start();
   else if (flow.phase === 'paused') resume(flow);
   else if (resultScreen.ready && nextLevel(flow)) loadLevel();
 }
@@ -99,8 +111,10 @@ if (import.meta.env.DEV) {
   (window as unknown as Record<string, unknown>).__torheit = { flow, level: () => runner.level, scene: () => runner.scene };
 }
 
-const showFps = import.meta.env.DEV || params.has('debug');
+const showFps = import.meta.env.DEV || params.has('debug') || STRESS;
 const fps = showFps ? new FpsMeter(container, stage.renderer) : null;
+
+if (STRESS) start(); // no menu: the measurement begins at once
 
 let last = performance.now();
 
@@ -109,8 +123,10 @@ function frame(now: number): void {
   last = now;
   const dt = gameDt(flow, rawDt, MAX_DT);
 
+  const t0 = performance.now();
   const running = flow.phase === 'run' || flow.phase === 'finale';
   runner.step(dt, running);
+  const t1 = performance.now();
   if (running) {
     const { enteredFinale, outcome, army } = runner.level;
     if (enteredFinale) enterFinale(flow);
@@ -124,8 +140,14 @@ function frame(now: number): void {
   mainMenu.sync(flow);
   resultScreen.sync(flow, rawDt); // real time: the tap guard is about the player, not the game clock
 
+  const t2 = performance.now();
   stage.render();
-  fps?.tick(rawDt);
+  if (fps) {
+    const cost = { logic: t1 - t0, scene: t2 - t1, render: performance.now() - t2 };
+    fps.tick(rawDt, cost);
+    if (flow.phase === 'run') fps.measure(rawDt, cost);
+    else if (flow.phase !== 'paused') fps.finishMeasuring(); // the boss fight is no full load
+  }
   requestAnimationFrame(frame);
 }
 

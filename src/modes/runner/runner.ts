@@ -13,7 +13,8 @@ import { ARMY_FORMATION, ARMY_MAX_HALF_WIDTH, ArmyView, FORMATION_SPACING } from
 import { NumberLabels } from '../../core/render/number-label.ts';
 import type { Stage } from '../../app/render/stage.ts';
 import { createLevelRun, stepLevel, type LevelRun, type LevelRunConfig } from './logic/level-run.ts';
-import { LEVELS, RUN_SPEED } from './logic/levels.ts';
+import type { Level } from './logic/level-format.ts';
+import { RUN_SPEED } from './logic/levels.ts';
 import { lateralLimit } from './logic/track.ts';
 import { CameraRig } from './render/camera-rig.ts';
 import { LevelScene } from './render/level-scene.ts';
@@ -28,6 +29,8 @@ const LEVEL_CONFIG: LevelRunConfig = {
 };
 
 export interface RunnerOptions {
+  /** The levels to play, in order. */
+  readonly levels: readonly Level[];
   /** Army size every level starts with, or null for the level's own. */
   readonly startArmy: number | null;
   readonly startWeapon: WeaponId;
@@ -130,7 +133,7 @@ export class Runner {
   }
 
   private createLevel(index: number): LevelRun {
-    const data = LEVELS[index]!;
+    const data = this.options.levels[index]!;
     return createLevelRun(
       data.track,
       this.options.startArmy ?? data.startArmy,
