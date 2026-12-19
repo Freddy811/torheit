@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from './random.ts';
-import { closeGap, pickFront } from './ranks.ts';
+import { closeGap, pickFront, refillGap } from './ranks.ts';
 
 describe('pickFront', () => {
   it('picks mostly figures near the front, but not always the same', () => {
@@ -59,5 +59,29 @@ describe('closeGap', () => {
     const ways = Array.from({ length: 9 }, (_, i) => Math.abs(z[i]! - place[i]!));
     expect(Math.max(...ways)).toBeLessThanOrEqual(4);
     expect(ways.filter((w) => w > 0).length).toBeGreaterThan(2);
+  });
+});
+
+describe('refillGap', () => {
+  it('replaces just the fallen one by the new one; nobody jumps', () => {
+    for (let hole = 0; hole < 30; hole++) {
+      const x = Float32Array.from({ length: 30 }, (_, i) => i % 5);
+      const z = Float32Array.from({ length: 30 }, (_, i) => Math.floor(i / 5));
+      const all = () => Array.from(x, (v, i) => `${v}/${z[i]}`);
+      const expected = all().filter((_, i) => i !== hole).concat('2/9').sort();
+      refillGap(x, z, 30, hole, 2, 9);
+      expect(all().sort()).toEqual(expected);
+    }
+  });
+
+  it('lets those in between move up, so the new one only takes a place at the rear', () => {
+    const x = new Float32Array(10);
+    const z = Float32Array.from({ length: 10 }, (_, i) => i);
+    const place = z.slice();
+    refillGap(x, z, 10, 0, 0, 12);
+    const ways = Array.from(z, (v, i) => Math.abs(v - place[i]!));
+    expect(Math.max(...ways)).toBeLessThanOrEqual(4);
+    expect(ways.filter((w) => w > 0).length).toBeGreaterThan(4);
+    expect(z.indexOf(12)).toBeGreaterThanOrEqual(8);
   });
 });

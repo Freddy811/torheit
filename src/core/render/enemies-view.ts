@@ -8,9 +8,10 @@ import {
   type EnemyGroup,
   type EnemyGroupInit,
 } from '../logic/enemies.ts';
+import { FALL_POOL_SIZE } from '../logic/falling.ts';
 import { formationFor } from '../logic/formation.ts';
 import { createRandom } from '../logic/random.ts';
-import { closeGap, pickFront } from '../logic/ranks.ts';
+import { closeGap, pickFront, refillGap } from '../logic/ranks.ts';
 import { FORMATION_SPACING } from './army-view.ts';
 import type { FallingView } from './falling-view.ts';
 import { ENEMY_RED, createFigureGeometry } from './figure.ts';
@@ -29,10 +30,11 @@ import type { NumberLabels } from './number-label.ts';
  * logic keeps walking on screen until its last shots arrive.
  *
  * Every figure that goes falls over (`FallingView`, #111), mostly near the
- * front, and those behind move up. A horde of more than `GROUP_MAX_FIGURES`
- * starts with that many figures and loses them all the way (`groupFigures`).
- * So it may be drawn shorter than the logic's, but always behind the same
- * front row.
+ * front, and those behind run up. A horde of more than `GROUP_MAX_FIGURES`
+ * starts with that many figures and first stays that big: new ones come
+ * running from behind (#122). Later it loses more than it gets
+ * (`groupFigures`), so it may be drawn shorter than the logic's, but always
+ * behind the same front row.
  *
  * Contact (`contact`): the logic resolves the 1:1 fight at once; the view
  * lets both numbers fall together over `CONTACT_TIME` while the group sticks
@@ -58,8 +60,35 @@ const AHEAD_CULL = 100;
 /** Groups keep to the bridge's width, as in the logic (enemies.ts). */
 const GROUP_FORMATION = formationFor(FORMATION_SPACING, GROUP_MAX_HALF_WIDTH);
 
-/** How fast figures close the gaps, in 1/s (like the army's). */
+/** How fast figures close the gaps, in 1/s (like the army's), and the fastest they run for it, in units/s. */
 const CLOSE_RATE = 5;
+const RUN_SPEED = 9;
+/** A figure this far from its place or further runs as hard as it can: it leans forwards and hops higher. */
+const HURRY_WAY = 1.2;
+const LEAN = 0.15;
+const HURRY_LEAN = 0.3;
+const HURRY_HOP = 0.1;
+/** Its steps go with the way it runs, in radians per unit. */
+const HURRY_STRIDE = 2;
+
+/**
+ * Of a horde with more enemies than figures, this many times its share of the
+ * figures fall (like the army's `CROWD_LOSSES`), but never more than enemies
+ * did. Those beyond what `groupFigures` takes away are replaced from behind.
+ * Once the horde shrinks, fewer and fewer come (this power of how full it is),
+ * or they would hide that it gets shorter.
+ */
+const CROWD_LOSSES = 3;
+const REFILL_FADE = 3;
+/** No replacing while more figures than this are falling: the rest of the pool is for real losses of both sides. */
+const REFILL_MAX_FALLING = FALL_POOL_SIZE / 5;
+/** New figures appear this far behind the rear of a full horde and grow to full size over the first part of the way. */
+const RUN_UP = 3;
+const GROW_WAY = 1;
+/** Where they appear, measured from the front row. */
+const APPEAR_Z = 2 * groupHalfLength(GROUP_MAX_FIGURES, FORMATION_SPACING) + RUN_UP;
+/** They start up to this much further back, not yet visible, so they come as a stream and not in rows. */
+const SCATTER = 2;
 
 export class EnemiesView {
   readonly mesh: THREE.InstancedMesh;
@@ -80,6 +109,8 @@ export class EnemiesView {
   private readonly punch: Float32Array;
   /** Count shown per group (as of the last `update`). */
   private readonly shown: Int32Array;
+  /** Part of a figure still to be replaced for the enemies lost, per group. */
+  private readonly unseen: Float32Array;
 
   /** Figures drawn per group, and where each is: x from the group's middle, z behind its front row. */
   private readonly figures: Int32Array;
@@ -110,6 +141,7 @@ export class EnemiesView {
     this.contactGap = new Float32Array(n);
     this.punch = new Float32Array(n);
     this.shown = new Int32Array(n);
+    this.unseen = new Float32Array(n);
 
     this.figures = new Int32Array(n);
     this.middle = new Float32Array(n);
@@ -181,6 +213,7 @@ export class EnemiesView {
     const capacity = this.mesh.instanceMatrix.count;
 
     const glide = 1 - Math.exp(-CLOSE_RATE * Math.max(0, dt));
+    const maxStep = RUN_SPEED * Math.max(0, dt);
 
     let figures = 0;
     for (let i = 0; i < this.groups.length; i++) {
@@ -203,6 +236,7 @@ export class EnemiesView {
       this.x[i] = group.x;
 
       const shown = group.count + Math.round(this.impacts.pending(i)) + this.contactPending(i);
+      const lost = this.shown[i]! - shown;
       this.shown[i] = shown;
 
       // Once the fight has played out, the army's "−N" rises above its own number
@@ -218,13 +252,29 @@ export class EnemiesView {
       const posX = this.posX[i]!;
       const posZ = this.posZ[i]!;
       const gx = this.x[i]!;
-      const n = groupFigures(shown, this.groups[i]!.count);
+      const before = this.figures[i]!;
+      const start = this.groups[i]!.count;
+      let n = Math.min(before, groupFigures(shown, start));
+      const fighting = this.contactLost[i]!;
+      const wipedOut = group.count === 0 && fighting > 0 && shown <= fighting;
+      // Once the last shots have landed, nobody comes after those falling in the last fight: the figures go evenly with the number.
+      if (wipedOut) n = Math.min(n, Math.ceil((groupFigures(fighting, start) * shown) / fighting));
       const speed = dt > 0 ? (frontBefore - front) / dt : 0; // towards the army: scene +z
-      for (let left = this.figures[i]!; left > n; left--) {
-        const k = pickFront(posZ, left, this.random);
-        this.falling?.enemy(gx + posX[k]!, -(front + posZ[k]!), speed);
-        closeGap(posX, posZ, left, k);
+      let refills = 0;
+      if (start > GROUP_MAX_FIGURES && lost > 0 && shown > 0 && !wipedOut) {
+        const gone = before - n;
+        const falls = Math.min(lost, (CROWD_LOSSES * before * lost) / (shown + lost));
+        this.unseen[i]! += Math.max(0, falls - gone) * Math.pow(before / GROUP_MAX_FIGURES, REFILL_FADE);
+        refills = Math.floor(this.unseen[i]!);
+        this.unseen[i]! -= refills;
+        refills = Math.min(refills, before, REFILL_MAX_FALLING - (this.falling?.figures.active ?? 0));
       }
+      for (; refills > 0; refills--) {
+        const k = this.fall(i, before, speed);
+        const newX = (2 * this.random() - 1) * GROUP_FORMATION.halfWidth(GROUP_MAX_FIGURES);
+        refillGap(posX, posZ, before, k, newX, APPEAR_Z + this.random() * SCATTER);
+      }
+      for (let left = before; left > n; left--) closeGap(posX, posZ, left, this.fall(i, left, speed));
       this.figures[i] = n;
       if (n === 0) continue;
 
@@ -236,17 +286,23 @@ export class EnemiesView {
       const hop = waiting ? 0.03 : 0.08;
       for (let k = 0; k < n && figures < capacity; k++) {
         GROUP_FORMATION.offset(k, n, this.offset);
-        const px = (posX[k] = posX[k]! + (this.offset.x - posX[k]!) * glide);
-        const pz = (posZ[k] = posZ[k]! + (halfLength + this.offset.z - posZ[k]!) * glide);
-        const phase = time * stride + k * 1.7 + i;
-        this.dummy.position.set(gx + px, Math.abs(Math.sin(phase)) * hop, -(front + pz));
-        this.dummy.rotation.set(0.15, Math.PI, Math.sin(phase) * 0.08);
+        const wayX = this.offset.x - posX[k]!;
+        const wayZ = halfLength + this.offset.z - posZ[k]!;
+        const way = Math.hypot(wayX, wayZ);
+        const step = way * glide > maxStep ? maxStep / way : glide;
+        const px = (posX[k] = posX[k]! + wayX * step);
+        const pz = (posZ[k] = posZ[k]! + wayZ * step);
+        const hurry = Math.min(1, way / HURRY_WAY);
+        const phase = time * stride + k * 1.7 + i - pz * HURRY_STRIDE;
+        this.dummy.position.set(gx + px, Math.abs(Math.sin(phase)) * (hop + HURRY_HOP * hurry), -(front + pz));
+        this.dummy.rotation.set(LEAN + HURRY_LEAN * hurry, Math.PI, Math.sin(phase) * 0.08);
+        this.dummy.scale.setScalar(Math.max(1e-3, Math.min(1, (APPEAR_Z - pz) / GROW_WAY)));
         this.dummy.updateMatrix();
         this.mesh.setMatrixAt(figures++, this.dummy.matrix);
       }
 
       const size = (0.9 + 0.15 * this.punch[i]!) * ls;
-      this.labels.add(String(shown), gx, 1.7 * ls, -(front + this.middle[i]!), size, String(this.groups[i]!.count).length);
+      this.labels.add(String(shown), gx, 1.7 * ls, -(front + this.middle[i]!), size, String(start).length);
     }
 
     this.mesh.count = figures;
@@ -278,9 +334,19 @@ export class EnemiesView {
     this.contactLeft.fill(0);
     this.contactSince.fill(-1);
     this.contactGap.fill(0);
+    this.unseen.fill(0);
     this.punch.fill(0);
     this.mesh.count = 0;
     this.mesh.visible = false;
+  }
+
+  /** One of the first `n` figures of group `i` falls, most likely near the front. Returns its index. */
+  private fall(i: number, n: number, speed: number): number {
+    const k = pickFront(this.posZ[i]!, n, this.random);
+    const z = this.posZ[i]![k]!;
+    // One that only just appears goes unseen.
+    if (z < APPEAR_Z - GROW_WAY) this.falling?.enemy(this.x[i]! + this.posX[i]![k]!, -(this.front[i]! + z), speed);
+    return k;
   }
 
   /** Losses of the contact fight of group `index` not yet shown (both sides alike). */
