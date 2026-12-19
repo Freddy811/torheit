@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS, RUN_SPEED } from './levels.ts';
 import type { Level } from './level-format.ts';
+import { createRandom } from '../../../core/logic/random.ts';
 import { createLevelRun, stepLevel, type LevelRun } from './level-run.ts';
 import { applyGate, type GateOp } from '../../../core/logic/gates.ts';
 import { armyWidth } from '../../../core/logic/army.ts';
@@ -64,12 +65,15 @@ function somethingHappened(level: LevelRun): boolean {
   );
 }
 
-/** Plays a level from its start army, taking gate pair i on side `sides[i]` (−1 left, 1 right). */
-function play(data: Level, sides: readonly number[], dt = DT): PlayResult {
+/**
+ * Plays a level from its start army, taking gate pair i on side `sides[i]`
+ * (−1 left, 1 right). `frame` gives the length of each frame.
+ */
+function play(data: Level, sides: readonly number[], frame: number | (() => number) = DT): PlayResult {
   const level = createLevelRun(data.track, data.startArmy, 'pistol', data.boss, CONFIG);
   const pairs = trackGatePairs(data.track);
   const beforeGate: number[] = [];
-  let frames = 0;
+  let time = 0;
   let lastEvent = 0;
   let longestGap = 0;
   let lastAction = 0;
@@ -80,7 +84,9 @@ function play(data: Level, sides: readonly number[], dt = DT): PlayResult {
   let maxFigures = 0;
   let roomBehind = Infinity;
   let roomBeside = Infinity;
-  for (; frames * dt < 300 && level.outcome === null; frames++) {
+  while (time < 300 && level.outcome === null) {
+    const dt = typeof frame === 'number' ? frame : frame();
+    time += dt;
     // Steer towards the side of the next gate pair (or the centre after the last).
     const next = pairs.findIndex((p) => p.distance >= level.army.distance);
     const x = next < 0 ? 0 : sides[next]! * 1.5;
@@ -97,18 +103,18 @@ function play(data: Level, sides: readonly number[], dt = DT): PlayResult {
     }
     for (const e of level.gateEvents) if (e.type === 'gate') beforeGate.push(e.before);
     if (somethingHappened(level)) {
-      longestGap = Math.max(longestGap, (frames + 1 - lastEvent) * dt);
-      lastEvent = frames + 1;
+      longestGap = Math.max(longestGap, time - lastEvent);
+      lastEvent = time;
     }
     if (somethingHappened(level) || level.hits.length > 0) {
-      longestIdle = Math.max(longestIdle, (frames + 1 - lastAction) * dt);
-      lastAction = frames + 1;
+      longestIdle = Math.max(longestIdle, time - lastAction);
+      lastAction = time;
     }
   }
   return {
     outcome: level.outcome,
     army: level.army.count,
-    seconds: frames * dt,
+    seconds: time,
     beforeGate,
     longestGap,
     longestIdle,
@@ -281,12 +287,27 @@ describe('the 10 levels', () => {
   });
 
   LEVELS.forEach((level, i) => {
-    it(`${level.name} plays the same at 30, 60 and 120 Hz`, () => {
+    it(`${level.name} costs the same soldiers at any frame rate, however uneven (#113)`, () => {
       const best = bestRoute(i);
-      for (const hz of [30, 120]) {
-        const other = play(level, best.sides, 1 / hz);
-        expect(other.outcome, `${hz} Hz`).toBe('victory');
-        expect(Math.abs(other.army / best.army - 1), `${hz} Hz`).toBeLessThanOrEqual(0.02);
+      const random = createRandom(i + 1);
+      const uneven = (hz: number, by: number) => () => (1 + by * (2 * random() - 1)) / hz;
+      const frames: Record<string, number | (() => number)> = {
+        '30 Hz': 1 / 30,
+        '120 Hz': 1 / 120,
+        '144 Hz': 1 / 144,
+        '240 Hz': 1 / 240,
+        '60 Hz ±10 %': uneven(60, 0.1),
+        '120 Hz ±10 %': uneven(120, 0.1),
+        '60 Hz with dropped frames': () => (random() < 0.1 ? 1 / 20 : 1 / 60),
+      };
+      for (const [name, frame] of Object.entries(frames)) {
+        const { outcome, army, fightLosses, beforeGate } = play(level, best.sides, frame);
+        expect({ outcome, army, fightLosses, beforeGate }, name).toEqual({
+          outcome: best.outcome,
+          army: best.army,
+          fightLosses: best.fightLosses,
+          beforeGate: best.beforeGate,
+        });
       }
     });
 
