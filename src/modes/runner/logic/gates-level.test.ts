@@ -3,16 +3,16 @@ import type { GateSide } from '../../../core/logic/gate-pairs.ts';
 import type { ShootingGate } from '../../../core/logic/gates.ts';
 import type { WeaponId } from '../../../core/logic/weapons.ts';
 import { GATES_LEVEL } from './gates-level.ts';
+import { checkLevel } from './level-check.ts';
 import { createLevelRun, stepLevel } from './level-run.ts';
-import { LEVELS, RUN_SPEED } from './levels.ts';
+import { LEVELS } from './levels.ts';
+import { RUNNER_CONFIG } from './runner-config.ts';
 
 const DT = 1 / 60;
-const CONFIG = { speed: RUN_SPEED, margin: 0.25, spacing: 0.55, maxHalfWidth: 2.2, enemyHoming: 2.5 };
-const SIDES: readonly GateSide[] = ['left', 'right'];
 
 /** Plays a route; per gate: how it was passed, the weapon and which targets the shots went to on the way there. */
 function play(route: readonly GateSide[]) {
-  const level = createLevelRun(GATES_LEVEL.track, GATES_LEVEL.startArmy, 'pistol', GATES_LEVEL.boss, CONFIG);
+  const level = createLevelRun(GATES_LEVEL.track, GATES_LEVEL.startArmy, 'pistol', GATES_LEVEL.boss, RUNNER_CONFIG);
   const passed: { gate: ShootingGate; weapon: WeaponId; targets: string[] }[] = [];
   let targets: string[] = [];
   for (let t = 0; t < 120 && level.outcome === null; t += DT) {
@@ -57,12 +57,9 @@ describe('the test level for shooting gates', () => {
     expect(fourth!.gate.value).toBe(fourth!.gate.max);
   });
 
-  it('can be won on every route', () => {
-    for (let r = 0; r < 16; r++) {
-      const route = [0, 1, 2, 3].map((i) => SIDES[(r >> i) & 1]!);
-      const { level, passed } = play(route);
-      expect(level.outcome, `${route} ${passed.map((p) => p.gate.value)}`).toBe('victory');
-    }
+  it('can be won on every route, unless the army changes sides right before a gate', () => {
+    expect(checkLevel(GATES_LEVEL).wins).toBe(16);
+    expect(checkLevel(GATES_LEVEL, { switchLead: 0.5 }).wins).toBeLessThan(16);
   });
 
   it('is not one of the levels', () => {

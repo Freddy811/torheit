@@ -9,24 +9,15 @@ import {
   type SteeringState,
 } from '../../core/logic/steering.ts';
 import type { WeaponId } from '../../core/logic/weapons.ts';
-import { ARMY_FORMATION, ARMY_MAX_HALF_WIDTH, ArmyView, FORMATION_SPACING } from '../../core/render/army-view.ts';
+import { ARMY_FORMATION, ArmyView, FORMATION_SPACING } from '../../core/render/army-view.ts';
 import { NumberLabels } from '../../core/render/number-label.ts';
 import type { Stage } from '../../app/render/stage.ts';
-import { createLevelRun, stepLevel, type LevelRun, type LevelRunConfig } from './logic/level-run.ts';
+import { createLevelRun, stepLevel, type LevelRun } from './logic/level-run.ts';
 import type { Level } from './logic/level-format.ts';
-import { RUN_SPEED } from './logic/levels.ts';
+import { RUNNER_CONFIG } from './logic/runner-config.ts';
 import { lateralLimit } from './logic/track.ts';
 import { CameraRig } from './render/camera-rig.ts';
 import { LevelScene } from './render/level-scene.ts';
-
-const EDGE_MARGIN = 0.25; // keeps the outer figures' bodies on the bridge
-const LEVEL_CONFIG: LevelRunConfig = {
-  speed: RUN_SPEED, // track units per second
-  margin: EDGE_MARGIN,
-  spacing: FORMATION_SPACING,
-  maxHalfWidth: ARMY_MAX_HALF_WIDTH,
-  enemyHoming: 2.5,
-};
 
 export interface RunnerOptions {
   /** The levels to play, in order. */
@@ -101,7 +92,7 @@ export class Runner {
     const steer = this.input.consume(dt);
     let cutOff = 0;
     if (running) {
-      steeringConfig.halfWidth = lateralLimit(level.track, EDGE_MARGIN + ARMY_FORMATION.halfWidth(scene.shownCount()));
+      steeringConfig.halfWidth = lateralLimit(level.track, RUNNER_CONFIG.margin + ARMY_FORMATION.halfWidth(scene.shownCount()));
       cutOff = steerBy(steering, steer, steeringConfig);
       stepLevel(level, dt, this.steer);
       scene.handle(this.time);
@@ -125,7 +116,7 @@ export class Runner {
     const shownCount = scene.shownCount(); // crate bonus shows with the burst
     labels.begin(); // crates, enemies and the finale target add their numbers
     scene.update(dt, time, camera.zoom, squeeze);
-    army.update(shownCount, armyX, armyZ, time, dt, squeeze, this.trail, lateralLimit(level.track, EDGE_MARGIN), scene.falling);
+    army.update(shownCount, armyX, armyZ, time, dt, squeeze, this.trail, lateralLimit(level.track, RUNNER_CONFIG.margin), scene.falling);
     scene.falling.update(dt); // both sides have reported who fell
     if (shownCount > 0) labels.add(String(shownCount), armyX + army.shiftX, 1.7 * camera.zoom, armyZ, 0.9 * camera.zoom);
     camera.update(dt, level.army.count, armyX, armyZ);
@@ -139,7 +130,7 @@ export class Runner {
       this.options.startArmy ?? data.startArmy,
       this.options.startWeapon,
       data.boss,
-      LEVEL_CONFIG,
+      RUNNER_CONFIG,
     );
   }
 }

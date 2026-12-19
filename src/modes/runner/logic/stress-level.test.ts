@@ -2,18 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { GROUP_MAX_FIGURES, groupFigures } from '../../../core/logic/enemies.ts';
 import { MAX_FIGURES } from '../../../core/logic/formation.ts';
 import { createLevelRun, stepLevel } from './level-run.ts';
-import { LEVELS, RUN_SPEED } from './levels.ts';
+import { LEVELS } from './levels.ts';
+import { RUNNER_CONFIG } from './runner-config.ts';
 import { STRESS_LEVEL } from './stress-level.ts';
 import { trackEnemies } from './track.ts';
 
 const DT = 1 / 60;
-const CONFIG = { speed: RUN_SPEED, margin: 0.25, spacing: 0.55, maxHalfWidth: 2.2, enemyHoming: 2.5 };
 /** Groups further ahead of the army than this are not drawn (enemies-view.ts). */
 const VIEW_AHEAD = 100;
 
 describe('the stress scene', () => {
   it('keeps the full load for a minute', () => {
-    const level = createLevelRun(STRESS_LEVEL.track, STRESS_LEVEL.startArmy, 'machineGun', STRESS_LEVEL.boss, CONFIG);
+    const level = createLevelRun(STRESS_LEVEL.track, STRESS_LEVEL.startArmy, 'machineGun', STRESS_LEVEL.boss, RUNNER_CONFIG);
     const starts = trackEnemies(STRESS_LEVEL.track).map((g) => g.count);
     let seconds = 0;
     let idle = 0;
