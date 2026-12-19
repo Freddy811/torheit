@@ -4,6 +4,7 @@ import type { GameFlow } from './game-flow.ts';
  * What the in-run HUD shows (GDD "Look & Feel": level number on top, pause
  * top right, nothing else during the run). Pure logic, read by render/hud.ts.
  *
+ * - menu: nothing
  * - start: nothing (the start screen names the level itself)
  * - run / finale: level number and pause button
  * - paused: level number; the pause screen takes the button's place
