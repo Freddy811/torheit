@@ -11,7 +11,8 @@ import { LevelScene } from './level-scene.ts';
 
 const DT = 1 / 60;
 /** The views only add labels; no canvas needed. */
-const labels = { add: () => {} } as unknown as NumberLabels;
+const shownLabels: string[] = [];
+const labels = { add: (text: string) => shownLabels.push(text) } as unknown as NumberLabels;
 const CONFIG = { speed: 6, margin: 0, spacing: FORMATION_SPACING, maxHalfWidth: ARMY_MAX_HALF_WIDTH, enemyHoming: 2.5 };
 
 function setup(
@@ -31,6 +32,7 @@ function setup(
   let t = 0;
   const step = () => {
     t += DT;
+    shownLabels.length = 0;
     stepLevel(level, DT, 0);
     scene.handle(t);
     scene.update(DT, t);
@@ -160,6 +162,22 @@ describe('LevelScene: the result waits for the screen', () => {
     expect(scene.shownCount()).toBe(0);
     // The fight and its "−N" took their time on screen.
     expect(frames * DT).toBeGreaterThanOrEqual(CONTACT_TIME);
+  });
+
+  it('shows the boss HP only once no enemy group is left in front of it', () => {
+    const { level, scene, step } = setup(null, 40, 'pistol', [{ z: 70, count: 60, speed: 6 }], 1234);
+    let hiddenFrames = 0;
+    let f = 0;
+    for (; f < 3000 && !scene.enemyView.shownGone(0); f++) {
+      step();
+      if (scene.enemyView.shownGone(0)) break;
+      expect(shownLabels).not.toContain('1234');
+      hiddenFrames++;
+    }
+    expect(hiddenFrames).toBeGreaterThan(30);
+    expect(level.army.distance).toBeLessThan(60); // before the finale
+    step();
+    expect(shownLabels).toContain('1234');
   });
 
   it('is settled after a victory only once the last shot hit the boss', () => {

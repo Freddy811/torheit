@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Crate } from './crates.ts';
-import type { EnemyGroupInit } from './enemies.ts';
+import { groupHalfLength, type EnemyGroupInit } from './enemies.ts';
 import { DEFAULT_BOSS, type BossConfig } from './boss.ts';
 import type { GatePair } from './gate-pairs.ts';
 import { createLevelRun, stepLevel, type LevelRun } from './level-run.ts';
@@ -68,6 +68,35 @@ describe('LevelRun: events of a step', () => {
     });
     expect(lost).toBe(5);
     expect(level.army.count).toBe(0);
+  });
+
+  it('a group under fire closes ranks: its front row keeps coming at walking speed', () => {
+    const level = makeLevel(makeTrack({ enemies: [{ z: 30, count: 290, speed: 4 }] }), 60);
+    const g = level.field.enemies[0]!;
+    const front = () => g.z - groupHalfLength(g.count, CONFIG.spacing);
+    const start = front();
+    for (let f = 0; f < 60; f++) stepLevel(level, DT, 0);
+    expect(g.count).toBeLessThan(240);
+    expect(g.count).toBeGreaterThan(0);
+    expect(start - front()).toBeCloseTo(4, 1);
+  });
+
+  it('a contact fight ends the same at any frame rate', () => {
+    const left = [30, 60, 120, 144].map((hz) => {
+      const level = makeLevel(makeTrack({ enemies: [{ z: 50, count: 1200, speed: 25 }] }), 500, 1e6, 'machineGun');
+      for (let t = 0; t < 4; t += 1 / hz) stepLevel(level, 1 / hz, 0);
+      return level.army.count;
+    });
+    expect(left[0]).toBeLessThan(500);
+    expect(left[0]).toBeGreaterThan(0);
+    expect(Math.max(...left) - Math.min(...left)).toBeLessThanOrEqual(500 * 0.02);
+  });
+
+  it('adds up the hits of one frame per target', () => {
+    const level = makeLevel(makeTrack({ enemies: [{ z: 20, count: 500, speed: 0 }] }), 240);
+    stepLevel(level, 1 / 30, 0);
+    expect(level.hits).toHaveLength(1);
+    expect(level.hits[0]).toMatchObject({ shots: 8, killed: 8, damage: 8 });
   });
 
   it('reports a crate bounce with the soldiers lost', () => {

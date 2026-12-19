@@ -116,7 +116,7 @@ export class LevelScene {
     this.crateView.update(dt, crates, army.distance, time, labelScale);
     this.enemyView.update(dt, level.field.enemies, army.distance, army.x, time, labelScale);
     const fight = level.fight;
-    this.bossView.update(dt, army.distance, fight?.status === 'fighting' ? fight.nextStrikeIn : Infinity, labelScale);
+    this.bossView.update(dt, army.distance, fight?.status === 'fighting' ? fight.nextStrikeIn : Infinity, labelScale, this.enemiesGone());
     this.lossEffect = Math.max(0, this.lossEffect - dt);
 
     // The strike's shock wave reached the army: its soldiers fall, a "−N" rises.
@@ -156,6 +156,12 @@ export class LevelScene {
       this.enemyView.armyContactPending() +
       this.bossView.armyStrikePending()
     );
+  }
+
+  /** True once every enemy group is off the screen, also the figures whose last shots are in flight. */
+  private enemiesGone(): boolean {
+    for (let i = 0; i < this.level.field.enemies.length; i++) if (!this.enemyView.shownGone(i)) return false;
+    return true;
   }
 
   /**

@@ -10,6 +10,8 @@ export const BOSS_SETBACK = 2.5;
 /** The HP number sits this high, in front of the chest. */
 const LABEL_Y = 3.2;
 const LABEL_FRONT = 1.4;
+/** Seconds the HP number takes to pop up once nothing stands in front of the boss. */
+const LABEL_POP = 0.2;
 /** Only drawn when closer than this (the fog hides it anyway). */
 const DRAW_AHEAD = 90;
 /** The shock wave of a strike runs along the bridge this fast (units per second). */
@@ -93,6 +95,8 @@ export class BossView {
   private readonly windup: number;
   private readonly pose: BossPose = { lean: 0, squash: 0, lift: 0 };
   private punch = 0;
+  /** 0 while the HP number is hidden, then pops up to 1. */
+  private labelIn = 0;
   private sinceStrike = Infinity;
   private sinceFall = 0;
   /** Shock wave: distance run from the boss (−1: not running), soldiers it carries, distance to reach. */
@@ -165,10 +169,13 @@ export class BossView {
 
   /**
    * Places the boss for this frame. `untilStrike`: the fight's `nextStrikeIn`
-   * while it is on (else Infinity). Call between `labels.begin()` and
+   * while it is on (else Infinity). `showHp`: false while an enemy group
+   * still stands in front of the boss, whose number would cover the HP (#98).
+   * Call between `labels.begin()` and
    * `labels.end()`.
    */
-  update(dt: number, armyDistance: number, untilStrike: number, labelScale = 1): void {
+  update(dt: number, armyDistance: number, untilStrike: number, labelScale = 1, showHp = true): void {
+    this.labelIn = showHp ? Math.min(1, this.labelIn + dt / LABEL_POP) : 0;
     this.impacts.update(dt, this.onLand);
     this.punch = Math.max(0, this.punch - dt * 6);
     this.sinceStrike += dt;
@@ -190,9 +197,9 @@ export class BossView {
     this.mesh.rotation.x = lean;
     this.mesh.position.y = lift;
     this.mesh.scale.set(pulse * (1 + squash / 2), (1 - squash) / pulse, pulse * (1 + squash / 2));
-    if (gone) return;
+    if (gone || this.labelIn === 0) return;
 
-    const height = 1.6 * labelScale * (1 + this.punch * 0.15);
+    const height = 1.6 * labelScale * this.labelIn * (1 + this.punch * 0.15);
     // In front of the chest (the run camera looks too low to see above the
     // fists), following the lean so the number moves with the boss.
     const y = LABEL_Y;

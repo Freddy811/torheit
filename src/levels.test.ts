@@ -3,6 +3,7 @@ import { LEVELS, RUN_SPEED } from './levels.ts';
 import type { Level } from './logic/level-format.ts';
 import { createLevelRun, stepLevel, type LevelRun } from './logic/level-run.ts';
 import { applyGate, type GateOp } from './logic/gates.ts';
+import { GROUP_MAX_FIGURES } from './logic/enemies.ts';
 import { trackCrates, trackEnemies, trackGatePairs } from './logic/track.ts';
 
 const DT = 1 / 60;
@@ -29,6 +30,13 @@ interface PlayResult {
   longestGap: number;
   /** The same, but any shot at a target counts as well. */
   longestIdle: number;
+  /** Contact fights with enemy groups and the soldiers lost in them. */
+  fights: number;
+  fightLosses: number;
+  /** Army size when the boss fight began (0: never got there). */
+  atBoss: number;
+  /** Most enemy figures drawn at once. */
+  maxFigures: number;
 }
 
 /**
@@ -47,7 +55,7 @@ function somethingHappened(level: LevelRun): boolean {
 }
 
 /** Plays a level from its start army, taking gate pair i on side `sides[i]` (−1 left, 1 right). */
-function play(data: Level, sides: readonly number[]): PlayResult {
+function play(data: Level, sides: readonly number[], dt = DT): PlayResult {
   const level = createLevelRun(data.track, data.startArmy, 'pistol', data.boss, CONFIG);
   const pairs = trackGatePairs(data.track);
   const beforeGate: number[] = [];
@@ -56,22 +64,50 @@ function play(data: Level, sides: readonly number[]): PlayResult {
   let longestGap = 0;
   let lastAction = 0;
   let longestIdle = 0;
-  for (; frames < 60 * 300 && level.outcome === null; frames++) {
+  let fights = 0;
+  let fightLosses = 0;
+  let atBoss = 0;
+  let maxFigures = 0;
+  for (; frames * dt < 300 && level.outcome === null; frames++) {
     // Steer towards the side of the next gate pair (or the centre after the last).
     const next = pairs.findIndex((p) => p.distance >= level.army.distance);
     const x = next < 0 ? 0 : sides[next]! * 1.5;
-    stepLevel(level, DT, x);
+    stepLevel(level, dt, x);
+    fights += level.contacts.length;
+    for (const c of level.contacts) fightLosses += c.lost;
+    if (level.enteredFinale) atBoss = level.army.count;
+    maxFigures = Math.max(maxFigures, figuresInView(level));
     for (const e of level.gateEvents) if (e.type === 'gate') beforeGate.push(e.before);
     if (somethingHappened(level)) {
-      longestGap = Math.max(longestGap, (frames + 1 - lastEvent) * DT);
+      longestGap = Math.max(longestGap, (frames + 1 - lastEvent) * dt);
       lastEvent = frames + 1;
     }
     if (somethingHappened(level) || level.hits.length > 0) {
-      longestIdle = Math.max(longestIdle, (frames + 1 - lastAction) * DT);
+      longestIdle = Math.max(longestIdle, (frames + 1 - lastAction) * dt);
       lastAction = frames + 1;
     }
   }
-  return { outcome: level.outcome, army: level.army.count, seconds: frames * DT, beforeGate, longestGap, longestIdle };
+  return {
+    outcome: level.outcome,
+    army: level.army.count,
+    seconds: frames * dt,
+    beforeGate,
+    longestGap,
+    longestIdle,
+    fights,
+    fightLosses,
+    atBoss,
+    maxFigures,
+  };
+}
+
+/** Enemy figures drawn now: groups up to 100 units ahead (enemies-view.ts), each capped. */
+function figuresInView(level: LevelRun): number {
+  let sum = 0;
+  for (const g of level.field.enemies) {
+    if (g.z - level.army.distance <= 100) sum += Math.min(g.count, GROUP_MAX_FIGURES);
+  }
+  return sum;
 }
 
 function allRoutes(n: number): number[][] {
@@ -194,11 +230,48 @@ describe('the 10 levels', () => {
     expect(Math.max(...peaks(9))).toBeGreaterThan(Math.max(...peaks(0)));
   });
 
-  it('forgive one wrong gate in level 1', () => {
-    const greedy = greedyRoute(LEVELS[0]!);
-    greedy.forEach((_, g) => {
-      const oneWrong = greedy.map((side, j) => (j === g ? -side : side));
-      expect(play(LEVELS[0]!, oneWrong).outcome, `gate ${g + 1}`).toBe('victory');
+  LEVELS.slice(0, 3).forEach((level, i) => {
+    it(`${level.name} forgives one wrong gate`, () => {
+      const best = bestRoute(i).sides;
+      best.forEach((_, g) => {
+        const oneWrong = best.map((side, j) => (j === g ? -side : side));
+        expect(play(level, oneWrong).outcome, `gate ${g + 1}`).toBe('victory');
+      });
+    });
+
+    it(`${level.name} costs no more than a small fight on the best route`, () => {
+      expect(bestRoute(i).fights).toBeLessThanOrEqual(1);
+      expect(bestRoute(i).fightLosses).toBeLessThanOrEqual(5);
+    });
+  });
+
+  LEVELS.slice(3).forEach((level, j) => {
+    const i = j + 3;
+    it(`${level.name}: enemy groups reach the army on the best route, at a bearable cost`, () => {
+      const best = bestRoute(i);
+      // Most sections have a horde that gets through, not just one in the whole level.
+      expect(best.fights).toBeGreaterThanOrEqual(4);
+      expect(best.fightLosses / (best.atBoss + best.fightLosses)).toBeGreaterThanOrEqual(0.05);
+      expect(best.fightLosses / (best.atBoss + best.fightLosses)).toBeLessThanOrEqual(0.25);
+      // Most other routes lose the whole army on the way, but there is more than one way to win.
+      const results = RESULTS[i]!;
+      expect(results.filter((r) => r.atBoss === 0).length).toBeGreaterThan(results.length / 2);
+      expect(results.filter((r) => r.outcome === 'victory').length).toBeGreaterThanOrEqual(3);
+    });
+  });
+
+  LEVELS.forEach((level, i) => {
+    it(`${level.name} plays the same at 30, 60 and 120 Hz`, () => {
+      const best = bestRoute(i);
+      for (const hz of [30, 120]) {
+        const other = play(level, best.sides, 1 / hz);
+        expect(other.outcome, `${hz} Hz`).toBe('victory');
+        expect(Math.abs(other.army / best.army - 1), `${hz} Hz`).toBeLessThanOrEqual(0.02);
+      }
+    });
+
+    it(`${level.name} never shows too many enemies at once`, () => {
+      for (const r of RESULTS[i]!) expect(r.maxFigures, r.sides.join()).toBeLessThanOrEqual(1200);
     });
   });
 
