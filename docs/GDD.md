@@ -188,6 +188,7 @@ Torheit sieht aus wie ein Ad: klare Farben, riesige Zahlen und ständig passiert
 - **Juice:** Zahlen-Popups bei jedem Tor, Konfetti bei ×-Toren, Kistensplitter, kurzer Kamera-Shake bei Treffern, Zeitlupe beim letzten Boss-Treffer. Spöttische Kommentare bei offensichtlich dummen Torentscheidungen sind erlaubt.
 - **Sound:** Sattes „Pling“ je nach Torwert höher, Schussgeräusche pro Waffe, Jubel bei Sieg. Leiser Grundbeat, der im Finale lauter wird.
 - **UI:** Level-Nummer oben, Pause oben rechts, sonst nichts während des Laufs.
+- **Hauptmenü:** Titel und ein großer Knopf („Spielen“ bzw. „Weiter: Level N“), der das Level direkt startet. Klein darunter „Fortschritt zurücksetzen“ mit Rückfrage, nur wenn es Fortschritt gibt. Erreichbar beim Öffnen und aus der Pause, zwischen den Leveln kommt es nicht vor. Platz für Shop und Modusauswahl ist frei gehalten.
 
 ## Technik und Umsetzung
 
@@ -263,3 +264,4 @@ Zweiter Spielmodus mit fester Kanone und anstürmenden Gegnern. Beschrieben im e
 - **Name:** „Torheit“ bleibt (#54).
 - **Testen:** Desktop zuerst, nach jedem gemergten Feature kurzer Handy-Check über die Pages-URL; das 60-fps-Ziel gilt fürs Mittelklasse-Handy (#55).
 - **Bestenlisten:** Nur lokale Bestwerte im Browser (localStorage), keine Online-Bestenliste, kein Server (#56).
+- **Fortschritt zurücksetzen:** Löscht immer den ganzen Speicherstand, später auch Münzen und Upgrades (#101).

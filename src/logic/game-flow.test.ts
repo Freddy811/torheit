@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   RESULT_DELAY,
   START_ARMY,
+  askReset,
+  cancelReset,
   createGameFlow,
   endLevel,
   enterFinale,
@@ -9,9 +11,11 @@ import {
   memoryProgressStore,
   nextLevel,
   pause,
+  resetProgress,
   resume,
   startLevel,
   storageProgressStore,
+  toMenu,
   togglePause,
   updateFlow,
   type GameFlow,
@@ -33,20 +37,26 @@ function fakeStorage(initial: Record<string, string> = {}): KeyValueStorage & { 
     setItem: (k, v) => {
       data[k] = v;
     },
+    removeItem: (k) => {
+      delete data[k];
+    },
   };
 }
 
 describe('createGameFlow', () => {
-  it('begins in the start phase of the first level with an army of 1', () => {
+  it('begins in the main menu at the first level with an army of 1', () => {
     const flow = createGameFlow(3, memoryProgressStore());
-    expect(flow.phase).toBe('start');
+    expect(flow.phase).toBe('menu');
+    expect(flow.hasProgress).toBe(false);
     expect(flow.level).toBe(0);
     expect(flow.startArmy).toBe(START_ARMY);
     expect(START_ARMY).toBe(1);
   });
 
   it('continues at the saved level', () => {
-    expect(createGameFlow(3, memoryProgressStore(2)).level).toBe(2);
+    const flow = createGameFlow(3, memoryProgressStore(2));
+    expect(flow.level).toBe(2);
+    expect(flow.hasProgress).toBe(true);
   });
 
   it('clamps a saved level beyond the last one and ignores broken values', () => {
@@ -70,7 +80,7 @@ describe('start → run → finale', () => {
 
   it('enters the finale from the run only', () => {
     const flow = createGameFlow(3, memoryProgressStore());
-    expect(enterFinale(flow)).toBe(false); // still at the start
+    expect(enterFinale(flow)).toBe(false); // still in the menu
     startLevel(flow);
     expect(enterFinale(flow)).toBe(true);
     expect(flow.phase).toBe('finale');
@@ -117,7 +127,7 @@ describe('end of a level → result', () => {
 
   it('ends a level only once and only while it runs', () => {
     const flow = createGameFlow(3, memoryProgressStore());
-    expect(endLevel(flow, 'victory', 1)).toBe(false); // start phase
+    expect(endLevel(flow, 'victory', 1)).toBe(false); // still in the menu
     startLevel(flow);
     endLevel(flow, 'defeat', 0);
     expect(endLevel(flow, 'victory', 10)).toBe(false);
@@ -197,7 +207,7 @@ describe('result → next level or restart', () => {
     endLevel(first, 'victory', 9);
     const reloaded = createGameFlow(3, storageProgressStore(storage));
     expect(reloaded.level).toBe(1);
-    expect(reloaded.phase).toBe('start');
+    expect(reloaded.phase).toBe('menu');
   });
 });
 
@@ -233,7 +243,7 @@ describe('pause', () => {
     expect(flow.phase).toBe('result');
   });
 
-  it('cannot pause at the start or on the result, nor resume without a pause', () => {
+  it('cannot pause in the menu or on the result, nor resume without a pause', () => {
     const flow = createGameFlow(3, memoryProgressStore());
     expect(pause(flow)).toBe(false);
     expect(resume(flow)).toBe(false);
@@ -256,15 +266,114 @@ describe('togglePause', () => {
     expect(flow.phase).toBe('finale');
   });
 
-  it('does nothing on the start and result screens', () => {
+  it('does nothing in the menu and on the result screen', () => {
     const flow = createGameFlow(3, memoryProgressStore());
     expect(togglePause(flow)).toBe(false);
-    expect(flow.phase).toBe('start');
+    expect(flow.phase).toBe('menu');
     startLevel(flow);
     endLevel(flow, 'defeat', 0);
     settle(flow);
     expect(togglePause(flow)).toBe(false);
     expect(flow.phase).toBe('result');
+  });
+});
+
+describe('main menu', () => {
+  it('starts the level directly, without the start screen', () => {
+    const flow = createGameFlow(3, memoryProgressStore(1));
+    expect(startLevel(flow)).toBe(true);
+    expect(flow.phase).toBe('run');
+    expect(flow.level).toBe(1);
+  });
+
+  it('is reached from the pause only and gives up the run', () => {
+    const store = memoryProgressStore(1);
+    const flow = createGameFlow(3, store);
+    expect(toMenu(flow)).toBe(false);
+    startLevel(flow);
+    expect(toMenu(flow)).toBe(false);
+    enterFinale(flow);
+    pause(flow);
+    expect(toMenu(flow)).toBe(true);
+    expect(flow.phase).toBe('menu');
+    expect(flow.level).toBe(1);
+    expect(store.saved).toBe(1);
+    startLevel(flow);
+    expect(flow.phase).toBe('run'); // from the top, not back in the finale
+  });
+
+  it('offers the next level when the run was already won', () => {
+    const flow = createGameFlow(3, memoryProgressStore());
+    startLevel(flow);
+    endLevel(flow, 'victory', 5);
+    pause(flow);
+    toMenu(flow);
+    expect(flow.level).toBe(1);
+    expect(flow.outcome).toBeNull();
+    expect(flow.hasProgress).toBe(true);
+  });
+
+  it('stays at the level when the run was already lost', () => {
+    const flow = createGameFlow(3, memoryProgressStore());
+    startLevel(flow);
+    endLevel(flow, 'defeat', 0);
+    pause(flow);
+    toMenu(flow);
+    expect(flow.level).toBe(0);
+    expect(flow.outcome).toBeNull();
+    expect(flow.hasProgress).toBe(false);
+  });
+
+  it('is not on the way from a result to the next run', () => {
+    const flow = createGameFlow(3, memoryProgressStore());
+    for (const outcome of ['defeat', 'victory'] as const) {
+      startLevel(flow);
+      endLevel(flow, outcome, 1);
+      settle(flow);
+      nextLevel(flow);
+      expect(flow.phase).toBe('start');
+    }
+  });
+});
+
+describe('reset progress', () => {
+  it('asks first, then deletes everything saved and goes back to level 1', () => {
+    const storage = fakeStorage({ k: '{"level":2,"coins":500}', other: 'x' });
+    const flow = createGameFlow(3, storageProgressStore(storage, 'k'));
+    expect(resetProgress(flow)).toBe(false); // not without asking
+    expect(askReset(flow)).toBe(true);
+    expect(flow.phase).toBe('confirmReset');
+    expect(resetProgress(flow)).toBe(true);
+    expect(flow.phase).toBe('menu');
+    expect(flow.level).toBe(0);
+    expect(flow.hasProgress).toBe(false);
+    expect(storage.data).toEqual({ other: 'x' });
+    expect(createGameFlow(3, storageProgressStore(storage, 'k')).level).toBe(0);
+  });
+
+  it('keeps everything when cancelled', () => {
+    const store = memoryProgressStore(2);
+    const flow = createGameFlow(3, store);
+    expect(cancelReset(flow)).toBe(false);
+    askReset(flow);
+    expect(cancelReset(flow)).toBe(true);
+    expect(flow.phase).toBe('menu');
+    expect(flow.level).toBe(2);
+    expect(store.saved).toBe(2);
+  });
+
+  it('does not start a level while asking', () => {
+    const flow = createGameFlow(3, memoryProgressStore(2));
+    askReset(flow);
+    expect(startLevel(flow)).toBe(false);
+    expect(togglePause(flow)).toBe(false);
+  });
+
+  it('is only offered in the menu and with progress', () => {
+    expect(askReset(createGameFlow(3, memoryProgressStore()))).toBe(false);
+    const flow = createGameFlow(3, memoryProgressStore(1));
+    startLevel(flow);
+    expect(askReset(flow)).toBe(false);
   });
 });
 
@@ -318,10 +427,15 @@ describe('storageProgressStore', () => {
       setItem: () => {
         throw new Error('QuotaExceededError');
       },
+      removeItem: () => {
+        throw new Error('SecurityError');
+      },
     };
     expect(storageProgressStore(blocked).load()).toBeNull();
     expect(() => storageProgressStore(blocked).save(1)).not.toThrow();
     expect(storageProgressStore(null).load()).toBeNull();
     expect(() => storageProgressStore(null).save(1)).not.toThrow();
+    expect(() => storageProgressStore(blocked).clear()).not.toThrow();
+    expect(() => storageProgressStore(null).clear()).not.toThrow();
   });
 });

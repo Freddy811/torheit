@@ -6,15 +6,19 @@ import { createEdgeSqueeze, resetEdgeSqueeze, stepEdgeSqueeze } from './logic/ed
 import { frameDt } from './logic/frame-dt.ts';
 import {
   START_ARMY,
+  askReset,
+  cancelReset,
   createGameFlow,
   endLevel,
   enterFinale,
   gameDt,
   nextLevel,
   pause,
+  resetProgress,
   resume,
   startLevel,
   storageProgressStore,
+  toMenu,
   togglePause,
   updateFlow,
 } from './logic/game-flow.ts';
@@ -27,6 +31,7 @@ import { CameraRig } from './render/camera-rig.ts';
 import { FlowOverlay } from './render/flow-overlay.ts';
 import { FpsMeter } from './render/fps-meter.ts';
 import { Hud } from './render/hud.ts';
+import { MainMenu } from './render/main-menu.ts';
 import { NumberLabels } from './render/number-label.ts';
 import { ResultScreen } from './render/result-screen.ts';
 import { Stage } from './render/stage.ts';
@@ -97,17 +102,28 @@ const steerLimit = (count: number) => lateralLimit(level.track, EDGE_MARGIN + AR
 const input = new SteerInput(container, { dragRange: level.track.width * 1.2, keySpeed: 9 });
 const camera = new CameraRig(stage.camera, stage.fog, FORMATION_SPACING, level.army.count);
 
-// Flow controls: tap the overlay to start / continue, pause by button, P / Esc
+// Flow controls: the main menu or a tap on the overlay to start / continue, pause by button, P / Esc
 // or when the tab is hidden.
 function proceed(): void {
-  if (flow.phase === 'start') startLevel(flow);
+  if (flow.phase === 'menu' || flow.phase === 'start') startLevel(flow);
   else if (flow.phase === 'paused') resume(flow);
   else if (resultScreen.ready && nextLevel(flow)) loadLevel();
 }
 const hud = new Hud(container, () => pause(flow)); // level number + pause button (#8)
-const overlay = new FlowOverlay(container, proceed);
+const overlay = new FlowOverlay(container, proceed, () => {
+  if (toMenu(flow)) loadLevel();
+});
+const mainMenu = new MainMenu(container, {
+  play: proceed,
+  askReset: () => askReset(flow),
+  cancelReset: () => cancelReset(flow),
+  reset: () => {
+    if (resetProgress(flow)) loadLevel();
+  },
+});
 const resultScreen = new ResultScreen(container, proceed);
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape' && cancelReset(flow)) return;
   if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) {
     togglePause(flow);
   } else if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
@@ -169,6 +185,7 @@ function frame(now: number): void {
   camera.update(dt, level.army.count, level.army.x, armyZ);
   hud.sync(flow);
   overlay.sync(flow);
+  mainMenu.sync(flow);
   resultScreen.sync(flow, rawDt); // real time: the tap guard is about the player, not the game clock
 
   stage.render();

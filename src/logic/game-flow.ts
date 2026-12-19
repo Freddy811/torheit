@@ -1,6 +1,10 @@
 /**
  * The game flow (GDD "Core Loop und Level-Ablauf"): one level from start to
- * result, then on to the next level or a restart.
+ * result, then on to the next level or a restart. The game opens in the main
+ * menu (#101); between levels the start screen takes its place.
+ *
+ *   menu ──startLevel──▶ run
+ *   menu ──askReset──▶ confirmReset ──cancelReset / resetProgress──▶ menu
  *
  *   start ──startLevel──▶ run ──enterFinale──▶ finale
  *                          │                    │
@@ -9,7 +13,7 @@
  *                                   ▼
  *                                result ──nextLevel──▶ start (next level after a
  *                                                      victory, same after a defeat)
- *   run / finale ◀──pause / resume──▶ paused
+ *   run / finale ◀──pause / resume──▶ paused ──toMenu──▶ menu
  *
  * Between `endLevel` and `result` the phase stays `run` or `finale`: the logic
  * already knows the outcome, but the player still sees the last shots land, a
@@ -24,7 +28,7 @@
  * current phase are ignored and return false.
  */
 
-export type Phase = 'start' | 'run' | 'finale' | 'paused' | 'result';
+export type Phase = 'menu' | 'confirmReset' | 'start' | 'run' | 'finale' | 'paused' | 'result';
 export type Outcome = 'victory' | 'defeat';
 
 /** GDD: the army starts with the size from the upgrades, at first 1 soldier. */
@@ -38,6 +42,8 @@ export interface ProgressStore {
   /** The saved level index, or null if there is none (or it is unreadable). */
   load(): number | null;
   save(level: number): void;
+  /** Deletes everything that is saved, not only the level. */
+  clear(): void;
 }
 
 export interface GameFlow {
@@ -45,6 +51,8 @@ export interface GameFlow {
   /** Current level, 0-based. */
   level: number;
   readonly levelCount: number;
+  /** Whether there is anything to continue or to reset. */
+  hasProgress: boolean;
   /** Army size a level starts with (later from the upgrades). */
   startArmy: number;
   /** Set by `endLevel`; kept through the result. Null while the level is open. */
@@ -58,7 +66,7 @@ export interface GameFlow {
   readonly store: ProgressStore;
 }
 
-/** A flow in the start phase of the saved level (or the first one). */
+/** A flow in the main menu, at the saved level (or the first one). */
 export function createGameFlow(levelCount: number, store: ProgressStore, startArmy = START_ARMY): GameFlow {
   if (!Number.isInteger(levelCount) || levelCount < 1) {
     throw new RangeError(`level count must be a positive integer, got ${levelCount}`);
@@ -66,9 +74,10 @@ export function createGameFlow(levelCount: number, store: ProgressStore, startAr
   const saved = store.load();
   const level = saved !== null && Number.isInteger(saved) && saved >= 0 ? Math.min(saved, levelCount - 1) : 0;
   return {
-    phase: 'start',
+    phase: 'menu',
     level,
     levelCount,
+    hasProgress: saved !== null,
     startArmy,
     outcome: null,
     armyLeft: 0,
@@ -78,9 +87,9 @@ export function createGameFlow(levelCount: number, store: ProgressStore, startAr
   };
 }
 
-/** start → run: the army begins to run. */
+/** menu / start → run: the army begins to run. */
 export function startLevel(flow: GameFlow): boolean {
-  if (flow.phase !== 'start') return false;
+  if (flow.phase !== 'menu' && flow.phase !== 'start') return false;
   flow.phase = 'run';
   flow.outcome = null;
   flow.armyLeft = flow.startArmy;
@@ -105,7 +114,10 @@ export function endLevel(flow: GameFlow, outcome: Outcome, armyLeft: number): bo
   flow.outcome = outcome;
   flow.armyLeft = Math.max(0, armyLeft);
   flow.settled = 0;
-  if (outcome === 'victory') flow.store.save(nextLevelIndex(flow));
+  if (outcome === 'victory') {
+    flow.store.save(nextLevelIndex(flow));
+    flow.hasProgress = true;
+  }
   return true;
 }
 
@@ -143,6 +155,41 @@ export function togglePause(flow: GameFlow): boolean {
 }
 
 /**
+ * paused → menu: gives up the run, the level has to be built anew. If it was
+ * already won (paused during the last effects), the menu offers the next one,
+ * which is what has been saved.
+ */
+export function toMenu(flow: GameFlow): boolean {
+  if (flow.phase !== 'paused') return false;
+  leaveLevel(flow, 'menu');
+  return true;
+}
+
+/** menu → confirmReset: ask before deleting the progress, if there is any. */
+export function askReset(flow: GameFlow): boolean {
+  if (flow.phase !== 'menu' || !flow.hasProgress) return false;
+  flow.phase = 'confirmReset';
+  return true;
+}
+
+/** confirmReset → menu, nothing deleted. */
+export function cancelReset(flow: GameFlow): boolean {
+  if (flow.phase !== 'confirmReset') return false;
+  flow.phase = 'menu';
+  return true;
+}
+
+/** confirmReset → menu: deletes the whole saved progress, back to the first level. */
+export function resetProgress(flow: GameFlow): boolean {
+  if (flow.phase !== 'confirmReset') return false;
+  flow.store.clear();
+  flow.hasProgress = false;
+  flow.level = 0;
+  flow.phase = 'menu';
+  return true;
+}
+
+/**
  * The game clock's step for a frame of `rawDt` real seconds: 0 while paused
  * (the logic stands still), else at most `maxDt`. The caller keeps measuring
  * real time through the pause, so the first frame after it is an ordinary
@@ -159,11 +206,15 @@ export function gameDt(flow: GameFlow, rawDt: number, maxDt: number): number {
  */
 export function nextLevel(flow: GameFlow): boolean {
   if (flow.phase !== 'result') return false;
+  leaveLevel(flow, 'start');
+  return true;
+}
+
+function leaveLevel(flow: GameFlow, phase: 'start' | 'menu'): void {
   if (flow.outcome === 'victory') flow.level = nextLevelIndex(flow);
-  flow.phase = 'start';
+  flow.phase = phase;
   flow.outcome = null;
   flow.settled = 0;
-  return true;
 }
 
 function nextLevelIndex(flow: GameFlow): number {
@@ -171,7 +222,7 @@ function nextLevelIndex(flow: GameFlow): number {
 }
 
 /** The part of the Web Storage API the progress store needs. */
-export type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem'>;
+export type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 export const PROGRESS_KEY = 'torheit.progress';
 
@@ -199,6 +250,13 @@ export function storageProgressStore(storage: KeyValueStorage | null, key = PROG
         // Storage full or blocked: the game goes on, only the progress is not kept.
       }
     },
+    clear() {
+      try {
+        storage?.removeItem(key);
+      } catch {
+        // Blocked storage: there is nothing saved to delete either.
+      }
+    },
   };
 }
 
@@ -211,6 +269,9 @@ export function memoryProgressStore(level: number | null = null): ProgressStore 
     },
     save(next) {
       this.saved = next;
+    },
+    clear() {
+      this.saved = null;
     },
   };
 }

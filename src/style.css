@@ -101,6 +101,22 @@ body {
   opacity: 0.9;
 }
 
+.flow-menu {
+  min-height: 48px;
+  margin-top: 28px;
+  padding: 0 28px;
+  border: 2px solid rgb(255 255 255 / 45%);
+  border-radius: 99px;
+  background: rgb(16 26 52 / 88%);
+  color: #fff;
+  font: 700 18px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  cursor: pointer;
+}
+
+.flow-menu[hidden] {
+  display: none;
+}
+
 /* In-run HUD (#8): level number on top, pause button top right, nothing else.
    Lets pointers through to the steering, except on the button. */
 .hud {
@@ -337,4 +353,163 @@ body {
   .result-card {
     animation: none;
   }
+}
+
+/* Main menu and the question before a reset (#101). Sizes follow the frame
+   width (cqw) as on the result screen; the level shows through behind it. */
+.main-menu {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  background: linear-gradient(rgb(12 20 44 / 82%), rgb(12 20 44 / 30%) 45%, rgb(12 20 44 / 82%));
+  color: #fff;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  text-align: center;
+}
+
+.main-menu [hidden],
+.main-menu[hidden] {
+  display: none;
+}
+
+.menu-home {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 20cqw 6cqw 3cqw;
+}
+
+.menu-title {
+  margin: 0;
+  font-size: 21cqw;
+  font-weight: 900;
+  line-height: 1;
+  color: #ffd23f;
+  -webkit-text-stroke: 0.7cqw #1b2233;
+  paint-order: stroke fill;
+  text-shadow: 0 1.6cqw 0 rgb(0 0 0 / 35%);
+}
+
+.menu-tagline {
+  margin-top: 4cqw;
+  max-width: 76cqw;
+  font-size: 4.8cqw;
+  font-style: italic;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+/* Reserved places for later; empty until then. */
+.menu-slot {
+  flex: none;
+  width: 100%;
+}
+
+.menu-modes {
+  margin-top: auto;
+  height: 18cqw; /* choice of mode (#90) */
+}
+
+.menu-shop {
+  height: 13cqw; /* shop button (#37) */
+}
+
+.menu-play,
+.menu-cancel,
+.menu-confirm {
+  min-height: 48px;
+  border: 0;
+  border-radius: 99px;
+  color: #fff;
+  cursor: pointer;
+}
+
+.menu-play {
+  width: 80cqw;
+  padding: 5cqw 0;
+  background: #2f6bff;
+  box-shadow: 0 1.6cqw 0 #1d47b3;
+  font: 900 8cqw/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.menu-reset {
+  min-height: 44px; /* small to read, still a finger's width to hit */
+  padding: 0 5cqw;
+  border: 0;
+  background: none;
+  color: rgb(255 255 255 / 70%);
+  font: 500 max(13px, 3.6cqw) / 1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+  cursor: pointer;
+}
+
+/* Keeps its place without progress, so the play button does not move. */
+.menu-footer {
+  flex: none;
+  height: 44px;
+}
+
+.menu-dialog {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  background: rgb(8 12 24 / 55%);
+}
+
+.menu-dialog-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4cqw;
+  box-sizing: border-box;
+  width: 84cqw;
+  padding: 7cqw 6cqw;
+  border: 0.6cqw solid rgb(255 255 255 / 18%);
+  border-radius: 6cqw;
+  background: rgb(16 26 52 / 92%);
+  box-shadow: 0 3cqw 10cqw rgb(0 0 0 / 40%);
+}
+
+.menu-dialog-title {
+  font-size: 7.6cqw;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.menu-dialog-text {
+  font-size: max(15px, 4.4cqw);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.menu-cancel,
+.menu-confirm {
+  width: 64cqw;
+  font: 800 5.6cqw/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.menu-cancel {
+  margin-top: 2cqw;
+  background: #2f6bff;
+}
+
+.menu-confirm {
+  background: #c93a31;
+}
+
+.menu-play:active,
+.menu-cancel:active,
+.menu-confirm:active {
+  transform: translateY(1cqw);
+  box-shadow: none;
+}
+
+.main-menu button:focus-visible,
+.flow-menu:focus-visible {
+  outline: 3px solid #ffd23f;
+  outline-offset: 3px;
 }
