@@ -52,6 +52,11 @@ export class SteerInput {
     return dx;
   }
 
+  /** Whether the player is holding on: a finger or the mouse button, moving or not, or a steering key. */
+  get held(): boolean {
+    return this.pointers.size > 0 || this.keys.size > 0;
+  }
+
   dispose(): void {
     this.element.removeEventListener('pointerdown', this.onPointerDown);
     this.element.removeEventListener('pointermove', this.onPointerMove);

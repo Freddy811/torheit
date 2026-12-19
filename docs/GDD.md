@@ -48,6 +48,7 @@ Der Spieler steuert nur die seitliche Position der Armee. Laufen und Schießen p
 | Fortsetzen nach Ergebnis | Tippen | Klick oder Leertaste |
 
 - Die Armee folgt dem Finger mit leichter Trägheit, damit sie nicht ruckelt.
+- Drückt der Spieler sie gegen den Rand und hält sie dort, wird sie zusammengequetscht: schmaler und länger, beim Loslassen federt sie zurück. Rein optisch (#96).
 - Die Kamera sitzt schräg hinter und über der Armee und blickt die Strecke hinunter.
 - Wächst die Armee, zoomt die Kamera langsam heraus, damit die Horde ins Bild passt.
 - Im Finale schwenkt die Kamera kurz seitlich auf den Boss und zeigt dessen HP-Zahl groß.

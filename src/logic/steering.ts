@@ -30,6 +30,17 @@ export function clampToTrack(x: number, config: Pick<SteeringConfig, 'halfWidth'
   return Math.min(config.halfWidth, Math.max(-config.halfWidth, x));
 }
 
+/**
+ * Moves the target by the player's input dx and returns how much of it went
+ * beyond the edge (signed). A limit that shrank since the last call is applied
+ * first, so it never counts as input.
+ */
+export function steerBy(state: SteeringState, dx: number, config: Pick<SteeringConfig, 'halfWidth'>): number {
+  const wanted = clampToTrack(state.targetX, config) + dx;
+  state.targetX = clampToTrack(wanted, config);
+  return wanted - state.targetX;
+}
+
 /** Advances the steering by dt seconds (exponential smoothing). */
 export function stepSteering(state: SteeringState, dt: number, config: SteeringConfig): void {
   state.targetX = clampToTrack(state.targetX, config);
