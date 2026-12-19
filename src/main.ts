@@ -18,8 +18,10 @@ import {
   togglePause,
   updateFlow,
 } from './app/logic/game-flow.ts';
+import { createHint, resetHint, updateHint } from './app/logic/hint.ts';
 import { FlowOverlay } from './app/render/flow-overlay.ts';
 import { FpsMeter } from './app/render/fps-meter.ts';
+import { HintText } from './app/render/hint-text.ts';
 import { Hud } from './app/render/hud.ts';
 import { MainMenu } from './app/render/main-menu.ts';
 import { ResultScreen } from './app/render/result-screen.ts';
@@ -28,6 +30,7 @@ import { STUMBLE_PAUSE, STUMBLE_PAUSE_OFTEN } from './core/logic/stumble.ts';
 import { STARTING_WEAPON, type WeaponId } from './core/logic/weapons.ts';
 import { GATES_LEVEL } from './modes/runner/logic/gates-level.ts';
 import { LEVELS } from './modes/runner/logic/levels.ts';
+import { shootingGateInRange } from './modes/runner/logic/shoot-hint.ts';
 import { STRESS_LEVEL } from './modes/runner/logic/stress-level.ts';
 import { Runner } from './modes/runner/runner.ts';
 
@@ -71,7 +74,9 @@ const runner = new Runner(container, stage, flow.level, {
   stumblePause: params.has('stumble') ? STUMBLE_PAUSE_OFTEN : STUMBLE_PAUSE,
 });
 flow.startArmy = runner.level.army.count;
+const shootHint = createHint('shootingGate', store); // at the first shooting gate ever met (#129)
 function loadLevel(): void {
+  resetHint(shootHint);
   runner.load(flow.level);
   flow.startArmy = runner.level.army.count;
 }
@@ -88,6 +93,7 @@ function proceed(): void {
   else if (resultScreen.ready && nextLevel(flow)) loadLevel();
 }
 const hud = new Hud(container, () => pause(flow)); // level number + pause button (#8)
+const hintText = new HintText(container, 'Draufschießen!');
 const overlay = new FlowOverlay(container, proceed, () => {
   if (toMenu(flow)) loadLevel();
 });
@@ -138,11 +144,13 @@ function frame(now: number): void {
     const { enteredFinale, outcome, army } = runner.level;
     if (enteredFinale) enterFinale(flow);
     if (outcome !== null) endLevel(flow, outcome, army.count);
+    updateHint(shootHint, dt, shootingGateInRange(runner.level));
     updateFlow(flow, dt, runner.settled()); // the result waits until the last effects have played out
   }
   runner.draw(dt);
 
   hud.sync(flow);
+  hintText.sync(running && shootHint.left > 0);
   overlay.sync(flow);
   mainMenu.sync(flow);
   resultScreen.sync(flow, rawDt); // real time: the tap guard is about the player, not the game clock

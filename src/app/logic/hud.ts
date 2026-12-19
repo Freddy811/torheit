@@ -2,7 +2,7 @@ import type { GameFlow } from './game-flow.ts';
 
 /**
  * What the in-run HUD shows (GDD "Look & Feel": level number on top, pause
- * top right, nothing else during the run). Pure logic, read by render/hud.ts.
+ * top right, nothing else during the run but a one-time hint, see hint.ts). Pure logic, read by render/hud.ts.
  *
  * - menu: nothing
  * - start: nothing (the start screen names the level itself)

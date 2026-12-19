@@ -45,6 +45,9 @@ export interface ProgressStore {
    */
   load(): number | null;
   save(level: number): void;
+  /** Whether the one-time hint `id` was shown before (hint.ts). */
+  hintSeen(id: string): boolean;
+  saveHintSeen(id: string): void;
   /** Deletes everything that is saved, not only the level. */
   clear(): void;
 }
@@ -236,29 +239,46 @@ export const PROGRESS_KEY = 'torheit.progress';
 const LEVELS_BEFORE_39 = 10;
 
 /**
- * Keeps the progress as JSON (`{"level": 2}`) under `key`, so coins and
- * upgrades can join it later. Never throws: without storage (private mode,
+ * Keeps the progress as JSON (`{"level": 2, "hints": ["shootingGate"]}`, each
+ * part only once there is something to keep) under `key`, so coins and upgrades
+ * can join it later. Saving one part leaves the others alone. Never throws: without storage (private mode,
  * blocked cookies) or with an unreadable value it behaves as "no progress".
  */
 export function storageProgressStore(storage: KeyValueStorage | null, key = PROGRESS_KEY): ProgressStore {
+  const read = (): { level?: unknown; hints?: unknown } => {
+    try {
+      const saved: unknown = JSON.parse(storage?.getItem(key) ?? 'null');
+      return typeof saved === 'object' && saved !== null && !Array.isArray(saved) ? saved : {};
+    } catch {
+      return {};
+    }
+  };
+  const write = (part: { level: number } | { hints: string[] }): void => {
+    try {
+      storage?.setItem(key, JSON.stringify({ ...read(), ...part }));
+    } catch {
+      // Storage full or blocked: the game goes on, only the progress is not kept.
+    }
+  };
+  const hints = (): string[] => {
+    const saved = read().hints;
+    return Array.isArray(saved) ? saved.filter((id) => typeof id === 'string') : [];
+  };
   return {
     load() {
-      try {
-        const raw = storage?.getItem(key);
-        if (!raw) return null;
-        const level: unknown = (JSON.parse(raw) as { level?: unknown } | null)?.level;
-        if (level === 0) return LEVELS_BEFORE_39;
-        return typeof level === 'number' && Number.isInteger(level) && level > 0 ? level : null;
-      } catch {
-        return null;
-      }
+      const { level } = read();
+      if (level === 0) return LEVELS_BEFORE_39;
+      return typeof level === 'number' && Number.isInteger(level) && level > 0 ? level : null;
     },
     save(level) {
-      try {
-        storage?.setItem(key, JSON.stringify({ level }));
-      } catch {
-        // Storage full or blocked: the game goes on, only the progress is not kept.
-      }
+      write({ level });
+    },
+    hintSeen(id) {
+      return hints().includes(id);
+    },
+    saveHintSeen(id) {
+      const seen = hints();
+      if (!seen.includes(id)) write({ hints: [...seen, id] });
     },
     clear() {
       try {
@@ -272,6 +292,7 @@ export function storageProgressStore(storage: KeyValueStorage | null, key = PROG
 
 /** In-memory store, for tests and as a fallback. */
 export function memoryProgressStore(level: number | null = null): ProgressStore & { saved: number | null } {
+  const hints = new Set<string>();
   return {
     saved: level,
     load() {
@@ -280,8 +301,15 @@ export function memoryProgressStore(level: number | null = null): ProgressStore 
     save(next) {
       this.saved = next;
     },
+    hintSeen(id) {
+      return hints.has(id);
+    },
+    saveHintSeen(id) {
+      hints.add(id);
+    },
     clear() {
       this.saved = null;
+      hints.clear();
     },
   };
 }

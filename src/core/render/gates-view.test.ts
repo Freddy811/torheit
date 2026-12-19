@@ -2,8 +2,11 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { createGateRun, updateGatePairs, type GatePair } from '../logic/gate-pairs.ts';
 import { hitShootingGate, isGoodGate } from '../logic/gates.ts';
-import { GatesView } from './gates-view.ts';
-import type { NumberLabels } from './number-label.ts';
+import { stubCanvas } from './canvas-stub.ts';
+import { GatesView, barShare } from './gates-view.ts';
+import { CROSSHAIR, NumberLabels } from './number-label.ts';
+
+stubCanvas();
 
 const DT = 1 / 60;
 const PAIR: GatePair = { distance: 20, left: { op: 'shoot', value: -3, max: 4 }, right: { op: 'add', value: 5 } };
@@ -49,12 +52,43 @@ function setup() {
       panels.getColorAt(0, color);
       return color.r + color.g + color.b;
     },
-    /** Colour of the left gate's beam (after the three posts). */
-    beam: () => {
-      frames.getColorAt(3, color);
-      return color.getHexString();
-    },
+    /** The left gate's bar, from left to right. */
+    bar: () => boxes(frames).filter((b) => b.depth < 0.3 && b.x1 <= 0 && b.x1 - b.x0 > 0.22),
+    /** The marks on the bars: they stand out at the front. */
+    marks: () => boxes(frames).filter((b) => b.depth > 0.3),
   };
+}
+
+interface Box {
+  x0: number;
+  x1: number;
+  top: number;
+  depth: number;
+  color: string;
+}
+
+function boxes(frames: THREE.InstancedMesh): Box[] {
+  const matrix = new THREE.Matrix4();
+  const [pos, size] = [new THREE.Vector3(), new THREE.Vector3()];
+  const color = new THREE.Color();
+  return Array.from({ length: frames.count }, (_, i) => {
+    frames.getMatrixAt(i, matrix);
+    matrix.decompose(pos, new THREE.Quaternion(), size);
+    frames.getColorAt(i, color);
+    return { x0: pos.x - size.x / 2, x1: pos.x + size.x / 2, top: pos.y + size.y, depth: size.z, color: color.getHexString() };
+  });
+}
+
+/** Everything drawn for `pairs` right at the start. */
+function draw(pairs: readonly GatePair[]) {
+  const added: { text: string; x: number; y: number; width: number }[] = [];
+  const labels = {
+    add: (text: string, x: number, y: number, _z: number, _h: number, _d = 0, width = Infinity) => added.push({ text, x, y, width }),
+  } as unknown as NumberLabels;
+  const view = new GatesView(pairs, createGateRun({ count: 10 }, pairs).shooting, 7, labels);
+  view.update(DT, 0, DT);
+  const [panels, frames] = view.group.children as [THREE.InstancedMesh, THREE.InstancedMesh];
+  return { view, panels, frames, boxes: boxes(frames), added };
 }
 
 describe('GatesView: shooting gates', () => {
@@ -98,13 +132,40 @@ describe('GatesView: shooting gates', () => {
   it('marks the maximum once the last shot has landed', () => {
     const s = setup();
     s.frame(6);
-    const open = s.beam();
+    expect(s.bar()).toHaveLength(2);
     s.frame(1, 3 * DT);
     expect(s.label()).toBe('+3');
-    expect(s.beam()).toBe(open);
+    expect(s.bar()).toHaveLength(2);
+    expect(s.marks()).toHaveLength(1);
     for (let i = 0; i < 4; i++) s.frame();
     expect(s.label()).toBe('+4');
-    expect(s.beam()).not.toBe(open);
+    expect(s.bar().map((b) => b.color)).toEqual(['ffc21a']);
+    expect(s.marks()).toHaveLength(0);
+  });
+
+  it('fills the bar with the shown value, not with shots in flight', () => {
+    const s = setup();
+    s.frame();
+    const [x0, x1] = [s.bar()[0]!.x0, s.bar().at(-1)!.x1];
+    const filled = () => (s.bar()[0]!.x1 - x0) / (x1 - x0);
+    s.frame(2);
+    expect(filled()).toBeCloseTo(2 / 7);
+    s.frame(3, 5 * DT);
+    expect(filled()).toBeCloseTo(2 / 7);
+    for (let i = 0; i < 6; i++) s.frame();
+    expect(filled()).toBeCloseTo(5 / 7);
+  });
+
+  it('reaches the mark exactly when the gate turns blue', () => {
+    const s = setup();
+    s.frame();
+    const mark = (s.marks()[0]!.x0 + s.marks()[0]!.x1) / 2;
+    s.frame(3);
+    expect([s.label(), s.panel()]).toEqual(['0', 'red']);
+    expect(s.bar()[0]!.x1).toBeLessThan(mark);
+    s.frame(1);
+    expect([s.label(), s.panel()]).toEqual(['+1', 'blue']);
+    expect(s.bar()[0]!.x1).toBeCloseTo(mark);
   });
 
   it('shows the value that counted from the moment the army passes, also with shots in flight', () => {
@@ -123,5 +184,92 @@ describe('GatesView: shooting gates', () => {
     const s = setup();
     s.frame(4);
     expect(s.view.shownGate(0, 'right')).toEqual(PAIR.right);
+  });
+});
+
+describe('GatesView: telling gates apart', () => {
+  const shoot = { op: 'shoot', value: -30, max: 40 } as const;
+  const add = { op: 'add', value: 6800 } as const;
+  const YELLOW = 'ffd60a';
+  const WHITE = 'ffffff';
+
+  /** Colours of the posts at `x` ± `reach`, without doubles. */
+  const posts = (pair: GatePair, x: number, reach = 0.12): string[] => [
+    ...new Set(
+      draw([pair])
+        .boxes.filter((b) => b.x0 >= x - reach && b.x1 <= x + reach && b.depth < 0.3)
+        .map((b) => b.color),
+    ),
+  ];
+
+  it('has a crosshair above the number of every shooting gate, and only there', () => {
+    const crosshairs = (left: GatePair['left'], right: GatePair['right']) =>
+      draw([{ distance: 20, left, right }]).added.filter((l) => l.text === CROSSHAIR).map((l) => Math.sign(l.x));
+    expect(crosshairs(shoot, add)).toEqual([-1]);
+    expect(crosshairs(add, shoot)).toEqual([1]);
+    expect(crosshairs(shoot, shoot)).toEqual([-1, 1]);
+    expect(crosshairs(add, add)).toEqual([]);
+  });
+
+  it('gives shooting gates striped posts and others white ones; a mixed pair shares the middle', () => {
+    const mixed: GatePair = { distance: 20, left: shoot, right: add };
+    expect(posts(mixed, -3.5)).toEqual([YELLOW, '14161c']);
+    expect(posts(mixed, 3.5)).toEqual([WHITE]);
+    expect(posts(mixed, -0.055, 0.06)).toEqual([YELLOW, '14161c']);
+    expect(posts(mixed, 0.055, 0.06)).toEqual([WHITE]);
+    expect(posts({ ...mixed, right: shoot }, 0)).toEqual([YELLOW, '14161c']);
+    expect(posts({ ...mixed, left: add }, 0)).toEqual([WHITE]);
+  });
+
+  it('has no mark on a gate that never turns blue', () => {
+    const { boxes } = draw([{ distance: 20, left: { op: 'shoot', value: -30, max: 0 }, right: add }]);
+    expect(boxes.filter((b) => b.depth > 0.3)).toHaveLength(0);
+  });
+
+  it('has room for every box with all pairs in sight', () => {
+    const { frames } = draw([
+      { distance: 20, left: shoot, right: add },
+      { distance: 30, left: add, right: shoot },
+      { distance: 40, left: shoot, right: shoot },
+    ]);
+    expect(frames.count).toBeLessThanOrEqual(frames.instanceMatrix.count);
+  });
+
+  it('keeps every number inside its gate', () => {
+    const gateWidth = 3.5 - 0.22;
+    for (const { text, width } of draw([{ distance: 20, left: add, right: { op: 'sub', value: 9999 } }]).added) {
+      const labels = new NumberLabels();
+      labels.begin();
+      labels.add(text, 0, 0, -20, 1.5, 0, width);
+      labels.end(new THREE.PerspectiveCamera(60, 9 / 16));
+      const rect = labels.mesh.geometry.getAttribute('glyphRect');
+      const height = labels.mesh.geometry.getAttribute('labelHeight').getX(0);
+      const last = text.length - 1;
+      const drawn = (rect.getX(last) + rect.getZ(last) - rect.getX(0)) * height;
+      expect(drawn).toBeGreaterThan(0);
+      expect(drawn).toBeLessThanOrEqual(gateWidth);
+    }
+  });
+
+  it('keeps the number of a shooting gate inside, even while it jumps', () => {
+    const widths: number[] = [];
+    const labels = {
+      add: (text: string, _x: number, _y: number, _z: number, _h: number, _d: number, width: number) => {
+        if (text !== CROSSHAIR) widths.push(width);
+      },
+    } as unknown as NumberLabels;
+    const pair: GatePair = { distance: 20, left: { op: 'shoot', value: -1800, max: 4000 }, right: add };
+    const view = new GatesView([pair], createGateRun({ count: 10 }, [pair]).shooting, 7, labels);
+    view.hit(0, 1, 0);
+    view.update(DT, 0, DT);
+    expect(widths[0]!).toBeGreaterThan(widths[1]!); // it jumps
+    expect(widths[0]!).toBeLessThanOrEqual(3.5 - 0.22 + 1e-9);
+  });
+});
+
+describe('barShare', () => {
+  it('runs from 0 at the start value to 1 at the maximum', () => {
+    expect([-30, 5, 40].map((v) => barShare(v, -30, 40))).toEqual([0, 0.5, 1]);
+    expect(barShare(5, 5, 5)).toBe(1);
   });
 });

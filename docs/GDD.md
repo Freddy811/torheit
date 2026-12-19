@@ -78,7 +78,12 @@ Schießtore sind das Markenzeichen der Ads: Wer genügend Feuerkraft hat, macht 
 - Die Armee beschießt nur das Tor des Paars, vor dem sie gerade läuft. Von der anderen Seite gehen die Schüsse am Schießtor vorbei auf das nächste Ziel.
 - Sonst gilt wie überall: Das nächste Ziel kommt zuerst. Kisten und Horden vor dem Tor fangen die Schüsse ab.
 - Ein Treffer zählt immer 1, egal wie viel Schaden die Waffe macht.
-- Die Zahl am Tor steigt, wenn die Schüsse sichtbar einschlagen. Bei Treffern leuchtet das Tor auf und die Zahl hüpft. Ist das Maximum erreicht, wird der Balken oben dick und golden (#24).
+- Die Zahl am Tor steigt, wenn die Schüsse sichtbar einschlagen. Bei Treffern leuchtet das Tor auf und die Zahl hüpft (#24).
+- Schießtore sind von Weitem zu erkennen: ein großes Fadenkreuz über dem Tor und gelb-schwarz gestreifte Pfosten statt weißer. Steht ein normales Tor daneben, ist der mittlere Pfosten halb gestreift, halb weiß (#129).
+- Ihr Balken oben füllt sich mit den Einschlägen vom Startwert bis zum Maximum. Eine weiße Markierung zeigt, wo das Tor blau wird, der leere Teil dahinter ist dunkelblau. Ist das Maximum erreicht, ist der ganze Balken golden (#129).
+- Kommt das allererste Schießtor in Schussweite (normalerweise in Level 11), erscheint einmal für gut zwei Sekunden „Draufschießen!“. Das Spiel läuft dabei weiter. Der Hinweis wird im Spielstand gemerkt und kommt erst nach „Fortschritt zurücksetzen“ wieder (#129).
+
+Die Zahl eines Tors ist nie breiter als das Tor (#129).
 
 ### Waffenkisten
 
@@ -226,7 +231,7 @@ Torheit sieht aus wie ein Ad: klare Farben, riesige Zahlen und ständig passiert
 - **Zahlen:** Fette, weiße Zahl mit dunklem Rand über Armee, Toren, Kisten und Boss.
 - **Juice:** Zahlen-Popups bei jedem Tor, Konfetti bei ×-Toren, Kistensplitter, kurzer Kamera-Shake bei Treffern, Zeitlupe beim letzten Boss-Treffer. Ab und zu stolpert ein Soldat beim Laufen und fängt sich wieder. Spöttische Kommentare bei offensichtlich dummen Torentscheidungen sind erlaubt.
 - **Sound:** Sattes „Pling“ je nach Torwert höher, Schussgeräusche pro Waffe, Jubel bei Sieg. Leiser Grundbeat, der im Finale lauter wird.
-- **UI:** Level-Nummer oben, Pause oben rechts, sonst nichts während des Laufs.
+- **UI:** Level-Nummer oben, Pause oben rechts, sonst nichts während des Laufs. Einzige Ausnahme ist der einmalige Hinweis beim ersten Schießtor (#129).
 - **Hauptmenü:** Titel und ein großer Knopf („Spielen“ bzw. „Weiter: Level N“), der das Level direkt startet. Klein darunter „Fortschritt zurücksetzen“ mit Rückfrage, nur wenn es Fortschritt gibt. Erreichbar beim Öffnen und aus der Pause, zwischen den Leveln kommt es nicht vor. Platz für Shop und Modusauswahl ist frei gehalten.
 
 ## Technik und Umsetzung
