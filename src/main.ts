@@ -25,6 +25,7 @@ import { MainMenu } from './app/render/main-menu.ts';
 import { ResultScreen } from './app/render/result-screen.ts';
 import { Stage } from './app/render/stage.ts';
 import { STARTING_WEAPON, type WeaponId } from './core/logic/weapons.ts';
+import { GATES_LEVEL } from './modes/runner/logic/gates-level.ts';
 import { LEVELS } from './modes/runner/logic/levels.ts';
 import { STRESS_LEVEL } from './modes/runner/logic/stress-level.ts';
 import { Runner } from './modes/runner/runner.ts';
@@ -33,10 +34,13 @@ const MAX_DT = 1 / 20; // avoid huge jumps after a stalled tab
 
 // Debug switches: ?army=300 start army, ?mg start with the machine gun,
 // ?level=2 play that level (1-based), ?debug fps / draw-call meter,
-// ?stress measure the frame rate in a scene with full load (#22).
+// ?stress measure the frame rate in a scene with full load (#22),
+// ?gates try out shooting gates in a small test level (#24).
 const params = new URLSearchParams(location.search);
 const START_SIZE = Math.max(0, Math.floor(Number(params.get('army')))) || START_ARMY;
 const STRESS = params.has('stress');
+/** A level outside of LEVELS to play instead of them. */
+const TEST_LEVEL = STRESS ? STRESS_LEVEL : params.has('gates') ? GATES_LEVEL : null;
 const START_WEAPON: WeaponId = params.has('mg') || STRESS ? 'machineGun' : STARTING_WEAPON;
 
 const container = document.getElementById('game');
@@ -51,9 +55,9 @@ function localStorageOrNull(): Storage | null {
     return null; // e.g. blocked storage: play without saving
   }
 }
-const levels = STRESS ? [STRESS_LEVEL] : LEVELS;
-// The stress scene must not touch the saved progress.
-const store = STRESS ? memoryProgressStore() : storageProgressStore(localStorageOrNull());
+const levels = TEST_LEVEL ? [TEST_LEVEL] : LEVELS;
+// Test levels must not touch the saved progress.
+const store = TEST_LEVEL ? memoryProgressStore() : storageProgressStore(localStorageOrNull());
 const flow = createGameFlow(levels.length, store, START_SIZE);
 const levelParam = Math.floor(Number(params.get('level')));
 if (levelParam >= 1) flow.level = Math.min(levelParam, levels.length) - 1;

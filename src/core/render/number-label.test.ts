@@ -10,10 +10,10 @@ const camera = new THREE.PerspectiveCamera(50, 9 / 16, 0.1, 200);
 const visibleWidth = (depth: number) => 2 * depth * Math.tan((25 * Math.PI) / 180) * (9 / 16);
 
 /** Line height and width (world units) of a single label at `depth` after the fit. */
-function shown(text: string, depth: number, height: number, digits?: number): { height: number; width: number } {
+function shown(text: string, depth: number, height: number, digits?: number, maxWidth?: number): { height: number; width: number } {
   const labels = new NumberLabels();
   labels.begin();
-  labels.add(text, 0, 0, -depth, height, digits);
+  labels.add(text, 0, 0, -depth, height, digits, maxWidth);
   labels.end(camera);
   const rect = labels.mesh.geometry.getAttribute('glyphRect');
   const size = labels.mesh.geometry.getAttribute('labelHeight').getX(0);
@@ -46,6 +46,13 @@ describe('number labels fit the picture', () => {
     for (const text of ['9999', '1111', '999', '8', '1']) expect(shown(text, 15, 5, 5).height).toBe(before);
     // Without the hint the number would jump.
     expect(shown('9999', 15, 5).height).toBeGreaterThan(before);
+  });
+
+  it('fits into a given width and keeps its size while it counts', () => {
+    const { height, width } = shown('+400', 40, 1.5, 4, 3);
+    expect(width).toBeLessThanOrEqual(3 + 1e-5);
+    for (const text of ['−400', '−9', '0', '+12']) expect(shown(text, 40, 1.5, 4, 3).height).toBe(height);
+    expect(shown('+9', 40, 1.5, 2, 3).height).toBe(1.5);
   });
 
   it('fits every label on its own', () => {
