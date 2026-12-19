@@ -3,7 +3,8 @@ import type { Crate } from '../../../core/logic/crates.ts';
 import { groupHalfLength, type EnemyGroupInit } from '../../../core/logic/enemies.ts';
 import { DEFAULT_BOSS, type BossConfig } from './boss.ts';
 import type { GatePair } from '../../../core/logic/gate-pairs.ts';
-import { createLevelRun, stepLevel, type LevelRun } from './level-run.ts';
+import { STEER_RESPONSIVENESS, stepSteering, type SteeringState } from '../../../core/logic/steering.ts';
+import { LOGIC_STEP, createLevelRun, stepLevel, type LevelRun } from './level-run.ts';
 import { finaleStart, trackLength, type Track } from './track.ts';
 
 const DT = 1 / 60;
@@ -230,5 +231,86 @@ describe('LevelRun: waiting groups (#110)', () => {
     expect(level.army.x).toBeCloseTo(3.4);
     expect(group.x).toBeGreaterThan(1);
     expect(group.x + 2.2).toBeLessThanOrEqual(3.5);
+  });
+});
+
+describe('LevelRun: fixed logic step (#113)', () => {
+  const enemies: EnemyGroupInit[] = [{ z: 50, count: 200, speed: 12, x: 2 }];
+  /** Frame lengths that fit no whole number of steps. */
+  const uneven = [1 / 61, 1 / 250, 1 / 47, 1 / 300, 1 / 144, 1 / 1000];
+
+  it('keeps what is left of a frame for the next one', () => {
+    const level = makeLevel(makeTrack(), 1);
+    stepLevel(level, LOGIC_STEP * 0.6, 0);
+    expect(level.army.distance).toBe(0);
+    stepLevel(level, LOGIC_STEP * 0.6, 0);
+    expect(level.army.distance).toBeCloseTo(CONFIG.speed * LOGIC_STEP);
+    expect(level.rest).toBeCloseTo(LOGIC_STEP * 0.2);
+    expect(makeLevel(makeTrack(), 1).rest).toBe(0); // a new level starts without any
+  });
+
+  it('reports events once, also when the next frame has no step', () => {
+    const track = makeTrack({ gatePair: { distance: 1, left: { op: 'add', value: 1 }, right: { op: 'add', value: 2 } } });
+    const level = makeLevel(track, 1);
+    let seen = 0;
+    for (let f = 0; f < 1000; f++) {
+      stepLevel(level, LOGIC_STEP * 0.3, 1);
+      seen += level.gateEvents.length;
+    }
+    expect(seen).toBe(1);
+  });
+
+  it('steers with inertia along the same path at any frame rate', () => {
+    const path = (frame: (f: number) => number) => {
+      const level = makeLevel(makeTrack(), 1);
+      const steering: SteeringState = { x: 0, targetX: 2 };
+      const xs: number[] = [];
+      for (let f = 0; xs.length < 60; f++) {
+        stepLevel(level, frame(f), (dt) => {
+          stepSteering(steering, dt, { halfWidth: 3, responsiveness: STEER_RESPONSIVENESS });
+          xs.push(steering.x);
+          return steering.x;
+        });
+      }
+      return xs.slice(0, 60);
+    };
+    const even = path(() => 1 / 60);
+    expect(even[59]).toBeGreaterThan(1.9);
+    expect(path((f) => uneven[f % uneven.length]!)).toEqual(even);
+    expect(path(() => 1 / 30)).toEqual(even);
+  });
+
+  it('shows everything moving evenly with the clock, one step behind it', () => {
+    for (const frames of [[1 / 60], [1 / 240], [1 / 144], uneven]) {
+      const level = makeLevel(makeTrack({ enemies }), 1, 1e6);
+      const group = level.shown.enemies[0]!;
+      let time = 0;
+      for (let f = 0; time < 2; f++) {
+        const dt = frames[f % frames.length]!;
+        time += dt;
+        stepLevel(level, dt, 0);
+        const shownTime = Math.max(0, time - LOGIC_STEP);
+        expect(level.shown.army.distance).toBeCloseTo(6 * shownTime, 4);
+        expect(group.z - groupHalfLength(group.count, CONFIG.spacing)).toBeCloseTo(
+          50 - groupHalfLength(200, CONFIG.spacing) - 12 * shownTime,
+          4,
+        );
+      }
+      expect(group.x).toBeLessThan(2); // closing in sideways, evenly as well
+    }
+  });
+
+  it('a pause changes nothing, and the picture stands still once the level is decided', () => {
+    const level = makeLevel(makeTrack({ enemies: [{ z: 20, count: 30, speed: 12 }] }), 5);
+    for (let f = 0; f < 20; f++) stepLevel(level, 1 / 61, 0);
+    const paused = structuredClone({ shown: level.shown, army: level.army, rest: level.rest });
+    stepLevel(level, 0, 0);
+    expect({ shown: level.shown, army: level.army, rest: level.rest }).toEqual(paused);
+
+    runUntil(level, () => level.outcome !== null);
+    for (const dt of uneven) {
+      stepLevel(level, LOGIC_STEP + dt, 3);
+      expect(level.shown.army).toEqual(level.army);
+    }
   });
 });

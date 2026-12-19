@@ -12,9 +12,10 @@
  * shots, crate content, contact fights, crate bounces and the boss's strikes
  * all change that number in place.
  *
- * Pure logic: no DOM, no Three.js. `stepLevel` reports what happened in the
- * step through reused arrays on the level (`gateEvents`, `contacts`, …), so
- * the renderer can show it; they are valid until the next step.
+ * Pure logic: no DOM, no Three.js. `stepLevel` plays one frame in steps of
+ * fixed length (#113) and reports what happened through reused arrays on the
+ * level (`gateEvents`, `contacts`, …), so the renderer can show it; they are
+ * valid until the next call. Where to draw everything is in `level.shown`.
  */
 
 import { armyDepth, armyWidth, createArmy, type Army } from '../../../core/logic/army.ts';
@@ -28,6 +29,7 @@ import {
   isWaiting,
   moveEnemyGroup,
   resolveContact,
+  type EnemyGroup,
 } from '../../../core/logic/enemies.ts';
 import { createBoss, createFinale, stepFinale, type Boss, type BossConfig, type Finale } from './boss.ts';
 import { createGateRun, updateGatePairs, type GateEvent, type GatePair, type GateRunState } from '../../../core/logic/gate-pairs.ts';
@@ -70,11 +72,21 @@ export interface LevelRunConfig {
 }
 
 /**
- * `stepLevel` splits a frame into parts no longer than this (seconds). A big
- * army fires a few percent of its size per frame, so whole frames would make
- * a fight end differently at 60 Hz, at 120 Hz and after a dropped frame.
+ * The level always advances in steps of exactly this length (seconds), however
+ * long the frames are (#113). A step that followed the frame time would shift
+ * every shot and contact a little, and one soldier more or less in one fight
+ * changes all the fights behind it.
  */
-export const MAX_LOGIC_STEP = 1 / 240;
+export const LOGIC_STEP = 1 / 240;
+
+/** Keeps rounding from pushing a step into the next frame, e.g. at 60 Hz with exactly 4 steps each. */
+const STEP_EPSILON = 1e-6;
+
+/**
+ * Where the army should be, in track units. A function is asked before every
+ * logic step, so steering with inertia runs at the fixed step length, too.
+ */
+export type Steer = number | ((dt: number) => number);
 
 /** A group reached the army: both sides lost `lost`. `gap` = group z − army distance at that moment. */
 export interface ContactEvent {
@@ -92,6 +104,21 @@ export interface BounceEvent {
 /** The boss struck and wiped out `killed` soldiers. */
 export interface StrikeEvent {
   readonly killed: number;
+}
+
+/**
+ * The level as it should be drawn (#113). Frames rarely end exactly on a logic
+ * step, so drawing the logic's positions would move things by 3 steps in one
+ * frame and by 5 in the next. These positions lie between the last two steps
+ * instead, always `LOGIC_STEP` behind the game clock: evenly moving things
+ * move evenly on screen at any frame rate. Counts are the logic's.
+ */
+export interface ShownLevel {
+  readonly army: Army;
+  /** Same order as `LevelRun.field.enemies`. */
+  readonly enemies: readonly EnemyGroup[];
+  /** Seconds the picture is behind the last logic step, in [0, LOGIC_STEP]. */
+  lag: number;
 }
 
 export interface LevelRun {
@@ -114,17 +141,23 @@ export interface LevelRun {
   readonly fought: Uint8Array;
   /** Set once the level is decided; the level stops changing then. */
   outcome: Outcome | null;
+  /** Game time not yet played, in [0, LOGIC_STEP). Belongs to the level, so a new level never inherits any. */
+  rest: number;
+  /** Where to draw the army and the enemy groups; updated by every `stepLevel`. */
+  readonly shown: ShownLevel;
+  /** How far the last step moved the army and each enemy group (its front row: closing ranks is no movement). */
+  readonly moved: { distance: number; x: number; readonly enemyZ: Float64Array; readonly enemyX: Float64Array };
 
-  // What happened in the last step (reused, valid until the next step).
-  /** Scratch store for `updateTrackRun`: only the last part of the step. */
+  // What happened in the last `stepLevel` (reused, valid until the next one).
+  /** Scratch store for `updateTrackRun`: only the last logic step. */
   readonly trackEvents: TrackEvent[];
   readonly gateEvents: GateEvent[];
-  /** At most one entry per target in a row: hits of the frame's parts are added up. */
+  /** At most one entry per target in a row: hits of the frame's steps are added up. */
   readonly hits: HitEvent[];
   readonly contacts: ContactEvent[];
   readonly bounces: BounceEvent[];
   readonly strikes: StrikeEvent[];
-  /** True in the step the army entered the finale zone. */
+  /** True in the frame the army entered the finale zone. */
   enteredFinale: boolean;
 }
 
@@ -159,6 +192,9 @@ export function createLevelRun(
     ),
     fought: new Uint8Array(enemies.length),
     outcome: null,
+    rest: 0,
+    shown: { army: { ...army }, enemies: enemies.map(createEnemyGroup), lag: 0 },
+    moved: { distance: 0, x: 0, enemyZ: new Float64Array(enemies.length), enemyX: new Float64Array(enemies.length) },
     trackEvents: [],
     gateEvents: [],
     hits: [],
@@ -170,15 +206,18 @@ export function createLevelRun(
 }
 
 /**
- * Advances the level by `dt` seconds (one frame) with the army steered
- * towards lateral position `steerX` (clamped to the track), in equal parts of
- * at most `MAX_LOGIC_STEP`. Order in each part: run forward, gates, enemy
- * groups walk, shots, contact fights, crate bounces. From the finale
- * zone on the army stands and fights the boss instead (shots and strikes
- * from `stepFinale`). Sets `outcome` once the army is at 0 (defeat) or
- * the boss is down (victory).
+ * Advances the level by one frame of `dt` seconds with the army steered
+ * towards lateral position `steer` (clamped to the track). The frame is played
+ * in steps of exactly `LOGIC_STEP`; what is left over waits in `level.rest`
+ * for the next frame. So a frame may have no step at all, and the same inputs
+ * give the same result at any frame rate. dt = 0 (pause) changes nothing.
+ *
+ * Order in each step: run forward, gates, enemy groups walk, shots, contact
+ * fights, crate bounces. From the finale zone on the army stands and fights
+ * the boss instead (shots and strikes from `stepFinale`). Sets `outcome` once
+ * the army is at 0 (defeat) or the boss is down (victory).
  */
-export function stepLevel(level: LevelRun, dt: number, steerX: number): void {
+export function stepLevel(level: LevelRun, dt: number, steer: Steer): void {
   level.contacts.length = 0;
   level.bounces.length = 0;
   level.strikes.length = 0;
@@ -186,13 +225,40 @@ export function stepLevel(level: LevelRun, dt: number, steerX: number): void {
   level.hits.length = 0;
   level.enteredFinale = false;
 
-  const parts = Math.max(1, Math.ceil(dt / MAX_LOGIC_STEP - 1e-6));
-  for (let i = 0; i < parts && level.outcome === null; i++) stepPart(level, dt / parts, steerX);
+  const steps = Math.floor((level.rest + dt) / LOGIC_STEP + STEP_EPSILON);
+  level.rest = Math.max(0, level.rest + dt - steps * LOGIC_STEP);
+  for (let i = 0; i < steps; i++) {
+    const { moved } = level;
+    moved.distance = moved.x = 0;
+    moved.enemyZ.fill(0);
+    moved.enemyX.fill(0);
+    if (level.outcome === null) stepOnce(level, LOGIC_STEP, typeof steer === 'number' ? steer : steer(LOGIC_STEP));
+  }
+  updateShown(level);
 }
 
-/** One part of a frame; adds what happened to the level's event arrays. */
-function stepPart(level: LevelRun, dt: number, steerX: number): void {
-  const { run, army, field, config } = level;
+/** Places `level.shown` between the last two steps (see `ShownLevel`). */
+function updateShown(level: LevelRun): void {
+  const { army, moved, shown } = level;
+  shown.lag = LOGIC_STEP - level.rest;
+  const back = shown.lag / LOGIC_STEP; // 1 = at the step before the last, 0 = at the last
+  shown.army.count = army.count;
+  shown.army.distance = army.distance - back * moved.distance;
+  shown.army.x = army.x - back * moved.x;
+  const enemies = level.field.enemies;
+  for (let i = 0; i < enemies.length; i++) {
+    const g = enemies[i]!;
+    const s = shown.enemies[i]!;
+    s.count = g.count;
+    s.z = g.z - back * moved.enemyZ[i]!;
+    s.x = g.x - back * moved.enemyX[i]!;
+  }
+}
+
+/** One logic step; adds what happened to the level's event arrays. */
+function stepOnce(level: LevelRun, dt: number, steerX: number): void {
+  const { run, army, field, config, moved } = level;
+  const beforeX = army.x;
   steerArmy(run, steerX);
   const before = army.distance;
   for (const e of updateTrackRun(run, dt, level.trackEvents)) {
@@ -202,6 +268,8 @@ function stepPart(level: LevelRun, dt: number, steerX: number): void {
     haltTrackRun(run);
     level.fight = createFinale(army, level.armament, level.boss);
   }
+  moved.distance = army.distance - before;
+  moved.x = army.x - beforeX;
   for (const e of updateGatePairs(level.gatePairs, level.gates, before, army.distance, army.x)) level.gateEvents.push(e);
 
   // Enemy groups walk towards the army once it is close enough; in range they
@@ -211,14 +279,17 @@ function stepPart(level: LevelRun, dt: number, steerX: number): void {
   for (let i = 0; i < enemies.length; i++) {
     const g = enemies[i]!;
     if (level.fought[i] || g.count === 0 || isWaiting(g, army.distance)) continue;
-    // A group that woke in this part walks only for the rest of it, so fights do not depend on the step length.
+    // A group that woke in this step walks only for the rest of it.
     const late = isWaiting(g, before) ? (g.wake - (g.z - army.distance)) / (army.distance - before) : 1;
+    const { z, x: fromX } = g;
     moveEnemyGroup(g, dt * late);
+    moved.enemyZ[i] = g.z - z;
     if (g.z - army.distance <= range) {
       const step = config.enemyHoming * dt;
       const limit = level.enemyLimitX[i]!;
       const x = Math.max(-limit, Math.min(limit, army.x));
       g.x += Math.max(-step, Math.min(step, x - g.x));
+      moved.enemyX[i] = g.x - fromX;
     }
   }
 

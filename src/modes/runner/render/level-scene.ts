@@ -113,17 +113,18 @@ export class LevelScene {
 
   /**
    * Advances the effects and places everything for this frame (dt 0 while
-   * paused). Call between `labels.begin()` and `labels.end()`.
+   * paused), where `level.shown` says. Call between `labels.begin()` and
+   * `labels.end()`.
    */
   update(dt: number, time: number, labelScale = 1, squeeze?: Readonly<EdgeSqueeze>): void {
     const { level } = this;
-    const army = level.army;
+    const { army, enemies, lag } = level.shown;
     const crates = level.field.crates;
     this.gateView.update(army.distance, time);
     this.crateView.update(dt, crates, army.distance, time, labelScale);
-    this.enemyView.update(dt, level.field.enemies, army.distance, army.x, time, labelScale);
+    this.enemyView.update(dt, enemies, army.distance, army.x, time, labelScale);
     const fight = level.fight;
-    this.bossView.update(dt, army.distance, fight?.status === 'fighting' ? fight.nextStrikeIn : Infinity, labelScale, this.enemiesGone());
+    this.bossView.update(dt, army.distance, fight?.status === 'fighting' ? fight.nextStrikeIn + lag : Infinity, labelScale, this.enemiesGone());
     this.lossEffect = Math.max(0, this.lossEffect - dt);
 
     // The strike's shock wave reached the army: its soldiers fall, a "−N" rises.

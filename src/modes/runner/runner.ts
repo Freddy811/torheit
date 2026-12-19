@@ -53,6 +53,11 @@ export class Runner {
   private readonly squeeze = createEdgeSqueeze(); // looks only (#96)
   private readonly trail = createArmyTrail(); // looks only (#102)
   private time = 0;
+  /** Steering runs inside the logic steps (#113), so its inertia is the same at any frame rate. */
+  private readonly steer = (dt: number): number => {
+    stepSteering(this.steering, dt, this.steeringConfig);
+    return this.steering.x;
+  };
 
   constructor(
     container: HTMLElement,
@@ -95,13 +100,12 @@ export class Runner {
     if (running) {
       steeringConfig.halfWidth = lateralLimit(level.track, EDGE_MARGIN + ARMY_FORMATION.halfWidth(scene.shownCount()));
       cutOff = steerBy(steering, steer, steeringConfig);
-      stepSteering(steering, dt, steeringConfig);
-      stepLevel(level, dt, steering.x);
+      stepLevel(level, dt, this.steer);
       scene.handle(this.time);
       if (level.enteredFinale) this.camera.sweepTo(level.boss.x, scene.bossView.sceneZ); // a look at the boss and back (#17)
     }
     stepEdgeSqueeze(this.squeeze, cutOff, running && this.input.held, steering, steeringConfig.halfWidth, dt);
-    stepArmyTrail(this.trail, level.army.x, dt);
+    stepArmyTrail(this.trail, level.shown.army.x, dt);
   }
 
   /** True once the last shots, a contact fight or a "−N" have played out. */
@@ -109,18 +113,19 @@ export class Runner {
     return this.scene.settled();
   }
 
-  /** Places everything for this frame, camera included. Call once after `step`. */
+  /** Places everything for this frame, camera included, between the last two logic steps (`level.shown`). Call once after `step`. */
   draw(dt: number): void {
     const { level, scene, army, labels, camera, squeeze, time } = this;
     // Logic runs forward along +distance; the scene runs towards −z.
-    const armyZ = -level.army.distance;
+    const { x: armyX, distance } = level.shown.army;
+    const armyZ = -distance;
     const shownCount = scene.shownCount(); // crate bonus shows with the burst
     labels.begin(); // crates, enemies and the finale target add their numbers
     scene.update(dt, time, camera.zoom, squeeze);
-    army.update(shownCount, level.army.x, armyZ, time, dt, squeeze, this.trail, lateralLimit(level.track, EDGE_MARGIN), scene.falling);
+    army.update(shownCount, armyX, armyZ, time, dt, squeeze, this.trail, lateralLimit(level.track, EDGE_MARGIN), scene.falling);
     scene.falling.update(dt); // both sides have reported who fell
-    if (shownCount > 0) labels.add(String(shownCount), level.army.x + army.shiftX, 1.7 * camera.zoom, armyZ, 0.9 * camera.zoom);
-    camera.update(dt, level.army.count, level.army.x, armyZ);
+    if (shownCount > 0) labels.add(String(shownCount), armyX + army.shiftX, 1.7 * camera.zoom, armyZ, 0.9 * camera.zoom);
+    camera.update(dt, level.army.count, armyX, armyZ);
     labels.end(this.stage.camera);
   }
 
