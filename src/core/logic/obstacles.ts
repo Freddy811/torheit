@@ -84,9 +84,14 @@ export function hammerLift(o: Obstacle, time: number): number {
   return 1 - fall * fall; // faster and faster
 }
 
+/** How far a saw (sideways) or roller (forwards) is from its centre at `time`. 0 for the others. */
+export function obstacleShift(o: Obstacle, time: number): number {
+  return o.travel === 0 ? 0 : o.travel * Math.sin(2 * Math.PI * cycle(o, time));
+}
+
 /** The ground the obstacle covers at `time`. */
 export function obstacleRect(o: Obstacle, time: number): TrackRect {
-  const shift = o.travel === 0 ? 0 : o.travel * Math.sin(2 * Math.PI * cycle(o, time));
+  const shift = obstacleShift(o, time);
   return {
     x: o.kind === 'roller' ? o.x : o.x + shift,
     distance: o.kind === 'roller' ? o.z + shift : o.z,
@@ -108,10 +113,15 @@ export function obstacleReach(o: Obstacle): TrackRect {
 
 /** True if a figure at (x, distance) is touched by an obstacle covering `rect`. */
 export function touchesFigure(rect: TrackRect, x: number, distance: number): boolean {
-  return (
-    Math.abs(x - rect.x) <= rect.width / 2 + FIGURE_RADIUS &&
-    Math.abs(distance - rect.distance) <= rect.depth / 2 + FIGURE_RADIUS
-  );
+  return distanceFrom(rect, x, distance) <= FIGURE_RADIUS;
+}
+
+/**
+ * How far outside of `rect` a figure at (x, distance) is, along the axis where
+ * it is furthest; below 0 inside, at most `FIGURE_RADIUS` if it is touched.
+ */
+export function distanceFrom(rect: TrackRect, x: number, distance: number): number {
+  return Math.max(Math.abs(x - rect.x) - rect.width / 2, Math.abs(distance - rect.distance) - rect.depth / 2);
 }
 
 /** Runtime state of one obstacle and the army passing it. */

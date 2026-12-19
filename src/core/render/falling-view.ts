@@ -50,6 +50,16 @@ export class FallingView {
     this.figures.add(x, z, 1, clampSpeed(speed), ARMY, y, upX, upZ);
   }
 
+  /** A soldier at (x, z) runs into a hole and drops, inside of it: at `inX`, not beyond `farZ` (#32). */
+  soldierDrops(x: number, z: number, speed: number, inX: number, farZ: number): void {
+    this.figures.drop(x, z, clampSpeed(speed), ARMY, inX, farZ);
+  }
+
+  /** A soldier at (x, z) is crushed by a hammer (#32). */
+  soldierCrushed(x: number, z: number): void {
+    this.figures.crush(x, z, ARMY);
+  }
+
   /** An enemy at scene position (x, z) falls; `speed`: its horde's along scene z. */
   enemy(x: number, z: number, speed: number): void {
     this.figures.add(x, z, -1, clampSpeed(speed), ENEMY);

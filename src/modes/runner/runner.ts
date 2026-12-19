@@ -102,8 +102,9 @@ export class Runner {
       scene.handle(this.time);
       if (level.enteredFinale) this.camera.sweepTo(level.boss.x, scene.bossView.sceneZ); // a look at the boss and back (#17)
     }
-    stepEdgeSqueeze(this.squeeze, cutOff, running && this.input.held, steering, steeringConfig.halfWidth, dt);
-    stepArmyTrail(this.trail, level.shown.army.x, dt);
+    const tight = scene.nearObstacle(); // no squeeze and no trail there (#32)
+    stepEdgeSqueeze(this.squeeze, cutOff, running && this.input.held && !tight, steering, steeringConfig.halfWidth, dt);
+    stepArmyTrail(this.trail, level.shown.army.x, dt, tight);
   }
 
   /** True once the last shots, a contact fight or a "−N" have played out. */
@@ -120,7 +121,7 @@ export class Runner {
     const shownCount = scene.shownCount(); // crate bonus shows with the burst
     labels.begin(); // crates, enemies and the finale target add their numbers
     scene.update(dt, time, camera.zoom, squeeze);
-    army.update(shownCount, armyX, armyZ, time, dt, squeeze, this.trail, lateralLimit(level.track, RUNNER_CONFIG.margin), scene.falling);
+    army.update(shownCount, armyX, armyZ, time, dt, squeeze, this.trail, lateralLimit(level.track, RUNNER_CONFIG.margin), scene.falling, scene.armyObstacles);
     scene.falling.update(dt); // both sides have reported who fell
     if (shownCount > 0) labels.add(String(shownCount), armyX + army.shiftX, 1.7 * camera.zoom, armyZ, 0.9 * camera.zoom);
     camera.update(dt, level.army.count, armyX, armyZ);

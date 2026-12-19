@@ -119,6 +119,8 @@ Das sind Startwerte, jedes Level kann eigene setzen. Für Hindernisse gilt (#31)
 - Wer rechtzeitig wegzieht, verliert nur, was schon berührt wurde. Überlebende rücken erst hinter dem Hindernis in die Lücken nach: Ein langer Abgrund kostet nicht mehr als ein kurzer.
 - Jede Armee kommt an jedem Hindernis ohne Verlust vorbei. Auf einer Seite bleibt immer Platz für die breiteste Armee, deshalb reicht ein Hindernis samt Bewegung höchstens gut 2 vom Rand in die 7 breite Brücke. Zwischen Hindernissen auf verschiedenen Seiten ist Platz zum Wechseln. Das Level-Format prüft das.
 - Steht ein Hindernis kurz vor einem Tor, gibt es dieses Tor für größere Armeen nur mit Verlust. Frei ist dann das andere.
+- Was gefährlich aussieht, trifft auch: Die gelb-schwarzen Warnstreifen zeigen, wo man berührt wird. Der Hammer schwingt sichtbar über den Brückenrand hoch, weg von der freien Seite (#32).
+- Getroffene fallen am Hindernis: in den Abgrund hinein, unter dem Hammer platt, sonst umgeworfen. Nahe einem Hindernis wird die Armee nicht gequetscht und zieht nicht nach, damit zu sehen ist, wer getroffen wird.
 - Hindernisse sind unzerstörbar. Schüsse gehen darüber hinweg auf das nächste Ziel.
 - Hubschrauber fliegen darüber und verlieren nichts.
 - Die Armee läuft immer gleich schnell und trifft einen Hammer deshalb immer im selben Moment seines Takts. Ob er trifft, legt das Level fest, nicht der Zufall.

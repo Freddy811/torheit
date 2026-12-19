@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FallingFigures, LIE_Y, MAX_FALL_TIME, STAND_Y, createFallPose, landTime } from './falling.ts';
+import { DROP_DEPTH, FallingFigures, LIE_Y, MAX_FALL_TIME, STAND_Y, createFallPose, landTime } from './falling.ts';
 
 const DT = 1 / 60;
 
@@ -97,5 +97,36 @@ describe('FallingFigures', () => {
 
   it('takes longer the higher it is thrown', () => {
     expect(landTime(4)).toBeGreaterThan(landTime(1));
+  });
+
+  it('drops into a hole, inside of its walls, and is never seen on the ground again', () => {
+    const pool = new FallingFigures();
+    expect(pool.drop(-1.4, -10, -10, 0, -1.7, -12)).toBe(true);
+    const poses = film(pool);
+    expect(poses[0]).toMatchObject({ x: expect.closeTo(-1.4, 5), y: expect.closeTo(STAND_Y, 5), z: -10, angle: 0 });
+    expect(poses.every((p, i) => i === 0 || p.y < poses[i - 1]!.y)).toBe(true);
+    expect(poses.at(-1)!.y).toBeLessThan(STAND_Y - DROP_DEPTH * 0.85);
+    expect(poses.at(-1)!.x).toBeCloseTo(-1.7, 5);
+    for (const p of poses) expect(p.z).toBeGreaterThanOrEqual(-12);
+    expect(poses.length * DT).toBeLessThan(MAX_FALL_TIME);
+  });
+
+  it('lies flat where it stood when a hammer crushes it', () => {
+    const pool = new FallingFigures();
+    pool.crush(1, -10, 0);
+    const poses = film(pool);
+    for (const p of poses) expect(p).toMatchObject({ x: 1, z: -10 });
+    expect(poses[4]!.y).toBeCloseTo(LIE_Y, 5);
+    expect(Math.sin(poses[4]!.angle)).toBeCloseTo(1, 5);
+    expect(poses.at(-1)!.scale).toBeLessThan(0.3);
+  });
+
+  it('keeps each kind of fall when others are gone', () => {
+    const pool = new FallingFigures();
+    pool.drop(0, 0, -10, 0, 0, -5);
+    pool.crush(3, 0, 1);
+    while (pool.active === 2) pool.step(DT);
+    expect(pool.side(0)).toBe(1);
+    expect(pool.pose(0, createFallPose())).toMatchObject({ x: 3, y: expect.closeTo(LIE_Y, 5) });
   });
 });

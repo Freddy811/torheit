@@ -110,4 +110,13 @@ describe('trailOffset', () => {
   it('never moves a lone soldier', () => {
     expect(trailOffset(-1, 0, 0)).toBe(0);
   });
+
+  it('closes up next to an obstacle, however fast the army is steered', () => {
+    const s = createArmyTrail();
+    for (let i = 0; i < 30; i++) stepArmyTrail(s, i * 0.15, 1 / 60);
+    const before = Math.abs(s.lag);
+    expect(before).toBeGreaterThan(0.5);
+    for (let i = 30; i < 54; i++) stepArmyTrail(s, i * 0.15, 1 / 60, true);
+    expect(Math.abs(s.lag)).toBeLessThan(before * 0.1);
+  });
 });

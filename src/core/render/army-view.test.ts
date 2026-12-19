@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { createArmyTrail, stepArmyTrail } from '../logic/army-trail.ts';
 import { createEdgeSqueeze } from '../logic/edge-squeeze.ts';
+import { createFallPose } from '../logic/falling.ts';
+import { FIGURE_RADIUS, OBSTACLE_DEFAULTS, createObstacleState, distanceFrom, obstacleRect, stepObstacle, type ObstacleKind } from '../logic/obstacles.ts';
 import { ARMY_FORMATION, ARMY_MAX_HALF_WIDTH, ArmyView } from './army-view.ts';
 import { FallingView } from './falling-view.ts';
 
@@ -262,6 +264,107 @@ describe('ArmyView', () => {
         }
       }
       expect(hit).toBe(true);
+    });
+  });
+
+  describe('at an obstacle (#32)', () => {
+    /** Runs an army of `size` past an obstacle on the left; `each` after every frame. */
+    const pass = (kind: ObstacleKind, size: number, each: (v: { view: ArmyView; falling: FallingView; now: number; t: number; z: number; passing: boolean }) => void, more?: (army: { count: number }) => void, x = -0.8) => {
+      const state = createObstacleState({ ...OBSTACLE_DEFAULTS[kind], kind, x: -2, z: 30, phase: 0 });
+      const view = new ArmyView([900, 901]);
+      const falling = new FallingView(3.25);
+      const army = { count: size, distance: 15, x };
+      const hits: { index: number; lost: number }[] = [];
+      const obstacles = { states: [state], hits, time: 0 };
+      for (let i = 0; i < 120; i++) view.update(size, army.x, -army.distance, 0, 1 / 60, undefined, undefined, 3.25, falling, obstacles);
+      let steps = 360;
+      while (army.distance < 50) {
+        let lost = 0;
+        for (let k = 0; k < 4; k++) {
+          army.distance += 10 / 240;
+          lost += stepObstacle(state, army, ++steps / 240, ARMY_FORMATION);
+        }
+        hits.length = 0;
+        if (lost > 0) hits.push({ index: 0, lost });
+        more?.(army);
+        obstacles.time = steps / 240;
+        const before = falling.figures.active;
+        view.update(army.count, army.x, -army.distance, steps / 240, 1 / 60, undefined, undefined, 3.25, falling, obstacles);
+        each({ view, falling, now: falling.figures.active - before, t: obstacles.time, z: army.distance, passing: state.status === 'passing' });
+        falling.update(1 / 60);
+      }
+      return { state, army, view };
+    };
+
+    it.each([
+      ['saw', 30], ['hammer', 30], ['abyss', 30], ['roller', 30],
+      ['saw', 300], ['hammer', 300], ['abyss', 300], ['roller', 300],
+      ['saw', 5000], ['hammer', 5000], ['abyss', 5000], ['roller', 5000],
+    ] as const)('lets those fall whom the %s touches, one for every place it empties (%i soldiers)', (kind, size) => {
+      const o = { ...OBSTACLE_DEFAULTS[kind], kind, x: -2, z: 30, phase: 0 };
+      const pose = createFallPose();
+      let fell = 0;
+      const { state } = pass(kind, size, ({ view, falling, now, t, passing }) => {
+        fell += now;
+        for (let i = falling.figures.active - now; i < falling.figures.active; i++) {
+          falling.figures.pose(i, pose);
+          expect(distanceFrom(obstacleRect(o, t), pose.x, -pose.z)).toBeLessThan(FIGURE_RADIUS + 0.2);
+        }
+        if (passing) expect(view.mesh.count).toBe(view.figures);
+      });
+      const emptied = state.fallen.reduce((a, b) => a + b, 0);
+      expect(emptied).toBeGreaterThan(0);
+      expect(fell).toBe(emptied);
+    });
+
+    it.each([60, 300, 5000])('keeps the gaps open over the abyss, then closes them (%i soldiers)', (size) => {
+      const o = { ...OBSTACLE_DEFAULTS.abyss, kind: 'abyss' as const, x: -2, z: 30, phase: 0 };
+      let most = 0;
+      const { view, army } = pass('abyss', size, ({ view: v, t }) => {
+        let over = 0;
+        for (let i = 0; i < v.mesh.count; i++) {
+          const f = figure(v, i);
+          if (distanceFrom(obstacleRect(o, t), f.x, -f.z) < -0.15) over++;
+        }
+        most = Math.max(most, over);
+      });
+      // Above 300 the army spreads a little as it shrinks; the logic does so at once, the figures glide.
+      expect(most).toBeLessThanOrEqual(size > 300 ? 1 : 0);
+      expect(army.count).toBeLessThan(size);
+      expect(view.mesh.count).toBe(Math.min(300, army.count));
+      for (let i = 0; i < 180; i++) view.update(army.count, 0, 0, 0, 1 / 60);
+      const target = { x: 0, z: 0 };
+      for (let i = 0; i < view.mesh.count; i++) {
+        ARMY_FORMATION.offset(i, army.count, target);
+        const f = figure(view, i);
+        expect(Math.hypot(f.x - target.x, f.z - target.z)).toBeLessThan(0.05);
+      }
+    });
+
+    it('follows gates and fights next to the obstacle', () => {
+      for (const [size, change] of [[60, 80], [60, -20], [300, 500], [400, -250]] as const) {
+        let done = false;
+        const { view, army } = pass(
+          'abyss',
+          size,
+          ({ view: v }) => expect(Number.isFinite(figure(v, v.mesh.count - 1).x)).toBe(true),
+          (a) => {
+            if (done || a.count === size) return;
+            done = true;
+            a.count = Math.max(1, a.count + change);
+          },
+        );
+        expect(done).toBe(true);
+        expect(view.mesh.count).toBe(Math.min(300, army.count));
+      }
+    });
+
+    it('is gone without a trace when nobody is left', () => {
+      const { view, army } = pass('abyss', 3, () => {}, undefined, -2);
+      expect(army.count).toBe(0);
+      expect(view.figures).toBe(0);
+      view.update(5, 0, 0, 0, 1 / 60);
+      expect(view.mesh.count).toBe(5);
     });
   });
 });
