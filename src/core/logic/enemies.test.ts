@@ -167,12 +167,12 @@ describe('stepEncounter', () => {
   });
 });
 
-describe('groupFigures (#111)', () => {
+describe('groupFigures (#111, #122)', () => {
   it('shows every enemy of a horde that starts with up to 300', () => {
     for (const count of [0, 1, 14, 299, 300]) expect(groupFigures(count, 300)).toBe(count);
   });
 
-  it.each([301, 1400, 10_000])('thins a horde of %i out all the way from 300 figures to none', (start) => {
+  it.each([301, 1400, 10_000])('keeps a horde of %i full at first, then thins it out to none', (start) => {
     expect(groupFigures(start, start)).toBe(300);
     expect(groupFigures(0, start)).toBe(0);
     expect(groupFigures(1, start)).toBe(1);
@@ -183,6 +183,12 @@ describe('groupFigures (#111)', () => {
       expect(last - figures).toBeLessThanOrEqual(1);
       last = figures;
     }
-    expect(groupFigures(Math.round(start / 2), start)).toBeLessThan(220);
+    expect(groupFigures(Math.ceil(start * 0.6), start)).toBe(Math.min(300, Math.ceil(start * 0.6)));
+    expect(groupFigures(Math.round(start / 4), start)).toBeLessThan(220);
+  });
+
+  it('shows a horde of 10,000 neither full to the end nor almost gone with 300 left', () => {
+    const figures = [10_000, 5000, 2500, 1000, 300, 100].map((count) => groupFigures(count, 10_000));
+    expect(figures).toEqual([300, 300, 213, 135, 74, 43]);
   });
 });

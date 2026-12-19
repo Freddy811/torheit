@@ -68,7 +68,7 @@ describe('EnemiesView: enemies that were hit fall (#111)', () => {
     expect([s.standing(), s.fallen()]).toEqual([11, 0]);
   });
 
-  it('thins out a horde of thousands from the first hits on, with a front that stays put', () => {
+  it('keeps a horde of thousands full at first, then thins it out, with a front that stays put', () => {
     const s = setup(5000);
     s.frame();
     const front = -(30 - groupHalfLength(5000, FORMATION_SPACING));
@@ -80,14 +80,12 @@ describe('EnemiesView: enemies that were hit fall (#111)', () => {
       s.frame(Math.min(20, s.group.count));
       expect(s.standing()).toBeLessThanOrEqual(last);
       last = s.standing();
-      if (s.group.count === 2500) {
-        expect(last).toBeLessThan(220);
-        expect(s.fallen()).toBeGreaterThan(10);
-      }
+      if (s.group.count === 2600) expect([last, s.fallen() > 10]).toEqual([300, true]);
+      if (s.group.count === 1000) expect([last < 200, s.fallen() > 10]).toEqual([true, true]);
       if (s.group.count === 0) break;
       // The logic's front row: in sight, never overrun by the figures moving up.
       expect(s.front()).toBeLessThanOrEqual(front + 0.02);
-      if (last > 40) expect(s.front()).toBeGreaterThan(front - 1.2);
+      if (last > 50) expect(s.front()).toBeGreaterThan(front - 1.4);
       expect(s.labels()).toBe(1);
     }
     expect(s.labelZ()).toBeGreaterThan(firstLabel + 2); // the number follows the shorter horde
@@ -112,6 +110,66 @@ describe('EnemiesView: enemies that were hit fall (#111)', () => {
         expect(way).toBeLessThan(0.6);
       }
     }
+  });
+
+  it('sends new ones running from behind, out of nothing and without a jump (#122)', () => {
+    const s = setup(5000);
+    s.frame();
+    const front = -(30 - groupHalfLength(5000, FORMATION_SPACING));
+    const rear = front - 2 * groupHalfLength(5000, FORMATION_SPACING);
+    const figures = () =>
+      Array.from({ length: s.standing() }, (_, i) => {
+        s.view.mesh.getMatrixAt(i, m);
+        const e = m.elements;
+        return { x: e[12]!, z: e[14]!, size: Math.hypot(e[0]!, e[1]!, e[2]!) };
+      });
+    const isRunner = (f: { z: number; size: number }) => f.z < rear - 0.5 && f.size > 0.9;
+    expect(figures().some(isRunner)).toBe(false);
+    let runners = 0;
+    for (let f = 0; f < 90; f++) {
+      const before = figures();
+      s.frame(20);
+      const now = figures();
+      expect(now.length).toBe(300);
+      runners = Math.max(runners, now.filter(isRunner).length);
+      for (const p of now) {
+        expect(Math.abs(p.x)).toBeLessThan(2.3);
+        // Whoever can be seen was there a moment ago, about as big.
+        if (p.size < 0.2) continue;
+        const was = before.some((b) => Math.hypot(b.x - p.x, b.z - p.z) < 0.3 && Math.abs(b.size - p.size) < 0.3);
+        expect(was).toBe(true);
+      }
+    }
+    expect(runners).toBeGreaterThan(10);
+    // Once the shooting stops they have all arrived.
+    for (let t = 0; t < 2; t += DT) s.frame();
+    expect(figures().some(isRunner)).toBe(false);
+    expect(s.front()).toBeCloseTo(front, 0);
+  });
+
+  it('replaces nobody in a horde that has a figure for every enemy', () => {
+    const s = setup(300);
+    s.frame();
+    let fallen = 0;
+    for (let f = 0; f < 50; f++) {
+      const before = s.falling.figures.active;
+      s.view.hit(0, 1, 0);
+      s.group.count--;
+      s.view.update(DT, [s.group], 0, 0, f * DT);
+      fallen += s.falling.figures.active - before;
+    }
+    expect(fallen).toBe(50);
+    expect(s.standing()).toBe(250);
+  });
+
+  it('leaves room in the pool of falling figures for real losses (#122)', () => {
+    const s = setup(20_000);
+    s.frame();
+    for (let f = 0; f < 60; f++) {
+      s.frame(150);
+      expect(s.falling.figures.active).toBeLessThanOrEqual(s.falling.figures.capacity / 5);
+    }
+    expect(s.standing()).toBe(300);
   });
 
   it('lets the enemies of a contact fight fall while it lasts', () => {

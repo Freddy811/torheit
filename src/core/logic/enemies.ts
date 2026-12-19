@@ -28,19 +28,22 @@ export const GROUP_MAX_HALF_WIDTH = 2.2;
  */
 export const GROUP_MAX_FIGURES = 300;
 
-/** Between 0 and 1: a big horde loses figures from the first hits on, and its last hundred still looks like a crowd. */
-const THINNING = 0.6;
+/** A big horde keeps all its figures until this share of it is left (#122): new ones come running from behind. */
+const FULL_SHARE = 0.5;
+/** Between 0 and 1: from there on it loses figures all the way, and its last hundreds still look like a crowd. */
+const THINNING = 0.5;
 
 /**
  * Figures drawn for a group with `count` of its `start` enemies left (#111).
  * Up to `GROUP_MAX_FIGURES` at the start, every enemy has its figure. A bigger
- * horde starts with the maximum and shrinks with its number all the way down,
- * so it looks smaller than one that started with what is left of it. Looks
- * only: the logic's shape is `groupHalfLength`, and the view keeps its front.
+ * horde stays at the maximum down to `FULL_SHARE` of its start (#122) and then
+ * shrinks with its number all the way, so it looks smaller than one that
+ * started with what is left of it. Looks only: the logic's shape is
+ * `groupHalfLength`, and the view keeps its front.
  */
 export function groupFigures(count: number, start: number): number {
   if (start <= GROUP_MAX_FIGURES) return Math.min(count, GROUP_MAX_FIGURES);
-  const figures = Math.ceil(GROUP_MAX_FIGURES * Math.pow(count / start, THINNING));
+  const figures = Math.ceil(GROUP_MAX_FIGURES * Math.pow(count / (start * FULL_SHARE), THINNING));
   return Math.min(count, GROUP_MAX_FIGURES, figures);
 }
 

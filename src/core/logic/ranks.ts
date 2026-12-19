@@ -12,8 +12,9 @@
 const FRONT_TRIES = 4;
 /** One figure closes a gap of about this length; longer ones are passed on from figure to figure. */
 const STEP = 1.2;
-/** At most this many figures move up for one that fell. */
+/** At most this many figures move up for one that fell, and for one that is replaced. */
 const MAX_STEPS = 4;
+const REFILL_STEPS = 10;
 
 /** Picks who falls among the first `n` figures: a random one, most likely near the front (smallest z). */
 export function pickFront(z: Float32Array, n: number, random: () => number): number {
@@ -35,21 +36,44 @@ export function pickFront(z: Float32Array, n: number, random: () => number): num
  */
 export function closeGap(x: Float32Array, z: Float32Array, n: number, hole: number, follow = -1): number {
   const last = n - 1;
-  if (follow === hole) follow = -1;
-  const endX = x[last]!;
-  const endZ = z[last]!;
-  for (let step = 1; step < MAX_STEPS && hole !== last; step++) {
+  return moveUp(x, z, last, hole, x[last]!, z[last]!, follow === hole ? -1 : follow, MAX_STEPS);
+}
+
+/**
+ * Replaces figure `hole` of the first `n` by a new one at (newX, newZ), so the
+ * crowd keeps its size (#122). The new one does not run all the way to the gap
+ * either: those in between move up, and it takes the place left behind them.
+ */
+export function refillGap(x: Float32Array, z: Float32Array, n: number, hole: number, newX: number, newZ: number): void {
+  moveUp(x, z, n, hole, newX, newZ, -1, REFILL_STEPS);
+}
+
+/**
+ * Fills the place `hole` from the figure at (endX, endZ), which is index `n` or
+ * new, by way of at most `maxSteps` − 1 of the first `n`. Returns the index of `follow` afterwards.
+ */
+function moveUp(
+  x: Float32Array,
+  z: Float32Array,
+  n: number,
+  hole: number,
+  endX: number,
+  endZ: number,
+  follow: number,
+  maxSteps: number,
+): number {
+  for (let step = 1; step < maxSteps && hole !== n; step++) {
     const dx = endX - x[hole]!;
     const dz = endZ - z[hole]!;
     const gap = Math.hypot(dx, dz);
     if (gap <= STEP) break;
     // The figure nearest to a point one step along the way moves into the gap and leaves its own.
-    const share = Math.max(STEP / gap, 1 / (MAX_STEPS - step + 1));
+    const share = Math.max(STEP / gap, 1 / (maxSteps - step + 1));
     const aimX = x[hole]! + dx * share;
     const aimZ = z[hole]! + dz * share;
     let next = -1;
     let nearest = Infinity;
-    for (let k = 0; k < last; k++) {
+    for (let k = 0; k < n; k++) {
       const d = (x[k]! - aimX) ** 2 + (z[k]! - aimZ) ** 2;
       if (d < nearest && k !== hole) {
         nearest = d;
@@ -64,5 +88,5 @@ export function closeGap(x: Float32Array, z: Float32Array, n: number, hole: numb
   }
   x[hole] = endX;
   z[hole] = endZ;
-  return follow === last ? hole : follow;
+  return follow === n ? hole : follow;
 }
