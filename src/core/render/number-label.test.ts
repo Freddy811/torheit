@@ -1,0 +1,64 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { stubCanvas } from './canvas-stub.ts';
+import { MAX_LABEL_SHARE, NumberLabels, fitHeight } from './number-label.ts';
+
+stubCanvas();
+
+/** A camera with the game's lens and frame (stage.ts), at the origin, looking along −z. */
+const camera = new THREE.PerspectiveCamera(50, 9 / 16, 0.1, 200);
+const visibleWidth = (depth: number) => 2 * depth * Math.tan((25 * Math.PI) / 180) * (9 / 16);
+
+/** Line height and width (world units) of a single label at `depth` after the fit. */
+function shown(text: string, depth: number, height: number, digits?: number): { height: number; width: number } {
+  const labels = new NumberLabels();
+  labels.begin();
+  labels.add(text, 0, 0, -depth, height, digits);
+  labels.end(camera);
+  const rect = labels.mesh.geometry.getAttribute('glyphRect');
+  const size = labels.mesh.geometry.getAttribute('labelHeight').getX(0);
+  const last = labels.mesh.geometry.instanceCount - 1;
+  return { height: size, width: (rect.getX(last) + rect.getZ(last) - rect.getX(0)) * size };
+}
+
+describe('number labels fit the picture', () => {
+  it('keeps the height where there is room', () => {
+    expect(fitHeight(2, 3, 100)).toBe(2);
+    expect(shown('1234', 40, 1).height).toBe(1);
+  });
+
+  it('never gets wider than its share of the picture, at any depth and length', () => {
+    for (const text of ['7', '1000', '−4321', '99999', '123456', '1234567']) {
+      for (const depth of [2, 8, 15, 30]) {
+        const { width } = shown(text, depth, 5);
+        expect(width, `${text} at ${depth}`).toBeGreaterThan(0);
+        expect(width, `${text} at ${depth}`).toBeLessThanOrEqual(visibleWidth(depth) * MAX_LABEL_SHARE + 1e-5);
+      }
+    }
+  });
+
+  it('vanishes instead of blowing up behind the camera', () => {
+    expect(shown('1234', -3, 1).height).toBe(0);
+  });
+
+  it('does not jump when a number that counts down loses a digit', () => {
+    const before = shown('10000', 15, 5, 5).height;
+    for (const text of ['9999', '1111', '999', '8', '1']) expect(shown(text, 15, 5, 5).height).toBe(before);
+    // Without the hint the number would jump.
+    expect(shown('9999', 15, 5).height).toBeGreaterThan(before);
+  });
+
+  it('fits every label on its own', () => {
+    const labels = new NumberLabels();
+    labels.begin();
+    labels.add('12', 0, 0, -40, 1);
+    labels.add('123456', 0, 0, -10, 5);
+    labels.add('3', 0, 0, -40, 1.5);
+    labels.end(camera);
+    const height = labels.mesh.geometry.getAttribute('labelHeight');
+    expect(height.getX(1)).toBe(1);
+    expect(height.getX(2)).toBeLessThan(2);
+    expect(height.getX(7)).toBe(height.getX(2));
+    expect(height.getX(8)).toBe(1.5);
+  });
+});

@@ -52,6 +52,7 @@ Der Spieler steuert nur die seitliche Position der Armee. Laufen und Schießen p
 - Die Kamera sitzt schräg hinter und über der Armee und blickt die Strecke hinunter.
 - Wächst die Armee, zoomt die Kamera langsam heraus, damit die Horde ins Bild passt.
 - Im Finale schwenkt die Kamera kurz seitlich auf den Boss und zeigt dessen HP-Zahl groß.
+- Keine Zahl wird breiter als 70 % des Bildes. Eine Zahl, die herunterzählt, wächst dabei nicht mit jeder Stelle, die wegfällt (#110).
 
 ## Mechaniken
 
@@ -86,6 +87,7 @@ Schießtore sind das Markenzeichen der Ads: Wer genügend Feuerkraft hat, macht 
 - Abgeschossene Gegner sterben vor dem Kontakt. Bei Kontakt fallen beide Seiten 1:1.
 - Gruppen sind große rote Horden, oft größer als die eigene Armee. Langsame Wellen fallen im Beschuss, wenn die Armee groß genug ist. Dazwischen stürmen schnelle Horden an, von denen ein Teil durchkommt.
 - Unter Beschuss rücken die hinteren Gegner auf: Die Horde wird kürzer, aber ihre Front kommt weiter näher.
+- Horden stehen und laufen immer auf der Brücke. Schnelle Horden warten dort, bis die Armee nah genug ist, die letzte direkt vor dem Boss, und stürmen dann los (#110).
 - Eine Horde ist höchstens so breit wie die Brücke und wird mit höchstens 300 Figuren gezeichnet.
 - Gegner können eigene Typen haben: schnelle Läufer, gepanzerte Schilde (brauchen 5 Treffer), Bogenschützen aus der Distanz.
 

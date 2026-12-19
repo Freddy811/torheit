@@ -4,6 +4,7 @@ import {
   GROUP_MAX_FIGURES,
   GROUP_MAX_HALF_WIDTH,
   groupHalfLength,
+  isWaiting,
   type EnemyGroup,
   type EnemyGroupInit,
 } from '../logic/enemies.ts';
@@ -206,19 +207,22 @@ export class EnemiesView {
       const sceneZ = -z;
       const gx = this.x[i]!;
       const n = Math.min(shown, GROUP_MAX_FIGURES);
-      const stride = 8 + group.speed * 0.5; // a charging horde bounces faster
+      // A charging horde bounces faster; a waiting one only shifts from foot to foot.
+      const waiting = isWaiting(group, armyDistance);
+      const stride = waiting ? 5 : 8 + group.speed * 0.5;
+      const hop = waiting ? 0.03 : 0.08;
       for (let k = 0; k < n && figures < capacity; k++) {
         GROUP_FORMATION.offset(k, n, this.offset);
         const phase = time * stride + k * 1.7 + i;
         // Mirrored in z: the group's front faces the army.
-        this.dummy.position.set(gx + this.offset.x, Math.abs(Math.sin(phase)) * 0.08, sceneZ - this.offset.z);
+        this.dummy.position.set(gx + this.offset.x, Math.abs(Math.sin(phase)) * hop, sceneZ - this.offset.z);
         this.dummy.rotation.set(0.15, Math.PI, Math.sin(phase) * 0.08);
         this.dummy.updateMatrix();
         this.mesh.setMatrixAt(figures++, this.dummy.matrix);
       }
 
       const size = (0.9 + 0.15 * this.punch[i]!) * ls;
-      this.labels.add(String(shown), gx, 1.7 * ls, sceneZ, size);
+      this.labels.add(String(shown), gx, 1.7 * ls, sceneZ, size, String(this.groups[i]!.count).length);
     }
 
     this.mesh.count = figures;

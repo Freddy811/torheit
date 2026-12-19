@@ -2,10 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createArmyTrail, tailOffset, trailOffset, type ArmyTrail } from '../logic/army-trail.ts';
 import { createEdgeSqueeze, createSqueezeShape, squeezeShape, type EdgeSqueeze } from '../logic/edge-squeeze.ts';
-import { MAX_FIGURES, formationFor, visibleFigures } from '../logic/formation.ts';
+import { FORMATION_SPACING, MAX_FIGURES, formationFor, visibleFigures } from '../logic/formation.ts';
 
-/** Distance between neighbouring figures in the formation. */
-export const FORMATION_SPACING = 0.55;
+export { FORMATION_SPACING };
 /**
  * The army formation never reaches further sideways than this from its
  * centre, so a big horde still fits on the 7-wide bridge with room to steer

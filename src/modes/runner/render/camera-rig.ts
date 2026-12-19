@@ -76,17 +76,19 @@ export function cameraPose(x: number, armyZ: number, zoom: number, out: CameraPo
 }
 
 /** Boss view: the camera stands this far beside the army, off the bridge … */
-export const BOSS_SIDE = 6.5;
+export const BOSS_SIDE = 7.5;
 /** … this high … */
-export const BOSS_HEIGHT = 3.8;
-/** … this far ahead of the army, and looks at the boss's chest. */
-export const BOSS_AHEAD = 4;
+export const BOSS_HEIGHT = 4.6;
+/** … level with the army's centre, so the whole boss fits with room around it (#110) … */
+export const BOSS_AHEAD = 0;
+/** … and looks at the HP number in front of the boss's chest: this high, this far before its middle. */
 export const BOSS_LOOK_Y = 2.8;
+export const BOSS_LOOK_FRONT = 1.2;
 
 /**
  * Camera pose for the look at the boss at (`bossX`, `bossZ`): from the side,
- * low, a little ahead of the army at (`armyX`, `armyZ`), so the boss and its
- * HP number fill the picture.
+ * low, next to the army at (`armyX`, `armyZ`), so the boss and its HP number
+ * are big and wholly in the picture.
  */
 export function bossPose(armyX: number, armyZ: number, bossX: number, bossZ: number, out: CameraPose): CameraPose {
   out.x = armyX + BOSS_SIDE;
@@ -94,7 +96,7 @@ export function bossPose(armyX: number, armyZ: number, bossX: number, bossZ: num
   out.z = armyZ - BOSS_AHEAD;
   out.lookX = bossX;
   out.lookY = BOSS_LOOK_Y;
-  out.lookZ = bossZ;
+  out.lookZ = bossZ + BOSS_LOOK_FRONT;
   return out;
 }
 

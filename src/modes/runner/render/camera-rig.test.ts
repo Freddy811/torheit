@@ -1,11 +1,19 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { stubCanvas } from '../../../core/render/canvas-stub.ts';
+import { NumberLabels } from '../../../core/render/number-label.ts';
+import { DEFAULT_BOSS, createBoss } from '../logic/boss.ts';
+import { FINALE_SWEEP, sweepDuration } from '../logic/camera-sweep.ts';
+import { BossView } from './boss-view.ts';
 import { MAX_FIGURES } from '../../../core/logic/formation.ts';
 import { FORMATION_SPACING } from '../../../core/render/army-view.ts';
 import {
   BASE_AHEAD,
   BASE_BACK,
   BASE_HEIGHT,
+  BOSS_LOOK_FRONT,
   BOSS_SIDE,
+  CameraRig,
   MAX_ZOOM,
   armyZoom,
   blendPose,
@@ -104,10 +112,10 @@ describe('bossPose / blendPose', () => {
     bossPose(0.5, -100, 0, -118, boss);
     expect(boss.x).toBeCloseTo(0.5 + BOSS_SIDE);
     expect(boss.x).toBeGreaterThan(3.5); // beside the 7-wide bridge
-    expect(boss.z).toBeLessThan(-100); // ahead of the army
+    expect(boss.z).toBeLessThanOrEqual(-100); // not behind the army
     expect(boss.z).toBeGreaterThan(-118); // short of the boss
     expect(boss.y).toBeLessThan(BASE_HEIGHT); // lower than the run camera
-    expect(boss.lookZ).toBe(-118);
+    expect(boss.lookZ).toBe(-118 + BOSS_LOOK_FRONT); // the HP number in front of the chest
     expect(boss.lookX).toBe(0);
   });
 
@@ -128,4 +136,63 @@ describe('bossPose / blendPose', () => {
     blendPose(army, boss, 0.25, army);
     expect(army.y).toBeCloseTo(copy.y + (boss.y - copy.y) * 0.25);
   });
+});
+
+describe('the look at the boss (#110)', () => {
+  stubCanvas();
+
+  /** Plays the sweep for a boss with `hp`; calls `check` every frame with the picture (−1 to 1) the HP number and the model take up. */
+  function sweep(hp: number, army: number, check: (seen: { label: number[]; model: number[]; holding: boolean }) => void): void {
+    const camera = new THREE.PerspectiveCamera(50, 9 / 16, 0.1, 200);
+    const armyZ = -350;
+    const view = new BossView(createBoss({ ...DEFAULT_BOSS, hp }, 370), (labels = new NumberLabels()), 7);
+    const rig = new CameraRig(camera, null, FORMATION_SPACING, army);
+    for (let f = 0; f < 60; f++) view.update(1 / 60, 350, Infinity, rig.zoom);
+    rig.sweepTo(0, view.sceneZ);
+    const point = new THREE.Vector3();
+    for (let f = 1; f / 60 < sweepDuration(FINALE_SWEEP) + 0.5; f++) {
+      labels.begin();
+      view.update(1 / 60, 350, 2 - ((f / 60) % 2), rig.zoom);
+      rig.update(1 / 60, army, 0, armyZ);
+      labels.end(camera);
+      const { geometry } = labels.mesh;
+      const [center, rect, size] = ['labelCenter', 'glyphRect', 'labelHeight'].map((n) => geometry.getAttribute(n)!);
+      const label: number[] = [];
+      for (let i = 0; i < geometry.instanceCount; i++) {
+        for (const dx of [0, rect!.getZ(i)]) {
+          point.fromBufferAttribute(center!, i).applyMatrix4(camera.matrixWorldInverse);
+          point.x += (rect!.getX(i) + dx) * size!.getX(i);
+          label.push(point.applyMatrix4(camera.projectionMatrix).x);
+        }
+      }
+      view.mesh.updateMatrixWorld();
+      const box = new THREE.Box3().setFromObject(view.mesh);
+      const model = [box.min.x, box.max.x].flatMap((x) =>
+        [box.min.y, box.max.y].flatMap((y) => [box.min.z, box.max.z].flatMap((z) => {
+          point.set(x, y, z).project(camera);
+          return [point.x, point.y];
+        })),
+      );
+      check({ label, model, holding: f / 60 > FINALE_SWEEP.in && f / 60 < FINALE_SWEEP.in + FINALE_SWEEP.hold });
+    }
+  }
+  let labels: NumberLabels;
+
+  for (const hp of [2650, 39000, 99999, 123456, 888888]) {
+    it(`keeps ${hp} HP and the boss in the picture, with a margin`, () => {
+      for (const army of [1, 200, 6000]) {
+        let held = 0;
+        sweep(hp, army, ({ label, model, holding }) => {
+          expect(label.length).toBe(2 * String(hp).length);
+          for (const x of label) expect(Math.abs(x), `army ${army}`).toBeLessThan(0.95);
+          if (!holding) return;
+          held++;
+          for (const v of model) expect(Math.abs(v), `army ${army}`).toBeLessThan(0.95);
+          // Big enough to impress: the number takes 40 % of the width or more.
+          expect(Math.max(...label) - Math.min(...label)).toBeGreaterThan(0.8);
+        });
+        expect(held).toBeGreaterThan(30);
+      }
+    });
+  }
 });

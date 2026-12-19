@@ -1,9 +1,11 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Crate } from '../../../core/logic/crates.ts';
 import type { EnemyGroupInit } from '../../../core/logic/enemies.ts';
 import { DEFAULT_BOSS } from '../logic/boss.ts';
 import { createLevelRun, stepLevel } from '../logic/level-run.ts';
-import type { Track } from '../logic/track.ts';
+import { LEVELS, RUN_SPEED } from '../logic/levels.ts';
+import { trackLength, type Track } from '../logic/track.ts';
 import { ARMY_MAX_HALF_WIDTH, FORMATION_SPACING } from '../../../core/render/army-view.ts';
 import type { NumberLabels } from '../../../core/render/number-label.ts';
 import { CONTACT_TIME } from '../../../core/render/enemies-view.ts';
@@ -145,6 +147,39 @@ describe('LevelScene: enemy groups', () => {
     for (let k = 0; k < 600 && !scene.enemyView.shownGone(0); k++) step();
     expect(level.field.enemies[0]!.count).toBe(0);
     expect(scene.enemyView.shownGone(0)).toBe(true);
+  });
+});
+
+describe('LevelScene: enemy figures stay on the bridge (#110)', () => {
+  LEVELS.forEach((data) => {
+    it(data.name, () => {
+      const matrix = new THREE.Matrix4();
+      const end = trackLength(data.track);
+      let figures = 0;
+      // A small army at the edge pulls the hordes sideways, a big one shoots them down.
+      for (const [army, side] of [[300, 1], [300, -1], [5000, 1]] as const) {
+        const config = { ...CONFIG, speed: RUN_SPEED, margin: 0.25 };
+        const level = createLevelRun(data.track, army, 'machineGun', data.boss, config);
+        const scene = new LevelScene(level, labels);
+        for (let f = 0; f < 3000 && level.outcome === null; f++) {
+          stepLevel(level, DT, side * 3.5);
+          scene.handle(f * DT);
+          scene.update(DT, f * DT);
+          if (f % 10 > 0) continue;
+          const { mesh } = scene.enemyView;
+          for (let k = 0; k < mesh.count; k++) {
+            mesh.getMatrixAt(k, matrix);
+            const x = matrix.elements[12]!;
+            const distance = -matrix.elements[14]!;
+            if (Math.abs(x) > data.track.width / 2 || distance > end - 3.5) {
+              expect.fail(`army ${army}: figure at x ${x}, ${distance} of ${end}`);
+            }
+            figures++;
+          }
+        }
+      }
+      expect(figures).toBeGreaterThan(1000);
+    });
   });
 });
 

@@ -8,13 +8,26 @@ import * as THREE from 'three';
  * every character is one instanced quad that samples a shared glyph atlas.
  * The atlas texture is drawn once per page and never regenerated, so
  * changing a value only rewrites a few numbers in the instance buffers.
- * Labels always face the camera and fade with the scene's fog.
+ * Labels always face the camera and fade with the scene's fog. None is ever
+ * wider than `MAX_LABEL_SHARE` of the picture (#110).
  *
  * Usage, once per frame:
  *   labels.begin();
  *   labels.add('+20', x, y, z, 1.2);
- *   labels.end();
+ *   labels.end(camera); // after the camera moved
  */
+
+/** A label takes up at most this share of the picture's width. */
+export const MAX_LABEL_SHARE = 0.7;
+
+/**
+ * Line height of a label that is `width` wide per unit of height: `height`,
+ * or as much less as it takes to fit into `MAX_LABEL_SHARE` of `visibleWidth`
+ * (what the camera sees at the label's depth).
+ */
+export function fitHeight(height: number, width: number, visibleWidth: number): number {
+  return Math.min(height, (Math.max(0, visibleWidth) * MAX_LABEL_SHARE) / width);
+}
 
 /** Characters the atlas can draw; anything else becomes a gap. */
 const CHARS = '0123456789+−×÷-';
@@ -38,6 +51,8 @@ interface Atlas {
   readonly texture: THREE.Texture;
   readonly glyphs: ReadonlyMap<string, Glyph>;
   readonly spaceWidth: number;
+  /** Width of the widest digit. */
+  readonly digitWidth: number;
 }
 
 let sharedAtlas: Atlas | null = null;
@@ -79,7 +94,8 @@ function getAtlas(): Atlas {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
-  sharedAtlas = { texture, glyphs, spaceWidth: 0.3 };
+  const digitWidth = Math.max(...[...'0123456789'].map((ch) => glyphs.get(ch)!.width));
+  sharedAtlas = { texture, glyphs, spaceWidth: 0.3, digitWidth };
   return sharedAtlas;
 }
 
@@ -122,6 +138,10 @@ export class NumberLabels {
   private readonly uv: THREE.InstancedBufferAttribute;
   private readonly height: THREE.InstancedBufferAttribute;
   private count = 0;
+  /** Labels of this frame, 3 numbers each: end of its glyphs, line height, width per line height. */
+  private readonly sizes: Float32Array;
+  private labelCount = 0;
+  private readonly view = new THREE.Vector3();
 
   /** `maxGlyphs` caps the characters of all labels together per frame. */
   constructor(readonly maxGlyphs = 256) {
@@ -139,6 +159,7 @@ export class NumberLabels {
     this.rect = dynamic(4);
     this.uv = dynamic(4);
     this.height = dynamic(1);
+    this.sizes = new Float32Array(maxGlyphs * 3);
     geometry.setAttribute('labelCenter', this.center);
     geometry.setAttribute('glyphRect', this.rect);
     geometry.setAttribute('glyphUv', this.uv);
@@ -164,14 +185,19 @@ export class NumberLabels {
   /** Starts a new frame: forgets all labels added before. */
   begin(): void {
     this.count = 0;
+    this.labelCount = 0;
   }
 
   /**
    * Adds a label centred at (x, y, z); `height` is the line height in world
-   * units. Characters beyond `maxGlyphs` for this frame are dropped.
+   * units; `end` makes it smaller if the label would not fit the picture.
+   * A number that counts down passes the `digits` it started with: it is then
+   * fitted as if it still had them, so it does not jump with every digit it
+   * loses. Characters beyond `maxGlyphs` for this frame are dropped.
    */
-  add(text: string, x: number, y: number, z: number, height: number): void {
-    const { glyphs, spaceWidth } = this.atlas;
+  add(text: string, x: number, y: number, z: number, height: number, digits = 0): void {
+    const { glyphs, spaceWidth, digitWidth } = this.atlas;
+    const first = this.count;
     let total = 0;
     for (const ch of text) total += (glyphs.get(ch)?.width ?? spaceWidth) + KERNING;
     total -= KERNING;
@@ -184,14 +210,32 @@ export class NumberLabels {
         this.center.setXYZ(i, x, y, z);
         this.rect.setXYZW(i, cursor, -0.5, glyph.width, 1);
         this.uv.setXYZW(i, ...glyph.uv);
-        this.height.setX(i, height);
       }
       cursor += (glyph?.width ?? spaceWidth) + KERNING;
     }
+    if (this.count === first) return;
+    // All digits count as the widest one: else the fit would change with every digit.
+    const widest = Math.max(text.length, digits) * (digitWidth + KERNING) - KERNING;
+    const l = 3 * this.labelCount++;
+    this.sizes[l] = this.count;
+    this.sizes[l + 1] = height;
+    this.sizes[l + 2] = Math.max(total, widest);
   }
 
-  /** Uploads this frame's labels; call after the last `add`. */
-  end(): void {
+  /**
+   * Fits this frame's labels into the picture of `camera` and uploads them;
+   * call after the last `add` and after the camera moved.
+   */
+  end(camera: THREE.PerspectiveCamera): void {
+    camera.updateMatrixWorld();
+    for (let l = 0, i = 0; l < this.labelCount; l++) {
+      const end = this.sizes[3 * l]!;
+      const height = this.sizes[3 * l + 1]!;
+      const width = this.sizes[3 * l + 2]!;
+      const depth = -this.view.fromBufferAttribute(this.center, i).applyMatrix4(camera.matrixWorldInverse).z;
+      const fitted = fitHeight(height, width, (2 * depth) / camera.projectionMatrix.elements[0]!);
+      for (; i < end; i++) this.height.setX(i, fitted);
+    }
     const n = this.count;
     this.mesh.geometry.instanceCount = n;
     this.mesh.visible = n > 0;
