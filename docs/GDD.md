@@ -143,6 +143,13 @@ Im Shop zwischen den Leveln kauft der Spieler mit Münzen dauerhafte Verbesserun
 
 Level werden aus festen Bausteinen zusammengesetzt und mit einem Seed generiert. Jedes Level muss auf dem besten Weg schaffbar sein; ein automatischer Prüfer spielt alle Torkombinationen durch und verwirft unschaffbare Level.
 
+Für den Prüfer gilt (#38):
+
+- Er spielt jeden Weg mit der echten Spiellogik durch, samt Kisten, Horden und Boss, und rechnet nichts vereinfacht. Was er für schaffbar hält, ist im Spiel schaffbar.
+- Angenommen wird nur, wie der Spieler lenkt: Er wechselt gleich nach einem Tor auf die Seite des nächsten und bleibt dort. Schießtore bekommen so alle Treffer, die möglich sind.
+- Ein späterer Seitenwechsel lässt sich einstellen. Er kostet nur vor Schießtoren etwas, und zwar ab etwa 3 Sekunden vor dem Tor.
+- Tricks wie das Ausweichen vor einer Kiste zwischen zwei Toren probiert er nicht.
+
 ### Aufbau einer Strecke
 
 - 3 bis 6 Abschnitte, jeder mit einem Torpaar, optional Kiste, Gegnergruppe oder Hindernis.

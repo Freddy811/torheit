@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS, RUN_SPEED } from './levels.ts';
+import { LEVELS } from './levels.ts';
+import { RUNNER_CONFIG } from './runner-config.ts';
+import { checkLevel } from './level-check.ts';
 import type { Level } from './level-format.ts';
 import { createRandom } from '../../../core/logic/random.ts';
 import { createLevelRun, stepLevel, type LevelRun } from './level-run.ts';
@@ -10,8 +12,6 @@ import { WEAPONS } from '../../../core/logic/weapons.ts';
 import { trackCrates, trackEnemies, trackGatePairs, trackLength } from './track.ts';
 
 const DT = 1 / 60;
-/** The game's settings (runner.ts). */
-const CONFIG = { speed: RUN_SPEED, margin: 0.25, spacing: 0.55, maxHalfWidth: 2.2, enemyHoming: 2.5 };
 /** GDD "Eckdaten": Level-Dauer 30–60 Sekunden on the best route, levels 1–3 at most 45. */
 const MIN_SECONDS = 30;
 const MAX_SECONDS = 60;
@@ -70,7 +70,7 @@ function somethingHappened(level: LevelRun): boolean {
  * (−1 left, 1 right). `frame` gives the length of each frame.
  */
 function play(data: Level, sides: readonly number[], frame: number | (() => number) = DT): PlayResult {
-  const level = createLevelRun(data.track, data.startArmy, 'pistol', data.boss, CONFIG);
+  const level = createLevelRun(data.track, data.startArmy, 'pistol', data.boss, RUNNER_CONFIG);
   const pairs = trackGatePairs(data.track);
   const beforeGate: number[] = [];
   let time = 0;
@@ -97,8 +97,8 @@ function play(data: Level, sides: readonly number[], frame: number | (() => numb
     maxFigures = Math.max(maxFigures, figuresInView(level));
     for (const g of level.field.enemies) {
       if (g.count === 0 || g.z - level.army.distance > VIEW_AHEAD) continue;
-      roomBehind = Math.min(roomBehind, trackLength(data.track) - g.z - groupHalfLength(g.count, CONFIG.spacing));
-      const halfWidth = armyWidth(g.count, CONFIG.spacing, GROUP_MAX_HALF_WIDTH) / 2;
+      roomBehind = Math.min(roomBehind, trackLength(data.track) - g.z - groupHalfLength(g.count, RUNNER_CONFIG.spacing));
+      const halfWidth = armyWidth(g.count, RUNNER_CONFIG.spacing, GROUP_MAX_HALF_WIDTH) / 2;
       roomBeside = Math.min(roomBeside, data.track.width / 2 - Math.abs(g.x) - halfWidth);
     }
     for (const e of level.gateEvents) if (e.type === 'gate') beforeGate.push(e.before);
@@ -232,6 +232,15 @@ describe('the 10 levels', () => {
       expect(greedy.beforeGate).toHaveLength(pairs.length);
     });
 
+    it(`${level.name}: the level checker reaches the same verdict on every route (#38)`, () => {
+      const check = checkLevel(level);
+      expect(check.beatable).toBe(true);
+      expect(check.best!.army).toBe(bestRoute(i).army);
+      const key = (r: { outcome: string | null; army: number }) => `${r.outcome} ${r.army}`;
+      const checked = check.routes.map((r) => [r.sides.map((s) => (s === 'left' ? -1 : 1)).join(), key(r)]);
+      expect(Object.fromEntries(checked)).toEqual(Object.fromEntries(RESULTS[i]!.map((r) => [r.sides.join(), key(r)])));
+    });
+
     it(`${level.name} is short: 30–45 seconds up to level 3, then up to 60`, () => {
       // The whole level with the boss fight, on the best route.
       const best = bestRoute(i);
@@ -326,8 +335,8 @@ describe('the 10 levels', () => {
     });
 
     it(`${level.name}: waiting hordes keep clear of each other and of gates, and storm before they are shot at`, () => {
-      const run = createLevelRun(level.track, 1, 'pistol', level.boss, CONFIG);
-      const extent = run.field.enemies.map((g) => ({ g, half: groupHalfLength(g.count, CONFIG.spacing) }));
+      const run = createLevelRun(level.track, 1, 'pistol', level.boss, RUNNER_CONFIG);
+      const extent = run.field.enemies.map((g) => ({ g, half: groupHalfLength(g.count, RUNNER_CONFIG.spacing) }));
       for (const { g, half } of extent) {
         if (g.wake === Infinity) continue;
         expect(g.wake).toBeGreaterThan(Math.max(WEAPONS.pistol.range, WEAPONS.machineGun.range));
