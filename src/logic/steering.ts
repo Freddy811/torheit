@@ -19,6 +19,12 @@ export interface SteeringConfig {
   responsiveness: number;
 }
 
+/**
+ * The game's slight inertia, in 1/s: 90 % of the way after 0.13 s. Enough to
+ * smooth out the steps between input events, short enough to feel direct.
+ */
+export const STEER_RESPONSIVENESS = 18;
+
 /** Keeps a lateral position within [-halfWidth, halfWidth]. */
 export function clampToTrack(x: number, config: Pick<SteeringConfig, 'halfWidth'>): number {
   return Math.min(config.halfWidth, Math.max(-config.halfWidth, x));

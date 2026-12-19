@@ -17,7 +17,7 @@ import {
   updateFlow,
 } from './logic/game-flow.ts';
 import { createLevelRun, stepLevel, type LevelRun, type LevelRunConfig } from './logic/level-run.ts';
-import { stepSteering, type SteeringConfig, type SteeringState } from './logic/steering.ts';
+import { STEER_RESPONSIVENESS, stepSteering, type SteeringConfig, type SteeringState } from './logic/steering.ts';
 import { lateralLimit } from './logic/track.ts';
 import { STARTING_WEAPON, type WeaponId } from './logic/weapons.ts';
 import { ARMY_FORMATION, ARMY_MAX_HALF_WIDTH, ArmyView, FORMATION_SPACING } from './render/army-view.ts';
@@ -85,10 +85,10 @@ function loadLevel(): void {
 }
 
 // Formation (#14): the army centre may go as far as its formation stays on the bridge.
-const steeringConfig: SteeringConfig = { halfWidth: 0, responsiveness: 8 };
+const steeringConfig: SteeringConfig = { halfWidth: 0, responsiveness: STEER_RESPONSIVENESS };
 const steering: SteeringState = { x: 0, targetX: 0 };
 const steerLimit = (count: number) => lateralLimit(level.track, EDGE_MARGIN + ARMY_FORMATION.halfWidth(count));
-const input = new SteerInput(container, { dragRange: level.track.width * 1.2, keySpeed: 7 });
+const input = new SteerInput(container, { dragRange: level.track.width * 1.2, keySpeed: 9 });
 const camera = new CameraRig(stage.camera, stage.fog, FORMATION_SPACING, level.army.count);
 
 // Flow controls: tap the overlay to start / continue, pause by button, P / Esc
