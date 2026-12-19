@@ -12,7 +12,7 @@ Die aktuelle Version von `main` läuft auf GitHub Pages: <https://freddy811.gith
 
 Steuerung: Maus oder Finger ziehen, alternativ A/D oder Pfeiltasten. Tippen (oder Enter) startet ein Level und geht nach dem Ergebnis weiter; P oder Esc pausiert, von dort geht es auch ins Hauptmenü. Das erreichte Level wird im Browser gespeichert und lässt sich im Hauptmenü zurücksetzen. Nach Level 20 beginnt das Spiel wieder bei Level 1.
 
-Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Start-Armee, `?mg` Start mit Maschinengewehr, `?level=2` direkt dieses Level, `?gates` Testlevel mit Schießtoren, `?stumble` etwa alle zwei Sekunden stolpert ein Soldat (sonst nur alle 8–15 Sekunden), `?stress` Leistungsmessung.
+Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Start-Armee, `?mg` Start mit Maschinengewehr, `?level=2` direkt dieses Level, `?gates` Testlevel mit Schießtoren, `?obstacles` Testlevel mit Hindernissen, `?stumble` etwa alle zwei Sekunden stolpert ein Soldat (sonst nur alle 8–15 Sekunden), `?stress` Leistungsmessung.
 
 `?gates` spielt statt der echten Level ein kurzes Testlevel mit Schießtoren, etwa 25 Sekunden lang: <https://freddy811.github.io/torheit/?gates>. Wer erst kurz vor dem ersten Tor die Seite wechselt, verliert, weil dann kein Tor genug Treffer hat. Der Spielstand bleibt unberührt. Der Hinweis „Draufschießen!“, den es sonst nur beim allerersten Schießtor gibt, erscheint hier nach jedem Neuladen.
 
@@ -22,6 +22,16 @@ Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Star
 | 2 | Pistole | erreicht früh sein Maximum, danach treffen die Schüsse die Kiste dahinter | erreicht sein Maximum später |
 | 3 | Kiste mit Maschinengewehr vor dem Tor | zählt schnell hoch | normales Tor (+100): Die Schüsse gehen auf die Horde dahinter |
 | 4 | Maschinengewehr, Horde vor dem Tor | erreicht sein Maximum | große Zahlen |
+
+`?obstacles` spielt ein Testlevel mit allen vier Hindernissen, etwa 35 Sekunden lang: <https://freddy811.github.io/torheit/?obstacles>. Bis zum Boss gibt es keine Gegner, jeder Verlust kommt also von einem Hindernis. Wer rechtzeitig die Seite wechselt, verliert niemanden. Der Spielstand bleibt unberührt.
+
+| Abschnitt | Armee | Erst | Dann |
+| --- | --- | --- | --- |
+| 1 | klein (20) | Sägeblatt links | Hammer rechts |
+| 2 | klein (bis 30) | Abgrund links | Walze rechts |
+| 3 | groß (über 500) | Sägeblatt links | Hammer rechts |
+| 4 | groß | Abgrund links | Walze rechts |
+| 5 | groß | Abgrund rechts, direkt vor dem besseren Tor (×2) | |
 
 `?stress` startet sofort eine Szene mit voller Last: 300 Soldaten mit Maschinengewehr, vier bis fünf Horden zu je 300 Figuren in Sicht, Dauerfeuer. Nach einer Minute steht unten links das Ergebnis: Bilder pro Sekunde im Schnitt und im langsamsten Prozent, längstes Bild, Rechenzeit pro Bild (JS), Draw Calls. Ist die Bildrate niedrig, die Rechenzeit aber klein, bremst die Grafik und nicht der Code. Der Spielstand bleibt unberührt.
 

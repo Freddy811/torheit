@@ -32,12 +32,16 @@ export function resetArmyTrail(s: ArmyTrail): void {
   s.lag = 0;
 }
 
-/** Advances the trail by dt seconds with the army now at `x`; dt = 0 (pause) changes nothing. */
-export function stepArmyTrail(s: ArmyTrail, x: number, dt: number): void {
+/**
+ * Advances the trail by dt seconds with the army now at `x`; dt = 0 (pause)
+ * changes nothing. `tight`: the rows close up and follow at once, so that next
+ * to an obstacle the figures are where the logic has them (#32).
+ */
+export function stepArmyTrail(s: ArmyTrail, x: number, dt: number, tight = false): void {
   if (!(dt > 0)) return;
   if (Number.isNaN(s.x)) s.x = x;
   // Exact for an army moving at constant speed during dt: lag' = −speed − lag / TRAIL_TIME.
-  const speed = (x - s.x) / dt;
+  const speed = tight ? 0 : (x - s.x) / dt;
   const f = Math.exp(-dt / TRAIL_TIME);
   s.lag = s.lag * f - speed * TRAIL_TIME * (1 - f);
   s.x = x;

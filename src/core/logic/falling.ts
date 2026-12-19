@@ -2,8 +2,9 @@ import { createRandom } from './random.ts';
 
 /**
  * Figures that were hit (#111): knocked off their feet, they fly a short way,
- * land on their back, lie there for a moment and shrink away. Pure curves of
- * time without DOM or Three.js; render/falling-view.ts draws them.
+ * land on their back, lie there for a moment and shrink away. Those that ran
+ * into an abyss (#32) tip over its edge and drop out of sight instead, those
+ * under a hammer lie flat where they stood. Pure curves of time without DOM or Three.js; render/falling-view.ts draws them.
  *
  * A fixed pool in typed arrays: nothing is allocated per frame, and when it is
  * full, further figures just vanish.
@@ -30,6 +31,22 @@ const KICK = [2, 5.5] as const;
 const SIDE = 5;
 /** One in so many turns a whole somersault on the way. */
 const SOMERSAULT = 7;
+
+/** A figure in an abyss is gone after falling this deep, and tips over this fast (radians/s). */
+export const DROP_DEPTH = 2.2;
+const DROP_TURN = 5;
+/** Seconds until it is that deep. */
+export const DROP_TIME = Math.sqrt((2 * DROP_DEPTH) / GRAVITY);
+/** A figure under a hammer is down this fast and lies there until the hammer is up again. */
+const CRUSH_TIME = 0.05;
+const CRUSHED_TIME = 0.75;
+/** It slides in from the edge of the hole within this time. */
+const DROP_IN = 0.12;
+
+/** How a figure falls. */
+const KNOCKED = 0;
+const DROPPED = 1;
+const CRUSHED = 2;
 
 export interface FallPose {
   /** Middle of the figure. */
@@ -74,6 +91,8 @@ export class FallingFigures {
   private readonly dip: Float32Array;
   private readonly age: Float32Array;
   private readonly sides: Uint8Array;
+  /** KNOCKED, DROPPED (`kickX` is then its way into the hole, `kickZ` the hole's far wall) or CRUSHED. */
+  private readonly how: Uint8Array;
   private readonly random = createRandom(0x1f123bb5);
 
   /** `edge`: no figure flies further sideways than ±edge, so it stays on the bridge. */
@@ -92,6 +111,7 @@ export class FallingFigures {
     this.dip = new Float32Array(capacity);
     this.age = new Float32Array(capacity);
     this.sides = new Uint8Array(capacity);
+    this.how = new Uint8Array(capacity);
   }
 
   /**
@@ -124,6 +144,34 @@ export class FallingFigures {
     this.dip[i] = STAND_Y - y;
     this.age[i] = 0;
     this.sides[i] = side;
+    this.how[i] = KNOCKED;
+    return true;
+  }
+
+  /**
+   * A figure at (x, z) ran into a hole: it slides over to `inX` and falls,
+   * still moving with `speed` along z (< 0), but not past `farZ`.
+   */
+  drop(x: number, z: number, speed: number, side: number, inX: number, farZ: number): boolean {
+    if (this.active === this.capacity) return false;
+    const i = this.active++;
+    this.x[i] = x;
+    this.z[i] = z;
+    this.kickX[i] = inX - x;
+    this.kickZ[i] = Math.min(z, farZ);
+    this.up[i] = 0;
+    this.carry[i] = speed;
+    this.turn[i] = 0.7 + 0.6 * this.random();
+    this.leaned[i] = this.dip[i] = this.age[i] = 0;
+    this.sides[i] = side;
+    this.how[i] = DROPPED;
+    return true;
+  }
+
+  /** A figure standing at (x, z) is crushed by a hammer: flat at once, it stays where it is. */
+  crush(x: number, z: number, side: number): boolean {
+    if (!this.add(x, z, 1, 0, side)) return false;
+    this.how[this.active - 1] = CRUSHED;
     return true;
   }
 
@@ -136,13 +184,15 @@ export class FallingFigures {
     let i = 0;
     while (i < this.active) {
       this.age[i]! += dt;
-      if (this.age[i]! < landTime(this.up[i]!) + LIE_TIME + SHRINK_TIME) i++;
+      if (this.age[i]! < this.lifeTime(i)) i++;
       else this.remove(i); // slot i now holds the former last one
     }
   }
 
   /** Writes how figure `i` looks now into `out`. */
   pose(i: number, out: FallPose): FallPose {
+    if (this.how[i] === DROPPED) return this.dropPose(i, out);
+    if (this.how[i] === CRUSHED) return this.crushedPose(i, out);
     const up = this.up[i]!;
     const land = landTime(up);
     const age = this.age[i]!;
@@ -159,6 +209,39 @@ export class FallingFigures {
     out.dirZ = kickZ / length;
     out.angle = this.turn[i]! * (1 - k * k) - this.leaned[i]! * k * k; // knocked over at once, then slower
     out.scale = 1 - Math.min(1, Math.max(0, (age - land - LIE_TIME) / SHRINK_TIME));
+    return out;
+  }
+
+  /** Seconds figure `i` is seen. */
+  private lifeTime(i: number): number {
+    if (this.how[i] === DROPPED) return DROP_TIME;
+    if (this.how[i] === CRUSHED) return CRUSHED_TIME;
+    return landTime(this.up[i]!) + LIE_TIME + SHRINK_TIME;
+  }
+
+  private crushedPose(i: number, out: FallPose): FallPose {
+    const t = this.age[i]!;
+    const down = Math.min(1, t / CRUSH_TIME);
+    const length = Math.hypot(this.kickX[i]!, this.kickZ[i]!);
+    out.x = this.x[i]!;
+    out.y = STAND_Y + (LIE_Y - STAND_Y) * down;
+    out.z = this.z[i]!;
+    out.dirX = this.kickX[i]! / length;
+    out.dirZ = this.kickZ[i]! / length;
+    out.angle = (Math.PI / 2) * down;
+    out.scale = Math.min(1, (CRUSHED_TIME - t) / SHRINK_TIME);
+    return out;
+  }
+
+  private dropPose(i: number, out: FallPose): FallPose {
+    const t = this.age[i]!;
+    out.x = this.x[i]! + this.kickX[i]! * Math.min(1, t / DROP_IN);
+    out.y = STAND_Y - (GRAVITY / 2) * t * t;
+    out.z = Math.max(this.kickZ[i]!, this.z[i]! + (this.carry[i]! * (1 - Math.exp(-DRAG * t))) / DRAG);
+    out.dirX = 0;
+    out.dirZ = -1; // headfirst, the way it ran
+    out.angle = this.turn[i]! * DROP_TURN * t;
+    out.scale = 1;
     return out;
   }
 
@@ -179,5 +262,6 @@ export class FallingFigures {
     this.dip[i] = this.dip[last]!;
     this.age[i] = this.age[last]!;
     this.sides[i] = this.sides[last]!;
+    this.how[i] = this.how[last]!;
   }
 }

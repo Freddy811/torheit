@@ -31,6 +31,7 @@ import { STARTING_WEAPON, type WeaponId } from './core/logic/weapons.ts';
 import { GATES_LEVEL } from './modes/runner/logic/gates-level.ts';
 import { LEVELS } from './modes/runner/logic/levels.ts';
 import { shootingGateInRange } from './modes/runner/logic/shoot-hint.ts';
+import { OBSTACLES_LEVEL } from './modes/runner/logic/obstacles-level.ts';
 import { STRESS_LEVEL } from './modes/runner/logic/stress-level.ts';
 import { Runner } from './modes/runner/runner.ts';
 
@@ -40,12 +41,13 @@ const MAX_DT = 1 / 20; // avoid huge jumps after a stalled tab
 // ?level=2 play that level (1-based), ?debug fps / draw-call meter,
 // ?stress measure the frame rate in a scene with full load (#22),
 // ?gates try out shooting gates in a small test level (#24),
+// ?obstacles the same for obstacles (#32),
 // ?stumble a soldier stumbles every other second (#121).
 const params = new URLSearchParams(location.search);
 const START_SIZE = Math.max(0, Math.floor(Number(params.get('army')))) || START_ARMY;
 const STRESS = params.has('stress');
 /** A level outside of LEVELS to play instead of them. */
-const TEST_LEVEL = STRESS ? STRESS_LEVEL : params.has('gates') ? GATES_LEVEL : null;
+const TEST_LEVEL = STRESS ? STRESS_LEVEL : params.has('gates') ? GATES_LEVEL : params.has('obstacles') ? OBSTACLES_LEVEL : null;
 const START_WEAPON: WeaponId = params.has('mg') || STRESS ? 'machineGun' : STARTING_WEAPON;
 
 const container = document.getElementById('game');

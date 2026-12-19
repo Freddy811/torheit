@@ -4,6 +4,8 @@ import type { Crate } from '../../../core/logic/crates.ts';
 import type { EnemyGroupInit } from '../../../core/logic/enemies.ts';
 import { currentGate } from '../../../core/logic/gate-pairs.ts';
 import type { Gate } from '../../../core/logic/gates.ts';
+import { MAX_FALL_TIME } from '../../../core/logic/falling.ts';
+import { OBSTACLE_DEFAULTS, type Obstacle } from '../../../core/logic/obstacles.ts';
 import { DEFAULT_BOSS } from '../logic/boss.ts';
 import { GATES_LEVEL } from '../logic/gates-level.ts';
 import { createLevelRun, stepLevel } from '../logic/level-run.ts';
@@ -295,6 +297,58 @@ describe('LevelScene: the result waits for the screen', () => {
     expect(frames * DT).toBeGreaterThan(0.1);
     expect(frames * DT).toBeLessThan(0.8);
     expect(scene.settled()).toBe(false); // the "−N" is still rising
+  });
+
+  describe('at an obstacle (#32)', () => {
+    const abyss: Obstacle = { ...OBSTACLE_DEFAULTS.abyss, kind: 'abyss', x: 0, z: 30, phase: 0 };
+    const atAbyss = (armySize: number) => {
+      const track: Track = { width: 7, sections: [{ length: 60, obstacles: [abyss] }], finale: { length: 20 } };
+      const level = createLevelRun(track, armySize, 'pistol', DEFAULT_BOSS, CONFIG);
+      const scene = new LevelScene(level, labels);
+      const step = () => {
+        shownLabels.length = 0;
+        stepLevel(level, DT, 0);
+        scene.handle(0);
+        scene.update(DT, 0);
+      };
+      return { level, scene, step };
+    };
+
+    it('shows the result only once the last soldier has fallen', () => {
+      const { level, scene, step } = atAbyss(3);
+      while (level.outcome === null) step();
+      expect(level.outcome).toBe('defeat');
+      expect(scene.settled()).toBe(false);
+      expect(shownLabels).toContain('−3');
+      let frames = 0;
+      while (!scene.settled() && frames++ < 600) step();
+      expect(frames * DT).toBeGreaterThan(MAX_FALL_TIME * 0.8);
+      expect(frames * DT).toBeLessThan(1.5);
+    });
+
+    it('adds up the soldiers one obstacle takes', () => {
+      const { level, step } = atAbyss(40);
+      while (level.obstacles[0]!.status !== 'passed') step();
+      expect(level.army.count).toBeLessThan(39);
+      expect(shownLabels).toContain(`−${40 - level.army.count}`);
+    });
+
+    it('knows when the army is near one', () => {
+      const { level, scene, step } = atAbyss(40);
+      const near: number[] = [];
+      while (level.army.distance < 55) {
+        step();
+        if (scene.nearObstacle()) near.push(level.army.distance);
+      }
+      expect(near[0]!).toBeGreaterThan(18);
+      expect(near[0]!).toBeLessThan(28 - 1.5);
+      expect(near.at(-1)!).toBeGreaterThan(32);
+      expect(near.at(-1)!).toBeLessThan(36);
+    });
+
+    it('adds nothing to a level without obstacles', () => {
+      expect(setup(null, 5).scene.obstacleView.group.children).toHaveLength(0);
+    });
   });
 
   it('frees its meshes on dispose', () => {
