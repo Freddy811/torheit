@@ -12,7 +12,7 @@ Die aktuelle Version von `main` läuft auf GitHub Pages: <https://freddy811.gith
 
 Steuerung: Maus oder Finger ziehen, alternativ A/D oder Pfeiltasten. Tippen (oder Enter) startet ein Level und geht nach dem Ergebnis weiter; P oder Esc pausiert, von dort geht es auch ins Hauptmenü. Das erreichte Level wird im Browser gespeichert und lässt sich im Hauptmenü zurücksetzen.
 
-Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Start-Armee, `?mg` Start mit Maschinengewehr, `?level=2` direkt dieses Level, `?gates` Testlevel mit Schießtoren, `?stress` Leistungsmessung.
+Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Start-Armee, `?mg` Start mit Maschinengewehr, `?level=2` direkt dieses Level, `?gates` Testlevel mit Schießtoren, `?stumble` etwa alle zwei Sekunden stolpert ein Soldat (sonst nur alle 8–15 Sekunden), `?stress` Leistungsmessung.
 
 `?gates` spielt statt der echten Level ein kurzes Testlevel mit Schießtoren, etwa 25 Sekunden lang: <https://freddy811.github.io/torheit/?gates>. Wer erst kurz vor dem ersten Tor die Seite wechselt, verliert, weil dann kein Tor genug Treffer hat. Der Spielstand bleibt unberührt.
 

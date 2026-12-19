@@ -166,4 +166,102 @@ describe('ArmyView', () => {
     expect(falling.figures.active).toBe(0);
     expect(view.mesh.count).toBe(1);
   });
+
+  describe('stumbling (#121)', () => {
+    /** Forward lean and sideways roll a running figure never reaches: whoever is beyond stumbles. */
+    const stumbling = (view: ArmyView): number[] =>
+      Array.from({ length: view.mesh.count }, (_, i) => i).filter((i) => {
+        view.mesh.getMatrixAt(i, m);
+        return m.elements[5]! < 0.95; // y of the figure's own up direction
+      });
+    /** Runs for `seconds` (speed 10) and calls `each` after every frame. */
+    const run = (view: ArmyView, size: (t: number) => number, seconds: number, each: (t: number) => void, falling?: FallingView) => {
+      for (let f = 0; f < seconds * 60; f++) {
+        const t = f / 60;
+        view.update(size(t), 0, -10 * t, t, 1 / 60, undefined, undefined, 3.25, falling);
+        each(t);
+      }
+    };
+
+    it.each([1, 20, 300, 5000])('lets one figure at a time stumble and recover (%i soldiers)', (size) => {
+      const view = new ArmyView([2, 3]);
+      let frames = 0;
+      let begins = 0;
+      let before = 0;
+      run(view, () => size, 60, () => {
+        const now = stumbling(view).length;
+        expect(now).toBeLessThanOrEqual(1);
+        if (now > before) begins++;
+        frames += now;
+        before = now;
+      });
+      expect(begins).toBeGreaterThanOrEqual(20);
+      expect(begins).toBeLessThanOrEqual(30);
+      expect(frames / begins / 60).toBeLessThan(0.8);
+      expect(view.mesh.count).toBe(Math.min(size, 300));
+    });
+
+    it('does not happen while the army stands', () => {
+      const view = new ArmyView([1, 1.5]);
+      for (let t = 0; t < 20; t += 1 / 60) {
+        view.update(50, 0, 0, t, 1 / 60);
+        expect(stumbling(view)).toEqual([]);
+      }
+    });
+
+    it('loses the same soldiers at the same places with and without it', () => {
+      const losses = (pause: readonly [number, number]) => {
+        const view = new ArmyView(pause);
+        const falling = new FallingView(3.25);
+        let seen = '';
+        run(view, (t) => 300 - Math.floor(t * 20), 14, () => (seen += `${view.mesh.count}/${falling.figures.active} `), falling);
+        return { seen, places: Array.from({ length: view.mesh.count }, (_, i) => figure(view, i).x.toFixed(4)) };
+      };
+      expect(losses([900, 901])).toEqual(losses([100, 101]));
+      expect(losses([2, 900]).seen).toEqual(losses([900, 901]).seen);
+    });
+
+    it('does not jump when others fall and close the gaps', () => {
+      const view = new ArmyView([1, 1.2]);
+      let last: THREE.Vector3 | null = null;
+      let checked = 0;
+      run(view, (t) => (t < 1 ? 300 : Math.max(20, 300 - Math.floor((t - 1) * 40))), 8, (t) => {
+        const [i] = stumbling(view);
+        const now = i === undefined ? null : figure(view, i).setZ(figure(view, i).z + 10 * t);
+        if (now && last) {
+          checked++;
+          expect(now.distanceTo(last)).toBeLessThan(0.35); // the next place is up to 1.2 away
+        }
+        last = now;
+      });
+      expect(checked).toBeGreaterThan(100);
+    });
+
+    it('falls from where it was when it is hit itself', () => {
+      const view = new ArmyView([1, 1.2]);
+      const falling = new FallingView(3.25);
+      const up = new THREE.Vector3();
+      let middle: THREE.Vector3 | null = null;
+      let hit = false;
+      for (let f = 0; f < 600 && !hit; f++) {
+        const t = f / 60;
+        const z = -10 * t;
+        hit = middle !== null;
+        view.update(hit ? 0 : 1, 0, z, t, 1 / 60, undefined, undefined, 3.25, falling);
+        falling.update(0);
+        if (!hit && stumbling(view).length > 0) {
+          view.mesh.getMatrixAt(0, m);
+          up.setFromMatrixColumn(m, 1);
+          middle = figure(view, 0).addScaledVector(up, 0.45).setZ(0).add(new THREE.Vector3(0, 0, m.elements[14]! - z + up.z * 0.45));
+        } else if (hit) {
+          falling.mesh.getMatrixAt(0, m);
+          const now = new THREE.Vector3().setFromMatrixColumn(m, 1);
+          expect(now.angleTo(up)).toBeLessThan(0.2);
+          const at = new THREE.Vector3().setFromMatrixPosition(m).addScaledVector(now, 0.45);
+          expect(at.setZ(at.z - z).distanceTo(middle!)).toBeLessThan(0.12);
+        }
+      }
+      expect(hit).toBe(true);
+    });
+  });
 });

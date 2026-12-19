@@ -33,6 +33,23 @@ describe('closeGap', () => {
     }
   });
 
+  it('tells where a figure went', () => {
+    for (let hole = 0; hole < 30; hole++) {
+      for (let follow = 0; follow < 30; follow++) {
+        const x = Float32Array.from({ length: 30 }, (_, i) => i % 5);
+        const z = Float32Array.from({ length: 30 }, (_, i) => Math.floor(i / 5));
+        const before = [x[follow], z[follow]];
+        const now = closeGap(x, z, 30, hole, follow);
+        if (follow === hole) expect(now).toBe(-1);
+        else {
+          expect(now).toBeLessThan(29);
+          expect([x[now], z[now]]).toEqual(before);
+        }
+      }
+    }
+    expect(closeGap(new Float32Array(3), new Float32Array(3), 3, 0)).toBe(-1);
+  });
+
   it('lets several figures move up a little instead of one all the way', () => {
     // A single file, the last one 9 behind the gap.
     const x = new Float32Array(10);

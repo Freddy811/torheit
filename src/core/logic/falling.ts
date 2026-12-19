@@ -69,6 +69,9 @@ export class FallingFigures {
   /** Speed along z it had when it was hit. */
   private readonly carry: Float32Array;
   private readonly turn: Float32Array;
+  /** How far it already leaned, the other way, and how much lower its middle was. */
+  private readonly leaned: Float32Array;
+  private readonly dip: Float32Array;
   private readonly age: Float32Array;
   private readonly sides: Uint8Array;
   private readonly random = createRandom(0x1f123bb5);
@@ -85,6 +88,8 @@ export class FallingFigures {
     this.up = new Float32Array(capacity);
     this.carry = new Float32Array(capacity);
     this.turn = new Float32Array(capacity);
+    this.leaned = new Float32Array(capacity);
+    this.dip = new Float32Array(capacity);
     this.age = new Float32Array(capacity);
     this.sides = new Uint8Array(capacity);
   }
@@ -93,8 +98,12 @@ export class FallingFigures {
    * A figure standing at (x, z) was hit. `away`: direction along z it is
    * knocked to (+1 or −1), `speed`: how fast it was moving along z. `side` is
    * kept for the view (its colour). Returns false if the pool is full.
+   *
+   * One that was not upright (#121) passes the height `y` of its middle and
+   * the horizontal part (upX, upZ) of its own up direction. It topples from
+   * there, back over its feet.
    */
-  add(x: number, z: number, away: 1 | -1, speed: number, side: number): boolean {
+  add(x: number, z: number, away: 1 | -1, speed: number, side: number, y = STAND_Y, upX = 0, upZ = 0): boolean {
     if (this.active === this.capacity) return false;
     const { random } = this;
     const i = this.active++;
@@ -105,6 +114,14 @@ export class FallingFigures {
     this.up[i] = UP[0] + random() * (UP[1] - UP[0]);
     this.carry[i] = speed;
     this.turn[i] = Math.PI / 2 + (random() * SOMERSAULT < 1 ? Math.PI * 2 : 0);
+    const tilt = Math.hypot(upX, upZ);
+    if (tilt > 0) {
+      const kick = Math.hypot(this.kickX[i]!, this.kickZ[i]!);
+      this.kickX[i] = (-upX / tilt) * kick;
+      this.kickZ[i] = (-upZ / tilt) * kick;
+    }
+    this.leaned[i] = Math.asin(Math.min(1, tilt));
+    this.dip[i] = STAND_Y - y;
     this.age[i] = 0;
     this.sides[i] = side;
     return true;
@@ -135,12 +152,12 @@ export class FallingFigures {
     const kickZ = this.kickZ[i]!;
     const length = Math.hypot(kickX, kickZ);
     out.x = Math.max(-this.edge, Math.min(this.edge, this.x[i]! + kickX * way));
-    out.y = Math.max(LIE_Y, STAND_Y + up * t - (GRAVITY / 2) * t * t);
+    const k = 1 - t / land;
+    out.y = Math.max(LIE_Y, STAND_Y - this.dip[i]! * k + up * t - (GRAVITY / 2) * t * t);
     out.z = this.z[i]! + (kickZ + this.carry[i]!) * way;
     out.dirX = kickX / length;
     out.dirZ = kickZ / length;
-    const k = 1 - t / land;
-    out.angle = this.turn[i]! * (1 - k * k); // knocked over at once, then slower
+    out.angle = this.turn[i]! * (1 - k * k) - this.leaned[i]! * k * k; // knocked over at once, then slower
     out.scale = 1 - Math.min(1, Math.max(0, (age - land - LIE_TIME) / SHRINK_TIME));
     return out;
   }
@@ -158,6 +175,8 @@ export class FallingFigures {
     this.up[i] = this.up[last]!;
     this.carry[i] = this.carry[last]!;
     this.turn[i] = this.turn[last]!;
+    this.leaned[i] = this.leaned[last]!;
+    this.dip[i] = this.dip[last]!;
     this.age[i] = this.age[last]!;
     this.sides[i] = this.sides[last]!;
   }
