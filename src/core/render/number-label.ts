@@ -150,14 +150,24 @@ const vertexShader = /* glsl */ `
   attribute vec4 glyphRect; // x, y offset and width, height, in line heights
   attribute vec4 glyphUv;   // u0, v0, du, dv
   attribute float labelHeight;
+  attribute float labelFront;
   varying vec2 vUv;
   #include <fog_pars_vertex>
   void main() {
     vUv = glyphUv.xy + uv * glyphUv.zw;
     // Billboard: offset the corner in view space so the label faces the camera.
     vec4 mvPosition = modelViewMatrix * vec4(labelCenter, 1.0);
-    mvPosition.xy += (glyphRect.xy + position.xy * glyphRect.zw) * labelHeight;
+    vec2 corner = (glyphRect.xy + position.xy * glyphRect.zw) * labelHeight;
+    mvPosition.xy += corner;
     gl_Position = projectionMatrix * mvPosition;
+    if (labelFront > 0.0) {
+      // The quad leans back with the camera, so its upper half would be behind an
+      // upright panel. Keep the picture, but take the depth from where the view ray
+      // meets the upright plane labelFront before the centre (scene runs along -z).
+      float cornerZ = labelCenter.z + dot(viewMatrix[2].xy, corner);
+      float ratio = (cornerZ - cameraPosition.z) / (labelCenter.z + labelFront - cameraPosition.z);
+      gl_Position.z += projectionMatrix[3][2] * (ratio - 1.0);
+    }
     #include <fog_vertex>
   }
 `;
@@ -183,6 +193,7 @@ export class NumberLabels {
   private readonly rect: THREE.InstancedBufferAttribute;
   private readonly uv: THREE.InstancedBufferAttribute;
   private readonly height: THREE.InstancedBufferAttribute;
+  private readonly front: THREE.InstancedBufferAttribute;
   private count = 0;
   /** Labels of this frame, 3 numbers each: end of its glyphs, line height, width per line height. */
   private readonly sizes: Float32Array;
@@ -205,11 +216,13 @@ export class NumberLabels {
     this.rect = dynamic(4);
     this.uv = dynamic(4);
     this.height = dynamic(1);
+    this.front = dynamic(1);
     this.sizes = new Float32Array(maxGlyphs * 3);
     geometry.setAttribute('labelCenter', this.center);
     geometry.setAttribute('glyphRect', this.rect);
     geometry.setAttribute('glyphUv', this.uv);
     geometry.setAttribute('labelHeight', this.height);
+    geometry.setAttribute('labelFront', this.front);
     geometry.instanceCount = 0;
 
     const material = new THREE.ShaderMaterial({
@@ -240,10 +253,12 @@ export class NumberLabels {
    * A number that counts down passes the `digits` it started with: it is then
    * fitted as if it still had them, so it does not jump with every digit it
    * loses. `maxWidth` (world units) makes the label smaller if it would be
-   * wider, also counting `digits`. Characters beyond `maxGlyphs` for this
-   * frame are dropped.
+   * wider, also counting `digits`. A label on an upright panel across the track
+   * passes `front`: it is then hidden by others, and hides them, as if it stood
+   * upright this far before `z`, but looks the same. Characters beyond
+   * `maxGlyphs` for this frame are dropped.
    */
-  add(text: string, x: number, y: number, z: number, height: number, digits = 0, maxWidth = Infinity): void {
+  add(text: string, x: number, y: number, z: number, height: number, digits = 0, maxWidth = Infinity, front = 0): void {
     const { glyphs, spaceWidth, digitWidth } = this.atlas;
     const first = this.count;
     let total = 0;
@@ -258,6 +273,7 @@ export class NumberLabels {
         this.center.setXYZ(i, x, y, z);
         this.rect.setXYZW(i, cursor, -0.5, glyph.width, 1);
         this.uv.setXYZW(i, ...glyph.uv);
+        this.front.setX(i, front);
       }
       cursor += (glyph?.width ?? spaceWidth) + KERNING;
     }
@@ -294,6 +310,7 @@ export class NumberLabels {
       [this.rect, 4],
       [this.uv, 4],
       [this.height, 1],
+      [this.front, 1],
     ] as const) {
       attr.clearUpdateRanges();
       attr.addUpdateRange(0, n * size);

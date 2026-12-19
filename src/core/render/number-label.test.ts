@@ -55,6 +55,18 @@ describe('number labels fit the picture', () => {
     expect(shown('+9', 40, 1.5, 2, 3).height).toBe(1.5);
   });
 
+  it('changes the depth only of labels that ask for it', () => {
+    const labels = new NumberLabels();
+    for (const fronts of [[0.2, 0], [0, 0.2]]) {
+      labels.begin();
+      for (const front of fronts) labels.add('7', 0, 0, -20, 1, 0, Infinity, front);
+      labels.add('7', 0, 0, -20, 1);
+      labels.end(camera);
+      const attr = labels.mesh.geometry.getAttribute('labelFront');
+      expect([0, 1, 2].map((i) => attr.getX(i))).toEqual([...fronts, 0].map(Math.fround));
+    }
+  });
+
   it('fits every label on its own', () => {
     const labels = new NumberLabels();
     labels.begin();
