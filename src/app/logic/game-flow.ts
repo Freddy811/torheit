@@ -39,7 +39,10 @@ export const RESULT_DELAY = 0.8;
 
 /** Where the reached level is kept between visits. */
 export interface ProgressStore {
-  /** The saved level index, or null if there is none (or it is unreadable). */
+  /**
+   * The saved index of the level to play next, or null if there is none (or it
+   * is unreadable). May lie past the last level: then all levels are done.
+   */
   load(): number | null;
   save(level: number): void;
   /** Deletes everything that is saved, not only the level. */
@@ -66,13 +69,17 @@ export interface GameFlow {
   readonly store: ProgressStore;
 }
 
-/** A flow in the main menu, at the saved level (or the first one). */
+/**
+ * A flow in the main menu, at the saved level (or the first one). Someone who
+ * has finished all levels starts over, until a later version has more: then
+ * their saved level exists and they go on there.
+ */
 export function createGameFlow(levelCount: number, store: ProgressStore, startArmy = START_ARMY): GameFlow {
   if (!Number.isInteger(levelCount) || levelCount < 1) {
     throw new RangeError(`level count must be a positive integer, got ${levelCount}`);
   }
   const saved = store.load();
-  const level = saved !== null && Number.isInteger(saved) && saved >= 0 ? Math.min(saved, levelCount - 1) : 0;
+  const level = saved !== null && Number.isInteger(saved) && saved >= 0 && saved < levelCount ? saved : 0;
   return {
     phase: 'menu',
     level,
@@ -115,7 +122,7 @@ export function endLevel(flow: GameFlow, outcome: Outcome, armyLeft: number): bo
   flow.armyLeft = Math.max(0, armyLeft);
   flow.settled = 0;
   if (outcome === 'victory') {
-    flow.store.save(nextLevelIndex(flow));
+    flow.store.save(flow.level + 1); // past the last level: all done (createGameFlow)
     flow.hasProgress = true;
   }
   return true;
@@ -211,20 +218,22 @@ export function nextLevel(flow: GameFlow): boolean {
 }
 
 function leaveLevel(flow: GameFlow, phase: 'start' | 'menu'): void {
-  if (flow.outcome === 'victory') flow.level = nextLevelIndex(flow);
+  if (flow.outcome === 'victory') flow.level = (flow.level + 1) % flow.levelCount;
   flow.phase = phase;
   flow.outcome = null;
   flow.settled = 0;
-}
-
-function nextLevelIndex(flow: GameFlow): number {
-  return (flow.level + 1) % flow.levelCount;
 }
 
 /** The part of the Web Storage API the progress store needs. */
 export type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 export const PROGRESS_KEY = 'torheit.progress';
+
+/**
+ * The game had 10 levels at first and saved level 0 after the last one (#39).
+ * Nothing else ever saved a 0, so it means "all 10 done": go on with the 11th.
+ */
+const LEVELS_BEFORE_39 = 10;
 
 /**
  * Keeps the progress as JSON (`{"level": 2}`) under `key`, so coins and
@@ -238,7 +247,8 @@ export function storageProgressStore(storage: KeyValueStorage | null, key = PROG
         const raw = storage?.getItem(key);
         if (!raw) return null;
         const level: unknown = (JSON.parse(raw) as { level?: unknown } | null)?.level;
-        return typeof level === 'number' && Number.isInteger(level) && level >= 0 ? level : null;
+        if (level === 0) return LEVELS_BEFORE_39;
+        return typeof level === 'number' && Number.isInteger(level) && level > 0 ? level : null;
       } catch {
         return null;
       }

@@ -59,8 +59,9 @@ describe('createGameFlow', () => {
     expect(flow.hasProgress).toBe(true);
   });
 
-  it('clamps a saved level beyond the last one and ignores broken values', () => {
-    expect(createGameFlow(3, memoryProgressStore(7)).level).toBe(2);
+  it('starts over when all levels are done, and ignores broken values', () => {
+    expect(createGameFlow(3, memoryProgressStore(3))).toMatchObject({ level: 0, hasProgress: true });
+    expect(createGameFlow(3, memoryProgressStore(7)).level).toBe(0);
     expect(createGameFlow(3, memoryProgressStore(-1)).level).toBe(0);
     expect(createGameFlow(3, memoryProgressStore(1.5)).level).toBe(0);
   });
@@ -178,7 +179,10 @@ describe('result → next level or restart', () => {
     settle(flow);
     nextLevel(flow);
     expect(flow.level).toBe(0);
-    expect(store.saved).toBe(0);
+    // Saved is that all are done: a version with more levels goes on with the first new one.
+    expect(store.saved).toBe(3);
+    expect(createGameFlow(3, store).level).toBe(0);
+    expect(createGameFlow(5, store).level).toBe(3);
   });
 
   it('a new level starts again with the start army', () => {
@@ -411,6 +415,11 @@ describe('storageProgressStore', () => {
     store.save(4);
     expect(storage.data['k']).toBe('{"level":4}');
     expect(store.load()).toBe(4);
+  });
+
+  it('takes someone who finished the first 10 levels, when there were no more, to level 11', () => {
+    const store = storageProgressStore(fakeStorage({ k: '{"level":0}' }), 'k');
+    expect(createGameFlow(20, store).level).toBe(10);
   });
 
   it('treats broken or foreign values as no progress', () => {

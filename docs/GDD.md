@@ -150,11 +150,19 @@ Für den Prüfer gilt (#38):
 - Ein späterer Seitenwechsel lässt sich einstellen. Er kostet nur vor Schießtoren etwas, und zwar ab etwa 3 Sekunden vor dem Tor.
 - Tricks wie das Ausweichen vor einer Kiste zwischen zwei Toren probiert er nicht.
 
+Für den Generator gilt (#39):
+
+- Level 1–10 sind handgebaut, ab Level 11 kommen sie aus dem Generator. Level 11–20 sind vorab erzeugt und werden fertig ausgeliefert, damit im Spiel nichts hängt und alle dieselben geprüften Level spielen.
+- Er plant einen besten Weg und macht jede Horde und Kiste so groß, wie es die Armee an dieser Stelle gerade verträgt. Jeder Nahkampf kostet dort 6–7 % der Armee (bis Level 30 steigend auf 8,5 %).
+- Angenommen wird ein Level nur, wenn der geplante Weg der beste ist, 3 bis 5 der 64 Wege gewinnen (ab Level 14 höchstens 4, ab Level 18 genau 3) und die meisten Wege vor dem Boss enden. Dasselbe muss gelten, wenn der Spieler erst 1 Sekunde vor jedem Tor die Seite wechselt.
+- Ab Level 11 wachsen die Boss-HP pro Level um 4 %, der Boss schlägt schneller zu, und die Reserve der besten Armee im Bosskampf schrumpft.
+- Nach dem letzten Level geht es wieder bei Level 1 los. Kommen später Level dazu, geht es für alle, die zuletzt das letzte Level geschafft haben, mit dem ersten neuen weiter.
+
 ### Aufbau einer Strecke
 
 - 3 bis 6 Abschnitte, jeder mit einem Torpaar, optional Kiste, Gegnergruppe oder Hindernis.
 - Danach das Finale mit Boss oder Basis, dann die Bonus-Treppe.
-- Jedes 10. Level ist ein handgebautes Boss-Level mit eigenem Gegnertyp.
+- Jedes 10. Level ist ein handgebautes Boss-Level mit eigenem Gegnertyp. Bis Level 20 eins hat (#47), kommt es aus dem Generator.
 
 ### Fallen wie in den Ads
 
