@@ -68,11 +68,16 @@ Tore stehen meist paarweise nebeneinander, die Armee passt nur durch eins. Der E
 | −N (rot) | Zieht Soldaten ab | 12 durch −15 → 0, Level verloren |
 | ×N (blau) | Multipliziert | 12 durch ×3 → 36 |
 | ÷N (rot) | Teilt, abgerundet | 12 durch ÷4 → 3 |
-| Schießtor | Startet negativ, jeder Treffer erhöht den Wert um 1 | Startet bei −30, nach 45 Treffern +15 |
+| Schießtor | Startet negativ, jeder Treffer erhöht den Wert um 1, bis zum Maximum des Tors | Startet bei −30, nach 45 Treffern +15 |
 | Wandertor | Gleitet seitlich hin und her | Wie +N oder ×N, nur schwerer zu treffen |
 | Waffentor | Wechselt die Waffe statt der Anzahl | Schrotflinte, Raketenwerfer |
 
-Schießtore sind das Markenzeichen der Ads: Wer genügend Feuerkraft hat, macht ein schlechtes Tor zum guten. Die Farbe wechselt live von Rot zu Blau, sobald der Wert positiv wird.
+Schießtore sind das Markenzeichen der Ads: Wer genügend Feuerkraft hat, macht ein schlechtes Tor zum guten. Die Farbe wechselt live von Rot zu Blau, sobald der Wert positiv wird. Für sie gilt (#23):
+
+- Jedes Schießtor hat ein eigenes Maximum, das im Level steht. Ist es erreicht, gehen weitere Schüsse aufs nächste Ziel. Ohne Maximum würde eine große Armee jedes Tor um Tausende hochzählen.
+- Die Armee beschießt nur das Tor des Paars, vor dem sie gerade läuft. Von der anderen Seite gehen die Schüsse am Schießtor vorbei auf das nächste Ziel.
+- Sonst gilt wie überall: Das nächste Ziel kommt zuerst. Kisten und Horden vor dem Tor fangen die Schüsse ab.
+- Ein Treffer zählt immer 1, egal wie viel Schaden die Waffe macht.
 
 ### Waffenkisten
 

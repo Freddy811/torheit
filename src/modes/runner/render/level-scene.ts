@@ -17,6 +17,8 @@ import { Track } from './track.ts';
 
 /** How long a "−N" (contact or crate bounce) stays up; the result waits for it. */
 const LOSS_EFFECT_TIME = 1.1;
+/** Width over which shots at a shooting gate land. */
+const GATE_SHOT_SPREAD = 1;
 /** Falling figures stay this far from the edge of the bridge. */
 const FALL_MARGIN = 0.25;
 
@@ -91,6 +93,10 @@ export class LevelScene {
           const width = armyWidth(count, FORMATION_SPACING, GROUP_MAX_HALF_WIDTH);
           this.enemyView.hit(e.target.index, e.killed, delay);
           this.shots.fire(e.shots, e.x, -e.z, Math.max(0.8, width * 0.8), e.destroyed);
+          break;
+        }
+        case 'gate': {
+          this.shots.fire(e.shots, e.x, -e.z, GATE_SHOT_SPREAD, e.destroyed);
           break;
         }
         case 'boss': {

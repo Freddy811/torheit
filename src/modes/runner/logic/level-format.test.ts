@@ -62,9 +62,24 @@ describe('validateLevel', () => {
     ];
     expect(problemsOf(valid({ sections }))).toEqual([
       'sections[0].gates.left.value must be an integer ≥ 1, got 0',
-      'sections[0].gates.right.op must be one of add, sub, mul, div, got "pow"',
+      'sections[0].gates.right.op must be one of add, sub, mul, div, shoot, got "pow"',
       'sections[0].gates.right.value must be an integer ≥ 1, got 2.5',
       'sections[1].gates must be a gate pair (every section has one), got nothing',
+    ]);
+  });
+
+  it('checks shooting gates: negative start, positive maximum', () => {
+    const gates = (left: object, right: object) => section({ gates: { left, right } as never });
+    const sections = [
+      gates({ op: 'shoot', value: -10, max: 25 }, { op: 'shoot', value: -30, max: 1 }),
+      gates({ op: 'shoot', value: 0, max: 0 }, { op: 'shoot', value: -2.5 }),
+      section(),
+    ];
+    expect(problemsOf(valid({ sections }))).toEqual([
+      'sections[1].gates.left.value must be an integer < 0 (start value), got 0',
+      'sections[1].gates.left.max must be an integer ≥ 1, got 0',
+      'sections[1].gates.right.value must be an integer < 0 (start value), got -2.5',
+      'sections[1].gates.right.max must be an integer ≥ 1, got nothing',
     ]);
   });
 
@@ -158,6 +173,12 @@ describe('loadLevel', () => {
       { z: 200, x: -1, count: 30, speed: 2 },
       { z: 105, x: 0, count: 3, speed: 0, hp: 4, wake: 40 },
     ]);
+  });
+
+  it('loads shooting gates with start value and maximum', () => {
+    const gates = { left: { op: 'shoot', value: -10, max: 25 }, right: { op: 'mul', value: 2 } } as const;
+    const level = loadLevel(valid({ sections: [section({ gates }), section(), section()] }));
+    expect(trackGatePairs(level.track)[0]).toEqual({ distance: 30, ...gates });
   });
 
   it('loads JSON the same as TypeScript objects', () => {

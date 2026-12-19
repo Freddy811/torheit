@@ -22,6 +22,7 @@
  *         at: 30,                    // optional, default length / 2; 0 < at < length
  *         left: { op: 'add', value: 20 },   // op: add | sub | mul | div, value: integer > 0
  *         right: { op: 'mul', value: 3 },
+ *         // or a shooting gate: { op: 'shoot', value: -10, max: 25 }, value: start < 0, max > 0
  *         splitX: 0,                 // optional divider between the gates
  *       },
  *       crates: [                    // optional; 0 ≤ at < length
@@ -48,7 +49,7 @@
  * section. Past the end of the bridge they would walk on air: let them wait
  * on the bridge with `wake` instead (#110).
  *
- * New contents (obstacles, shooting gates …) are added to this format in
+ * New contents (obstacles …) are added to this format in
  * their own issues.
  *
  * Pure logic: no DOM, no Three.js.
@@ -136,7 +137,7 @@ export class LevelDataError extends Error {
   }
 }
 
-const GATE_OPS: readonly GateOp[] = ['add', 'sub', 'mul', 'div'];
+const GATE_OPS: readonly GateOp[] = ['add', 'sub', 'mul', 'div', 'shoot'];
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -250,7 +251,12 @@ export function validateLevel(data: unknown): string[] {
   function validateGate(path: string, g: unknown): void {
     if (!isObj(g)) return void fail(path, 'a gate like { op: "add", value: 10 }', g);
     if (!GATE_OPS.includes(g.op as GateOp)) fail(`${path}.op`, `one of ${GATE_OPS.join(', ')}`, g.op);
-    integer(`${path}.value`, g.value, 1);
+    if (g.op === 'shoot') {
+      if (!Number.isInteger(g.value) || (g.value as number) >= 0) fail(`${path}.value`, 'an integer < 0 (start value)', g.value);
+      integer(`${path}.max`, g.max, 1);
+    } else {
+      integer(`${path}.value`, g.value, 1);
+    }
   }
 
   function validateContent(path: string, c: unknown): void {
@@ -298,8 +304,8 @@ export function loadLevel(data: LevelData, index?: number): Level {
     const g = s.gates;
     const gatePair: GatePair = {
       distance: start + (g.at ?? length / 2),
-      left: { op: g.left.op, value: g.left.value },
-      right: { op: g.right.op, value: g.right.value },
+      left: copyGate(g.left),
+      right: copyGate(g.right),
       ...(g.splitX !== undefined ? { splitX: g.splitX } : {}),
     };
     const crates: Crate[] = (s.crates ?? []).map((c) => ({
@@ -331,4 +337,8 @@ export function loadLevel(data: LevelData, index?: number): Level {
     },
     boss: { ...data.finale.boss },
   };
+}
+
+function copyGate(g: Gate): Gate {
+  return g.op === 'shoot' ? { op: g.op, value: g.value, max: g.max } : { op: g.op, value: g.value };
 }

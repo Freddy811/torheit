@@ -3,7 +3,7 @@
  * (GDD "Core Loop und Level-Ablauf", "Mechaniken").
  *
  * The army runs (track.ts), passes gates (gate-pairs.ts), shoots at crates,
- * enemy groups and the finale target with the same weapon (weapons.ts),
+ * enemy groups, shooting gates and the finale target with the same weapon (weapons.ts),
  * fights groups that reach it (enemies.ts), bounces off crates it runs into
  * (crates.ts) and ends in the boss fight (boss.ts): on entering the finale
  * zone the army stops and fights the boss until one side is at 0.
@@ -175,14 +175,20 @@ export function createLevelRun(
   const army = createArmy(armySize);
   const run = createTrackRun(track, army, { speed: config.speed, margin: config.margin });
   const enemies = trackEnemies(track);
+  const gatePairs = trackGatePairs(track);
+  const gates = createGateRun(army, gatePairs);
   return {
     track,
     run,
     army,
-    gatePairs: trackGatePairs(track),
-    gates: createGateRun(army),
+    gatePairs,
+    gates,
     // The boss is not on the Battlefield: it is only fought in the finale (stepFinale).
-    field: { crates: trackCrates(track).map(createCrateState), enemies: enemies.map(createEnemyGroup) },
+    field: {
+      crates: trackCrates(track).map(createCrateState),
+      enemies: enemies.map(createEnemyGroup),
+      gates: gates.shooting,
+    },
     armament: createArmament(weapon),
     boss: createBoss(bossConfig, trackLength(track)),
     fight: null,

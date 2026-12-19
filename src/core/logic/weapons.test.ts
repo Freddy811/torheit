@@ -8,6 +8,7 @@ import {
   stepEncounter,
   type EnemyGroupInit,
 } from './enemies.ts';
+import { createGateRun, type GatePair } from './gate-pairs.ts';
 import {
   STARTING_WEAPON,
   WEAPONS,
@@ -253,5 +254,57 @@ describe('enemies against the weapons', () => {
     const mg = run('machineGun');
     expect(mg.group.count).toBe(0);
     expect(mg.army).toBe(10);
+  });
+});
+
+describe('shooting gates as targets', () => {
+  const pair: GatePair = {
+    distance: 110,
+    left: { op: 'add', value: 5 },
+    right: { op: 'shoot', value: -30, max: 40 },
+  };
+  const withGate = (crates: Crate[] = [], enemies: EnemyGroupInit[] = [], p = pair): Battlefield => ({
+    ...field(crates, enemies),
+    gates: createGateRun({ count: 1 }, [p]).shooting,
+  });
+  const LEFT = -1;
+  const RIGHT = 1;
+
+  it('GDD example: 45 hits raise −30 to +15', () => {
+    const f = withGate();
+    const events = stepShooting(createArmament(), { count: 45, distance: 100, x: RIGHT }, f, 1);
+    expect(events).toMatchObject([{ target: { kind: 'gate', index: 0 }, z: 110, x: RIGHT, shots: 45, destroyed: false }]);
+    expect(f.gates![0]!.gate.value).toBe(15);
+  });
+
+  it('at the maximum the other shots go to the next target', () => {
+    const f = withGate([], [{ z: 115, count: 100, speed: 0 }]);
+    const army = { count: 80, distance: 100, x: RIGHT };
+    const events = stepShooting(createArmament(), army, f, 1);
+    expect(events.map((e) => [e.target.kind, e.shots, e.destroyed])).toEqual([
+      ['gate', 70, true],
+      ['enemy', 10, false],
+    ]);
+    expect(selectTarget(f, 100, 30, RIGHT)).toEqual({ kind: 'enemy', index: 0 });
+  });
+
+  it('are only hit from their own side of the pair', () => {
+    const f = withGate([], [{ z: 115, count: 100, speed: 0 }]);
+    expect(selectTarget(f, 100, 30, RIGHT)).toEqual({ kind: 'gate', index: 0 });
+    expect(selectTarget(f, 100, 30, LEFT)).toEqual({ kind: 'enemy', index: 0 });
+    const moved = withGate([], [], { ...pair, splitX: 2 });
+    expect(selectTarget(moved, 100, 30, RIGHT)).toBeNull();
+  });
+
+  it('the nearest target still comes first', () => {
+    const f = withGate([crate(105, 10)]);
+    expect(selectTarget(f, 100, 30, RIGHT)).toEqual({ kind: 'crate', index: 0 });
+    expect(selectTarget(f, 106, 30, RIGHT)).toEqual({ kind: 'gate', index: 0 });
+  });
+
+  it('are no target once the army is at the gate or out of range', () => {
+    const f = withGate();
+    expect(selectTarget(f, 110, 30, RIGHT)).toBeNull();
+    expect(selectTarget(f, 79, 30, RIGHT)).toBeNull();
   });
 });

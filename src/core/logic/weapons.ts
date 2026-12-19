@@ -1,6 +1,6 @@
 /**
  * Weapons and auto-shooting (GDD "Einheiten, Waffen und Upgrades > Waffen",
- * "Mechaniken > Waffenkisten", "Mechaniken > Gegnerhorden",
+ * "Mechaniken > Tore", "Mechaniken > Waffenkisten", "Mechaniken > Gegnerhorden",
  * "Finale und Bosse").
  *
  * The army always carries exactly one weapon for all soldiers and shoots on
@@ -13,6 +13,8 @@
 import type { Army } from './army.ts';
 import { hitCrate, type CrateState } from './crates.ts';
 import { applyHits, type EnemyGroup } from './enemies.ts';
+import { pickGateSide, type ShootingGateState } from './gate-pairs.ts';
+import { hitShootingGate } from './gates.ts';
 
 export type WeaponId = 'pistol' | 'machineGun';
 
@@ -85,33 +87,36 @@ export interface HpTarget {
 
 /**
  * Everything the army can shoot at during a run. Arrays are updated in
- * place: crate states are replaced by their new state, enemy groups and the
- * boss are mutated.
+ * place: crate states are replaced by their new state, enemy groups, shooting
+ * gates and the boss are mutated.
  */
 export interface Battlefield {
   crates: CrateState[];
   enemies: EnemyGroup[];
+  /** The shooting gates: `GateRunState.shooting`. */
+  gates?: ShootingGateState[];
   boss?: HpTarget;
 }
 
 export type TargetRef =
   | { readonly kind: 'crate'; readonly index: number }
   | { readonly kind: 'enemy'; readonly index: number }
+  | { readonly kind: 'gate'; readonly index: number }
   | { readonly kind: 'boss' };
 
 /** One step's shots on one target, for the renderer and sound. */
 export interface HitEvent {
   readonly target: TargetRef;
-  /** Target position at the moment of the hits. */
+  /** Target position at the moment of the hits; on a gate, straight ahead of the army. */
   readonly z: number;
   readonly x: number;
-  /** Shots that hit this target in this step (≥ 1). */
+  /** Shots that hit this target in this step (≥ 1). Each raises a shooting gate by 1. */
   readonly shots: number;
-  /** Total damage dealt: shots × weapon damage. */
+  /** Total damage dealt: shots × weapon damage (means nothing to a shooting gate). */
   readonly damage: number;
   /** Enemies killed by these shots (enemy groups only, else 0). */
   readonly killed: number;
-  /** True if these shots destroyed the target (crate burst, group wiped out, boss at 0). */
+  /** True if these shots destroyed the target (crate burst, group wiped out, boss at 0) or raised a gate to its maximum. */
   readonly destroyed: boolean;
 }
 
@@ -121,10 +126,14 @@ export interface HitEvent {
  * means the forward distance `z − army.distance` lies in [0, range]; the
  * lateral position does not matter (GDD: "schießt automatisch auf alles vor
  * ihr"). Targets behind the army centre or beyond the range are ignored.
- * On equal distance the order is: crates, then enemy groups, then the boss,
- * each in array order. Returns null if nothing is in range.
+ * On equal distance the order is: crates, then enemy groups, then shooting
+ * gates, then the boss, each in array order. Returns null if nothing is in range.
+ *
+ * A shooting gate is only a target while it is below its maximum, the army has
+ * not reached it and the army (at `armyX`) is on its side of the pair. From
+ * the other side the shots pass it and go to the next target.
  */
-export function selectTarget(field: Battlefield, armyDistance: number, range: number): TargetRef | null {
+export function selectTarget(field: Battlefield, armyDistance: number, range: number, armyX = 0): TargetRef | null {
   let best: TargetRef | null = null;
   let bestDistance = Infinity;
   const consider = (z: number, ref: TargetRef): void => {
@@ -140,9 +149,18 @@ export function selectTarget(field: Battlefield, armyDistance: number, range: nu
   field.enemies.forEach((g, index) => {
     if (g.count > 0) consider(g.z, { kind: 'enemy', index });
   });
+  field.gates?.forEach(({ gate, pair, side }, index) => {
+    const ahead = pair.distance > armyDistance;
+    if (ahead && gate.value < gate.max && pickGateSide(pair, armyX) === side) {
+      consider(pair.distance, { kind: 'gate', index });
+    }
+  });
   if (field.boss && field.boss.hp > 0) consider(field.boss.z, { kind: 'boss' });
   return best;
 }
+
+/** What shooting needs to know about the army. */
+export type ShootingArmy = Pick<Army, 'count' | 'distance'> & Partial<Pick<Army, 'x'>>;
 
 /**
  * Advances auto-shooting by `dt` seconds.
@@ -158,18 +176,20 @@ export function selectTarget(field: Battlefield, armyDistance: number, range: nu
  * away: a soldier bonus raises `army.count`, a weapon switches `armament`
  * (both count from the next step; this step's shots were already fired).
  *
+ * `army.x` decides which shooting gates can be hit; default 0 (track centre).
+ *
  * Returns one hit event per target hit, in the order they were hit.
  */
 export function stepShooting(
   armament: Armament,
-  army: Pick<Army, 'count' | 'distance'>,
+  army: ShootingArmy,
   field: Battlefield,
   dt: number,
 ): HitEvent[] {
   if (!(dt >= 0)) throw new RangeError(`dt must be non-negative, got ${dt}`);
   const weapon = WEAPONS[armament.weapon];
   if (army.count <= 0 || dt === 0) return [];
-  if (!selectTarget(field, army.distance, weapon.range)) return [];
+  if (!selectTarget(field, army.distance, weapon.range, army.x)) return [];
 
   armament.shotCarry += army.count * weapon.fireRate * dt;
   // The epsilon keeps sums like 60 × (1/3) from losing a shot to rounding.
@@ -178,7 +198,7 @@ export function stepShooting(
 
   const events: HitEvent[] = [];
   while (shots > 0) {
-    const target = selectTarget(field, army.distance, weapon.range);
+    const target = selectTarget(field, army.distance, weapon.range, army.x);
     if (!target) break;
     const event = fireAt(target, shots, weapon, armament, army, field);
     events.push(event);
@@ -193,7 +213,7 @@ function fireAt(
   shots: number,
   weapon: Weapon,
   armament: Armament,
-  army: Pick<Army, 'count'>,
+  army: ShootingArmy,
   field: Battlefield,
 ): HitEvent {
   const { damage } = weapon;
@@ -214,6 +234,13 @@ function fireAt(
       const used = Math.min(shots, shotsToWipeOut(group, damage));
       const killed = applyHits(group, used, damage);
       return hit(target, group.z, group.x, used, damage, killed, group.count === 0);
+    }
+    case 'gate': {
+      const state = field.gates![target.index]!;
+      const { value, max } = state.gate;
+      const used = Math.min(shots, max - value);
+      state.gate = hitShootingGate(state.gate, used);
+      return hit(target, state.pair.distance, army.x ?? 0, used, damage, 0, state.gate.value === max);
     }
     case 'boss': {
       const boss = field.boss!;

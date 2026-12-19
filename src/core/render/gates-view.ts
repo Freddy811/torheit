@@ -21,6 +21,8 @@ const DRAW_AHEAD = 85;
 
 interface Passed {
   readonly side: GateSide;
+  /** The gate as it was applied. */
+  readonly gate: Gate;
   readonly time: number;
 }
 
@@ -80,7 +82,7 @@ export class GatesView {
   /** Feed the events of `updateGatePairs` so passed pairs react. */
   handle(events: readonly GateEvent[], time: number): void {
     for (const e of events) {
-      if (e.type === 'gate') this.passed.set(e.pairIndex, { side: e.side, time });
+      if (e.type === 'gate') this.passed.set(e.pairIndex, { side: e.side, gate: e.gate, time });
     }
   }
 
@@ -109,7 +111,8 @@ export class GatesView {
       this.post(frames++, half, z, h);
 
       for (const side of ['left', 'right'] as const) {
-        const gate = pair[side];
+        // A shooting gate shows its start value until it is passed; its live value comes with #24.
+        const gate = pass?.side === side ? pass.gate : pair[side];
         const x0 = side === 'left' ? -half : split;
         const x1 = side === 'left' ? split : half;
         const cx = (x0 + x1) / 2;
