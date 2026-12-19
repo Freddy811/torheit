@@ -216,7 +216,7 @@ Torheit sieht aus wie ein Ad: klare Farben, riesige Zahlen und ständig passiert
 - **Stil:** Low-Poly-3D mit einfachen Figuren ohne Gesicht, heller Boden, Strecke wie eine schwebende Brücke.
 - **Farben:** Eigene Armee blau, Gegner rot, gute Tore blau-transparent, schlechte rot-transparent.
 - **Zahlen:** Fette, weiße Zahl mit dunklem Rand über Armee, Toren, Kisten und Boss.
-- **Juice:** Zahlen-Popups bei jedem Tor, Konfetti bei ×-Toren, Kistensplitter, kurzer Kamera-Shake bei Treffern, Zeitlupe beim letzten Boss-Treffer. Spöttische Kommentare bei offensichtlich dummen Torentscheidungen sind erlaubt.
+- **Juice:** Zahlen-Popups bei jedem Tor, Konfetti bei ×-Toren, Kistensplitter, kurzer Kamera-Shake bei Treffern, Zeitlupe beim letzten Boss-Treffer. Ab und zu stolpert ein Soldat beim Laufen und fängt sich wieder. Spöttische Kommentare bei offensichtlich dummen Torentscheidungen sind erlaubt.
 - **Sound:** Sattes „Pling“ je nach Torwert höher, Schussgeräusche pro Waffe, Jubel bei Sieg. Leiser Grundbeat, der im Finale lauter wird.
 - **UI:** Level-Nummer oben, Pause oben rechts, sonst nichts während des Laufs.
 - **Hauptmenü:** Titel und ein großer Knopf („Spielen“ bzw. „Weiter: Level N“), der das Level direkt startet. Klein darunter „Fortschritt zurücksetzen“ mit Rückfrage, nur wenn es Fortschritt gibt. Erreichbar beim Öffnen und aus der Pause, zwischen den Leveln kommt es nicht vor. Platz für Shop und Modusauswahl ist frei gehalten.

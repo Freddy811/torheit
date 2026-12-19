@@ -8,6 +8,7 @@ import {
   type SteeringConfig,
   type SteeringState,
 } from '../../core/logic/steering.ts';
+import type { StumblePause } from '../../core/logic/stumble.ts';
 import type { WeaponId } from '../../core/logic/weapons.ts';
 import { ARMY_FORMATION, ArmyView, FORMATION_SPACING } from '../../core/render/army-view.ts';
 import { NumberLabels } from '../../core/render/number-label.ts';
@@ -25,6 +26,8 @@ export interface RunnerOptions {
   /** Army size every level starts with, or null for the level's own. */
   readonly startArmy: number | null;
   readonly startWeapon: WeaponId;
+  /** Seconds of running between two stumbles of a soldier (#121); default: rarely. */
+  readonly stumblePause?: StumblePause;
 }
 
 /**
@@ -37,7 +40,7 @@ export class Runner {
   level: LevelRun;
   scene: LevelScene;
 
-  private readonly army = new ArmyView();
+  private readonly army: ArmyView;
   private readonly labels = new NumberLabels();
   private readonly input: SteerInput;
   private readonly camera: CameraRig;
@@ -59,6 +62,7 @@ export class Runner {
     levelIndex: number,
     private readonly options: RunnerOptions,
   ) {
+    this.army = new ArmyView(options.stumblePause);
     stage.scene.add(this.army.mesh, this.labels.mesh);
     this.level = this.createLevel(levelIndex);
     this.scene = new LevelScene(this.level, this.labels);

@@ -38,6 +38,22 @@ describe('FallingFigures', () => {
     }
   });
 
+  it('falls from the position it was in when it was not upright', () => {
+    const pool = new FallingFigures();
+    const upX = 0.3;
+    const upZ = -0.6; // leaning forwards and to the right
+    pool.add(1, -20, 1, 0, 0, 0.35, upX, upZ);
+    const poses = film(pool);
+    const first = poses[0]!;
+    expect(first).toMatchObject({ x: 1, y: expect.closeTo(0.35, 5), z: -20 });
+    expect(first.dirX * Math.sin(first.angle)).toBeCloseTo(upX, 5);
+    expect(first.dirZ * Math.sin(first.angle)).toBeCloseTo(upZ, 5);
+    expect(poses[1]!.angle - first.angle).toBeLessThan(0.4);
+    expect(poses.at(-1)!.y).toBeCloseTo(LIE_Y, 5);
+    expect(Math.sin(poses.at(-1)!.angle)).toBeCloseTo(1, 2);
+    expect(poses.at(-1)!.z).toBeGreaterThan(-20); // still knocked away from the enemy
+  });
+
   it('keeps part of its speed and never leaves the bridge', () => {
     const still = new FallingFigures(3);
     const fast = new FallingFigures(3);

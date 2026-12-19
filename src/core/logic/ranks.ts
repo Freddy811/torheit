@@ -30,9 +30,12 @@ export function pickFront(z: Float32Array, n: number, random: () => number): num
  * use. The formation loses its outermost place (the last index). Whoever stood
  * there does not run all the way to the gap: those in between move up one
  * after the other. Positions do not jump, only the places they glide to change.
+ *
+ * Returns the index at which figure `follow` is afterwards, −1 if it was the hole.
  */
-export function closeGap(x: Float32Array, z: Float32Array, n: number, hole: number): void {
+export function closeGap(x: Float32Array, z: Float32Array, n: number, hole: number, follow = -1): number {
   const last = n - 1;
+  if (follow === hole) follow = -1;
   const endX = x[last]!;
   const endZ = z[last]!;
   for (let step = 1; step < MAX_STEPS && hole !== last; step++) {
@@ -56,8 +59,10 @@ export function closeGap(x: Float32Array, z: Float32Array, n: number, hole: numb
     if (next < 0 || Math.hypot(endX - x[next]!, endZ - z[next]!) >= gap) break;
     x[hole] = x[next]!;
     z[hole] = z[next]!;
+    if (follow === next) follow = hole;
     hole = next;
   }
   x[hole] = endX;
   z[hole] = endZ;
+  return follow === last ? hole : follow;
 }

@@ -42,9 +42,12 @@ export class FallingView {
     for (let i = 0; i < this.figures.capacity; i++) this.mesh.setColorAt(i, this.colors[ENEMY]);
   }
 
-  /** A soldier at scene position (x, z) falls; `speed`: the army's along scene z. */
-  soldier(x: number, z: number, speed: number): void {
-    this.figures.add(x, z, 1, clampSpeed(speed), ARMY);
+  /**
+   * A soldier at scene position (x, z) falls; `speed`: the army's along scene z.
+   * `y`, `upX`, `upZ`: for one that was stumbling, see `FallingFigures.add`.
+   */
+  soldier(x: number, z: number, speed: number, y?: number, upX?: number, upZ?: number): void {
+    this.figures.add(x, z, 1, clampSpeed(speed), ARMY, y, upX, upZ);
   }
 
   /** An enemy at scene position (x, z) falls; `speed`: its horde's along scene z. */

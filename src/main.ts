@@ -24,6 +24,7 @@ import { Hud } from './app/render/hud.ts';
 import { MainMenu } from './app/render/main-menu.ts';
 import { ResultScreen } from './app/render/result-screen.ts';
 import { Stage } from './app/render/stage.ts';
+import { STUMBLE_PAUSE, STUMBLE_PAUSE_OFTEN } from './core/logic/stumble.ts';
 import { STARTING_WEAPON, type WeaponId } from './core/logic/weapons.ts';
 import { GATES_LEVEL } from './modes/runner/logic/gates-level.ts';
 import { LEVELS } from './modes/runner/logic/levels.ts';
@@ -35,7 +36,8 @@ const MAX_DT = 1 / 20; // avoid huge jumps after a stalled tab
 // Debug switches: ?army=300 start army, ?mg start with the machine gun,
 // ?level=2 play that level (1-based), ?debug fps / draw-call meter,
 // ?stress measure the frame rate in a scene with full load (#22),
-// ?gates try out shooting gates in a small test level (#24).
+// ?gates try out shooting gates in a small test level (#24),
+// ?stumble a soldier stumbles every other second (#121).
 const params = new URLSearchParams(location.search);
 const START_SIZE = Math.max(0, Math.floor(Number(params.get('army')))) || START_ARMY;
 const STRESS = params.has('stress');
@@ -66,6 +68,7 @@ const runner = new Runner(container, stage, flow.level, {
   levels,
   startArmy: params.has('army') ? START_SIZE : null, // ?army=N overrides the level's start army
   startWeapon: START_WEAPON,
+  stumblePause: params.has('stumble') ? STUMBLE_PAUSE_OFTEN : STUMBLE_PAUSE,
 });
 flow.startArmy = runner.level.army.count;
 function loadLevel(): void {
