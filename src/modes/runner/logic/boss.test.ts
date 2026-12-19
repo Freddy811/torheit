@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createArmy } from './army.ts';
+import { createArmy } from '../../../core/logic/army.ts';
 import {
   DEFAULT_BOSS,
   createBoss,
@@ -12,7 +12,7 @@ import {
   type FinaleEvent,
 } from './boss.ts';
 import { createTrackRun, finaleStart, trackLength, updateTrackRun, type Track } from './track.ts';
-import { WEAPONS, createArmament, damagePerSecond, type WeaponId } from './weapons.ts';
+import { WEAPONS, createArmament, damagePerSecond, type WeaponId } from '../../../core/logic/weapons.ts';
 
 const DT = 1 / 60;
 const NO_STRIKE = { kind: 'fixed', amount: 0 } as const;

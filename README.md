@@ -27,12 +27,26 @@ Voraussetzung: Node.js 22 oder neuer (die CI nutzt die Version aus `.nvmrc`).
 | `npm test` | Unit-Tests (Vitest) einmal ausführen; `npm run test:watch` im Watch-Modus |
 | `npm run typecheck` | TypeScript prüfen |
 
-Aufbau von `src/`:
+### Aufbau von `src/`
 
-- `logic/` – reine Spiellogik ohne DOM und Three.js (Tor-Rechnung, Steuerung, Formation), Tests liegen daneben (`*.test.ts`)
-- `render/` – alles mit Three.js: Bühne, Strecke, Armee als `InstancedMesh`, FPS-Anzeige
-- `input/` – Eingaben von Maus, Touch und Tastatur
-- `main.ts` – verbindet alles und enthält die Spielschleife
+Der Code ist in einen modusneutralen Kern und Spielmodi getrennt, damit der geplante Modus „Kanone“ den Kern wiederverwenden kann. Importiert wird nur von rechts nach links:
+
+`core` ← `app` ← `modes/<name>` ← `main.ts`
+
+| Ordner | Was hineingehört |
+| --- | --- |
+| `core/` | Was jeder Modus braucht: Armee und Formation, Lenk-Trägheit und Eingabe, Tore, Kisten, Gegnergruppen und 1:1-Kampf, Waffen und Schüsse, Zahlenanzeige, Effekte, später Münzen und Shop. Kennt keinen Modus: Positionen und Feldbreite kommen von außen, Ergebnisse gehen als Rückgabewert oder Ereignis zurück. |
+| `app/` | Der Rahmen um die Modi: Hauptmenü, Spielablauf mit Pause und Speicherstand, HUD, Ergebnis-Bildschirm, Bühne (Renderer, Licht), FPS-Anzeige. Kennt ebenfalls keinen Modus. |
+| `modes/runner/` | Der Runner: Strecke, Auto-Lauf, Kamera, Level-Format und Level-Daten, Finale mit Boss. `runner.ts` ist der Einstieg. |
+| `main.ts` | Steckt alles zusammen: URL-Schalter, Bedienung des Ablaufs, Bildschleife. |
+
+In jedem Bereich liegt reine Logik ohne DOM und Three.js in `logic/`, die Darstellung in `render/` und die Eingabe in `input/`. Tests liegen daneben (`*.test.ts`). `src/boundaries.test.ts` prüft diese Regeln und läuft in der CI mit.
+
+Einen neuen Modus anlegen:
+
+1. Ordner `modes/<name>/` mit `logic/`, `render/` und einer Einstiegsklasse nach dem Vorbild von `runner.ts` (`load`, `step`, `settled`, `draw`).
+2. Bausteine aus `core/` nutzen. Nie aus einem anderen Modus importieren: Was zwei Modi brauchen, zieht in den Kern um.
+3. In `main.ts` anschließen.
 
 Jeder Push und Pull Request läuft durch die CI (Typecheck, Tests, Build). Ein Push auf `main` deployt automatisch nach GitHub Pages.
 

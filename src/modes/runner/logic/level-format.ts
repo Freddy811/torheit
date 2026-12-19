@@ -53,12 +53,12 @@
  */
 
 import { validateBossConfig, type BossConfig } from './boss.ts';
-import type { Crate, CrateContent } from './crates.ts';
-import type { EnemyGroupInit } from './enemies.ts';
-import type { GatePair } from './gate-pairs.ts';
-import type { Gate, GateOp } from './gates.ts';
+import type { Crate, CrateContent } from '../../../core/logic/crates.ts';
+import type { EnemyGroupInit } from '../../../core/logic/enemies.ts';
+import type { GatePair } from '../../../core/logic/gate-pairs.ts';
+import type { Gate, GateOp } from '../../../core/logic/gates.ts';
 import type { Track, TrackSection } from './track.ts';
-import { WEAPONS } from './weapons.ts';
+import { WEAPONS } from '../../../core/logic/weapons.ts';
 
 export const MIN_SECTIONS = 3;
 export const MAX_SECTIONS = 6;

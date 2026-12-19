@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { Crate } from './logic/crates.ts';
-import type { EnemyGroupInit } from './logic/enemies.ts';
-import { DEFAULT_BOSS } from './logic/boss.ts';
-import { createLevelRun, stepLevel } from './logic/level-run.ts';
-import type { Track } from './logic/track.ts';
-import { ARMY_MAX_HALF_WIDTH, FORMATION_SPACING } from './render/army-view.ts';
-import type { NumberLabels } from './render/number-label.ts';
-import { CONTACT_TIME } from './render/enemies-view.ts';
+import type { Crate } from '../../../core/logic/crates.ts';
+import type { EnemyGroupInit } from '../../../core/logic/enemies.ts';
+import { DEFAULT_BOSS } from '../logic/boss.ts';
+import { createLevelRun, stepLevel } from '../logic/level-run.ts';
+import type { Track } from '../logic/track.ts';
+import { ARMY_MAX_HALF_WIDTH, FORMATION_SPACING } from '../../../core/render/army-view.ts';
+import type { NumberLabels } from '../../../core/render/number-label.ts';
+import { CONTACT_TIME } from '../../../core/render/enemies-view.ts';
 import { LevelScene } from './level-scene.ts';
 
 const DT = 1 / 60;

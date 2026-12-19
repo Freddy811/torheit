@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Crate } from './crates.ts';
-import { groupHalfLength, type EnemyGroupInit } from './enemies.ts';
+import type { Crate } from '../../../core/logic/crates.ts';
+import { groupHalfLength, type EnemyGroupInit } from '../../../core/logic/enemies.ts';
 import { DEFAULT_BOSS, type BossConfig } from './boss.ts';
-import type { GatePair } from './gate-pairs.ts';
+import type { GatePair } from '../../../core/logic/gate-pairs.ts';
 import { createLevelRun, stepLevel, type LevelRun } from './level-run.ts';
 import { finaleStart, trackLength, type Track } from './track.ts';
 

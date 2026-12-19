@@ -13,11 +13,11 @@
  * `Crate.z`, `EnemyGroupInit.z`), so they plug straight into their modules.
  */
 
-import type { Army } from './army.ts';
-import type { Crate } from './crates.ts';
-import type { EnemyGroupInit } from './enemies.ts';
-import type { GatePair } from './gate-pairs.ts';
-import { clampToTrack } from './steering.ts';
+import type { Army } from '../../../core/logic/army.ts';
+import type { Crate } from '../../../core/logic/crates.ts';
+import type { EnemyGroupInit } from '../../../core/logic/enemies.ts';
+import type { GatePair } from '../../../core/logic/gate-pairs.ts';
+import { clampToTrack } from '../../../core/logic/steering.ts';
 
 export interface TrackSection {
   /** Forward length of the section; sections follow each other without gaps. */

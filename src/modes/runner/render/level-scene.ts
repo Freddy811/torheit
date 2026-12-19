@@ -1,18 +1,18 @@
 import * as THREE from 'three';
-import { armyWidth } from './logic/army.ts';
-import type { EdgeSqueeze } from './logic/edge-squeeze.ts';
-import { GROUP_MAX_HALF_WIDTH } from './logic/enemies.ts';
-import { trackCrates, trackEnemies } from './logic/track.ts';
-import type { LevelRun } from './logic/level-run.ts';
-import type { WeaponId } from './logic/weapons.ts';
-import { FORMATION_SPACING } from './render/army-view.ts';
-import { BossView } from './render/boss-view.ts';
-import { CratesView } from './render/crates-view.ts';
-import { CONTACT_TIME, EnemiesView } from './render/enemies-view.ts';
-import { GatesView } from './render/gates-view.ts';
-import type { NumberLabels } from './render/number-label.ts';
-import { ShotsView, shotFlightTime } from './render/shots-view.ts';
-import { Track } from './render/track.ts';
+import { armyWidth } from '../../../core/logic/army.ts';
+import type { EdgeSqueeze } from '../../../core/logic/edge-squeeze.ts';
+import { GROUP_MAX_HALF_WIDTH } from '../../../core/logic/enemies.ts';
+import { trackCrates, trackEnemies } from '../logic/track.ts';
+import type { LevelRun } from '../logic/level-run.ts';
+import type { WeaponId } from '../../../core/logic/weapons.ts';
+import { FORMATION_SPACING } from '../../../core/render/army-view.ts';
+import { BossView } from './boss-view.ts';
+import { CratesView } from '../../../core/render/crates-view.ts';
+import { CONTACT_TIME, EnemiesView } from '../../../core/render/enemies-view.ts';
+import { GatesView } from '../../../core/render/gates-view.ts';
+import type { NumberLabels } from '../../../core/render/number-label.ts';
+import { ShotsView, shotFlightTime } from '../../../core/render/shots-view.ts';
+import { Track } from './track.ts';
 
 /** How long a "−N" (contact or crate bounce) stays up; the result waits for it. */
 const LOSS_EFFECT_TIME = 1.1;
@@ -25,7 +25,7 @@ const LOSS_EFFECT_TIME = 1.1;
  * `shownCount`). A contact fight plays out over a short moment.
  *
  * Built anew for every level; `dispose` frees its GPU resources. The army,
- * camera and number labels live across levels (main.ts).
+ * camera and number labels live across levels (runner.ts).
  */
 export class LevelScene {
   readonly group = new THREE.Group();

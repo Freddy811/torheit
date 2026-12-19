@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Boss } from '../logic/boss.ts';
 import { SLAM, fallPose, fightPose, windupTime, type BossPose } from '../logic/boss-motion.ts';
-import { ImpactDelay } from './impact-delay.ts';
-import type { NumberLabels } from './number-label.ts';
+import { ImpactDelay } from '../../../core/render/impact-delay.ts';
+import type { NumberLabels } from '../../../core/render/number-label.ts';
 
 /** The model stands this far short of the track end (the logic's boss z), fully on the bridge. */
 export const BOSS_SETBACK = 2.5;
