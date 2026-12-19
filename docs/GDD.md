@@ -248,13 +248,13 @@ Das MVP ist erreicht, wenn 10 Level von Anfang bis Ende spielbar sind und sich e
 
 ### Phase 1: MVP
 
-- [ ] Strecke mit Auto-Lauf, Steuerung per Finger und Maus
-- [ ] Tore +N, −N, ×N, ÷N
-- [ ] Waffenkisten mit HP und 2 Waffen (Pistole, Maschinengewehr)
-- [ ] Gegnergruppen mit 1:1-Kampf
-- [ ] Ein Boss als Finale
-- [ ] 10 handgebaute Level, Sieg- und Niederlagen-Bildschirm
-- [ ] Bis zu 300 Figuren bei 60 fps
+- [x] Strecke mit Auto-Lauf, Steuerung per Finger und Maus
+- [x] Tore +N, −N, ×N, ÷N
+- [x] Waffenkisten mit HP und 2 Waffen (Pistole, Maschinengewehr)
+- [x] Gegnergruppen mit 1:1-Kampf
+- [x] Ein Boss als Finale
+- [x] 10 handgebaute Level, Sieg- und Niederlagen-Bildschirm
+- [x] Bis zu 300 Figuren bei 60 fps (gemessen auf einem iPhone 17 Pro, Mittelklasse-Handy steht noch aus)
 
 ### Phase 2: Spieltiefe
 
