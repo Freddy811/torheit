@@ -42,8 +42,8 @@
  * ```
  *
  * Enemy groups walk towards the army from the moment the level starts: a
- * group at absolute z with speed v meets an army running at 6 units/s at
- * about z·6/(6+v). That is why their `at` may lie past the end of their
+ * group at absolute z with speed v meets an army running at 10 units/s at
+ * about z·10/(10+v). That is why their `at` may lie past the end of their
  * section (even past the track end).
  *
  * New contents (obstacles, shooting gates …) are added to this format in

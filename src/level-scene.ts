@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { armyWidth } from './logic/army.ts';
 import type { EdgeSqueeze } from './logic/edge-squeeze.ts';
+import { GROUP_MAX_HALF_WIDTH } from './logic/enemies.ts';
 import { trackCrates, trackEnemies } from './logic/track.ts';
 import type { LevelRun } from './logic/level-run.ts';
 import type { WeaponId } from './logic/weapons.ts';
@@ -79,7 +80,8 @@ export class LevelScene {
           break;
         }
         case 'enemy': {
-          const width = armyWidth(level.field.enemies[e.target.index]!.count + e.killed, FORMATION_SPACING);
+          const count = level.field.enemies[e.target.index]!.count + e.killed;
+          const width = armyWidth(count, FORMATION_SPACING, GROUP_MAX_HALF_WIDTH);
           this.enemyView.hit(e.target.index, e.killed, delay);
           this.shots.fire(e.shots, e.x, -e.z, Math.max(0.8, width * 0.8), e.destroyed);
           break;

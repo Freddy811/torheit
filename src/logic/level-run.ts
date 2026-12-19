@@ -19,7 +19,14 @@
 
 import { armyDepth, armyWidth, createArmy, type Army } from './army.ts';
 import { contactCrate, createCrateState, touchesCrate } from './crates.ts';
-import { createEnemyGroup, isInContact, moveEnemyGroup, resolveContact } from './enemies.ts';
+import {
+  GROUP_MAX_FIGURES,
+  GROUP_MAX_HALF_WIDTH,
+  createEnemyGroup,
+  isInContact,
+  moveEnemyGroup,
+  resolveContact,
+} from './enemies.ts';
 import { createBoss, createFinale, stepFinale, type Boss, type BossConfig, type Finale } from './boss.ts';
 import { createGateRun, updateGatePairs, type GateEvent, type GatePair, type GateRunState } from './gate-pairs.ts';
 import type { Outcome } from './game-flow.ts';
@@ -208,7 +215,8 @@ export function stepLevel(level: LevelRun, dt: number, steerX: number): void {
   for (let i = 0; i < enemies.length; i++) {
     const g = enemies[i]!;
     if (level.fought[i] || army.count === 0) continue;
-    const reach = armyRadius + armyWidth(g.count, config.spacing) / 2;
+    const figures = Math.min(g.count, GROUP_MAX_FIGURES);
+    const reach = armyRadius + armyDepth(figures, config.spacing, GROUP_MAX_HALF_WIDTH) / 2;
     if (!isInContact(g, army.distance, reach)) continue;
     const result = resolveContact(army.count, g.count);
     army.count = result.army;

@@ -1,6 +1,6 @@
 import { SteerInput } from './input/steer-input.ts';
 import { LevelScene } from './level-scene.ts';
-import { LEVELS } from './levels.ts';
+import { LEVELS, RUN_SPEED } from './levels.ts';
 import { createArmyTrail, resetArmyTrail, stepArmyTrail } from './logic/army-trail.ts';
 import { createEdgeSqueeze, resetEdgeSqueeze, stepEdgeSqueeze } from './logic/edge-squeeze.ts';
 import { frameDt } from './logic/frame-dt.ts';
@@ -39,7 +39,7 @@ import { Stage } from './render/stage.ts';
 const EDGE_MARGIN = 0.25; // keeps the outer figures' bodies on the bridge
 const MAX_DT = 1 / 20; // avoid huge jumps after a stalled tab
 const LEVEL_CONFIG: LevelRunConfig = {
-  speed: 6, // track units per second
+  speed: RUN_SPEED, // track units per second
   margin: EDGE_MARGIN,
   spacing: FORMATION_SPACING,
   maxHalfWidth: ARMY_MAX_HALF_WIDTH,

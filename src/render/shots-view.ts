@@ -22,10 +22,10 @@ interface TracerStyle {
   readonly color: THREE.Color;
 }
 
-/** Pistol: fat, slow yellow bolts, loosely spaced. Machine gun: a dense stream of thin, fast orange streaks. */
+/** Pistol: fat, slower yellow bolts, loosely spaced. Machine gun: a dense stream of thin, fast orange streaks. */
 const STYLES: Readonly<Record<WeaponId, TracerStyle>> = {
-  pistol: { peakPerSecond: 170, thickness: 0.15, length: 0.45, speed: 24, color: new THREE.Color('#ffe14d') },
-  machineGun: { peakPerSecond: 600, thickness: 0.07, length: 1.1, speed: 42, color: new THREE.Color('#ff7a1a') },
+  pistol: { peakPerSecond: 170, thickness: 0.15, length: 0.6, speed: 36, color: new THREE.Color('#ffe14d') },
+  machineGun: { peakPerSecond: 600, thickness: 0.07, length: 1.1, speed: 55, color: new THREE.Color('#ff7a1a') },
 };
 
 /**

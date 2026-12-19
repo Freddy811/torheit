@@ -14,6 +14,19 @@
 /** HP of a standard enemy: one hit kills it. */
 export const STANDARD_ENEMY_HP = 1;
 
+/**
+ * A group is never wider than this to each side of its centre, so a horde of
+ * hundreds stays on the bridge and grows longer instead (like the army's).
+ */
+export const GROUP_MAX_HALF_WIDTH = 2.2;
+
+/**
+ * A group takes up the room of at most this many figures (and draws no more);
+ * above it only its number grows. Several groups are on screen at once, so
+ * this is lower than the army's `MAX_FIGURES`.
+ */
+export const GROUP_MAX_FIGURES = 150;
+
 export interface EnemyGroup {
   /** Enemies still alive. Shown above the group. Non-negative integer. */
   count: number;
