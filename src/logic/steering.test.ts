@@ -1,7 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { STEER_RESPONSIVENESS, stepSteering, type SteeringConfig, type SteeringState } from './steering.ts';
+import { STEER_RESPONSIVENESS, steerBy, stepSteering, type SteeringConfig, type SteeringState } from './steering.ts';
 
 const config: SteeringConfig = { halfWidth: 3, responsiveness: 10 };
+
+describe('steerBy', () => {
+  it('moves the target and returns what went beyond the edge', () => {
+    const s: SteeringState = { x: 0, targetX: 2 };
+    expect(steerBy(s, 0.5, config)).toBe(0);
+    expect(s.targetX).toBe(2.5);
+    expect(steerBy(s, 2, config)).toBe(1.5);
+    expect(s.targetX).toBe(3);
+    expect(steerBy(s, -7, config)).toBe(-1);
+    expect(s.targetX).toBe(-3);
+  });
+
+  it('does not count a shrunken limit as input', () => {
+    const s: SteeringState = { x: 3, targetX: 3 };
+    expect(steerBy(s, 0, { halfWidth: 1 })).toBe(0);
+    expect(s.targetX).toBe(1);
+  });
+});
 
 describe('stepSteering', () => {
   it('moves towards the target without overshooting', () => {

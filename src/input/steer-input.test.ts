@@ -80,6 +80,24 @@ describe('dragging', () => {
   });
 });
 
+describe('held', () => {
+  it('is true while a finger rests or a key is down, until the last one lifts', () => {
+    expect(input.held).toBe(false);
+    pointer('down', 20, 1);
+    pointer('down', 80, 2);
+    input.consume(0.1);
+    expect(input.held).toBe(true);
+    pointer('up', 80, 2);
+    expect(input.held).toBe(true);
+    pointer('cancel', 20, 1);
+    expect(input.held).toBe(false);
+    key('keydown', 'KeyD');
+    expect(input.held).toBe(true);
+    key('keyup', 'KeyD');
+    expect(input.held).toBe(false);
+  });
+});
+
 describe('keys', () => {
   it.each([
     ['KeyA', -1],

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { createEdgeSqueeze } from '../logic/edge-squeeze.ts';
 import { ARMY_FORMATION, ARMY_MAX_HALF_WIDTH, ArmyView } from './army-view.ts';
 
 const m = new THREE.Matrix4();
@@ -25,6 +26,27 @@ describe('ArmyView', () => {
         expect(Math.abs(figure(view, i).x)).toBeLessThanOrEqual(ARMY_MAX_HALF_WIDTH + 1e-4);
       }
     }
+  });
+
+  it('is narrower and longer when squeezed, with the outer side in place', () => {
+    const view = new ArmyView();
+    const bounds = () => {
+      const all = Array.from({ length: view.mesh.count }, (_, i) => figure(view, i));
+      const xs = all.map((f) => f.x);
+      const zs = all.map((f) => f.z);
+      return { left: Math.min(...xs), right: Math.max(...xs), length: Math.max(...zs) - Math.min(...zs) };
+    };
+    settle(view, 300);
+    const free = bounds();
+    const squeeze = createEdgeSqueeze();
+    squeeze.amount.value = 1;
+    squeeze.lean.value = 1;
+    view.update(300, 0, 0, 0, 1 / 60, squeeze);
+    const squeezed = bounds();
+    expect(squeezed.right).toBeLessThanOrEqual(ARMY_MAX_HALF_WIDTH + 1e-4);
+    expect(squeezed.right).toBeCloseTo(free.right, 1);
+    expect(squeezed.left).toBeGreaterThan(free.left + 1);
+    expect(squeezed.length).toBeGreaterThan(free.length * 1.2);
   });
 
   it('closes gaps softly after losses', () => {

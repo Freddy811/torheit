@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createEdgeSqueeze, createSqueezeShape, squeezeShape, type EdgeSqueeze } from '../logic/edge-squeeze.ts';
 import { MAX_FIGURES, formationFor, visibleFigures } from '../logic/formation.ts';
 
 /** Distance between neighbouring figures in the formation. */
@@ -17,6 +18,8 @@ export const ARMY_FORMATION = formationFor(FORMATION_SPACING, ARMY_MAX_HALF_WIDT
 const CLOSE_RATE = 5;
 /** New figures start this much further out than their place. */
 const SPAWN_OUT = 1.3;
+
+const NO_SQUEEZE: Readonly<EdgeSqueeze> = createEdgeSqueeze();
 
 /** Low-poly figure without a face: body, head and two legs, merged into one geometry. */
 function createFigureGeometry(): THREE.BufferGeometry {
@@ -38,7 +41,8 @@ function createFigureGeometry(): THREE.BufferGeometry {
  *
  * Figures glide to their place instead of jumping: when soldiers fall, a
  * random figure disappears and the outermost one moves in to fill its gap;
- * new soldiers appear outside and move in. No allocations per frame.
+ * new soldiers appear outside and move in. Pushed against the edge, the whole
+ * army is drawn squeezed (#96). No allocations per frame.
  */
 export class ArmyView {
   readonly mesh: THREE.InstancedMesh;
@@ -47,6 +51,9 @@ export class ArmyView {
   /** Current offset of each drawn figure from the army centre. */
   private readonly posX = new Float32Array(MAX_FIGURES);
   private readonly posZ = new Float32Array(MAX_FIGURES);
+  private readonly shape = createSqueezeShape();
+  /** Formation half-width, following the army size as softly as the figures do. */
+  private halfWidth = 0;
   /** Figures currently drawn. */
   private shown = 0;
   private seed = 0x2545f491;
@@ -63,7 +70,12 @@ export class ArmyView {
     return this.shown;
   }
 
-  update(armySize: number, x: number, z: number, time: number, dt = 1 / 60): void {
+  /** How far the drawn army's middle is off its x, because it is squeezed (#96). */
+  get shiftX(): number {
+    return this.shape.shiftX;
+  }
+
+  update(armySize: number, x: number, z: number, time: number, dt = 1 / 60, squeeze = NO_SQUEEZE): void {
     const n = visibleFigures(armySize);
     // Losses: a random figure falls, the outermost one takes over its place.
     while (this.shown > n) {
@@ -81,13 +93,17 @@ export class ArmyView {
     }
 
     const t = 1 - Math.exp(-CLOSE_RATE * Math.max(0, dt));
+    this.halfWidth += (ARMY_FORMATION.halfWidth(armySize) - this.halfWidth) * t;
+    squeezeShape(squeeze, this.halfWidth, this.shape);
+    const { width, length, shiftX, figureWidth, figureHeight } = this.shape;
+    this.dummy.scale.set(figureWidth, figureHeight, 1);
     this.mesh.count = n;
     for (let i = 0; i < n; i++) {
       ARMY_FORMATION.offset(i, armySize, this.target);
       const px = (this.posX[i] = this.posX[i]! + (this.target.x - this.posX[i]!) * t);
       const pz = (this.posZ[i] = this.posZ[i]! + (this.target.z - this.posZ[i]!) * t);
       const phase = time * 12 + i * 1.7;
-      this.dummy.position.set(x + px, Math.abs(Math.sin(phase)) * 0.08, z + pz);
+      this.dummy.position.set(x + shiftX + px * width, Math.abs(Math.sin(phase)) * 0.08, z + pz * length);
       this.dummy.rotation.set(-0.15, 0, Math.sin(phase) * 0.08);
       this.dummy.updateMatrix();
       this.mesh.setMatrixAt(i, this.dummy.matrix);

@@ -1,6 +1,7 @@
 import { SteerInput } from './input/steer-input.ts';
 import { LevelScene } from './level-scene.ts';
 import { LEVELS } from './levels.ts';
+import { createEdgeSqueeze, resetEdgeSqueeze, stepEdgeSqueeze } from './logic/edge-squeeze.ts';
 import { frameDt } from './logic/frame-dt.ts';
 import {
   START_ARMY,
@@ -17,7 +18,7 @@ import {
   updateFlow,
 } from './logic/game-flow.ts';
 import { createLevelRun, stepLevel, type LevelRun, type LevelRunConfig } from './logic/level-run.ts';
-import { STEER_RESPONSIVENESS, stepSteering, type SteeringConfig, type SteeringState } from './logic/steering.ts';
+import { STEER_RESPONSIVENESS, steerBy, stepSteering, type SteeringConfig, type SteeringState } from './logic/steering.ts';
 import { lateralLimit } from './logic/track.ts';
 import { STARTING_WEAPON, type WeaponId } from './logic/weapons.ts';
 import { ARMY_FORMATION, ARMY_MAX_HALF_WIDTH, ArmyView, FORMATION_SPACING } from './render/army-view.ts';
@@ -81,12 +82,14 @@ function loadLevel(): void {
   stage.scene.add(scene.group);
   steering.x = 0;
   steering.targetX = 0;
+  resetEdgeSqueeze(squeeze);
   camera.cancelSweep();
 }
 
 // Formation (#14): the army centre may go as far as its formation stays on the bridge.
 const steeringConfig: SteeringConfig = { halfWidth: 0, responsiveness: STEER_RESPONSIVENESS };
 const steering: SteeringState = { x: 0, targetX: 0 };
+const squeeze = createEdgeSqueeze(); // looks only (#96)
 const steerLimit = (count: number) => lateralLimit(level.track, EDGE_MARGIN + ARMY_FORMATION.halfWidth(count));
 const input = new SteerInput(container, { dragRange: level.track.width * 1.2, keySpeed: 9 });
 const camera = new CameraRig(stage.camera, stage.fog, FORMATION_SPACING, level.army.count);
@@ -131,9 +134,11 @@ function frame(now: number): void {
   time += dt;
 
   const steer = input.consume(dt);
-  if (flow.phase === 'run' || flow.phase === 'finale') {
+  const steerable = flow.phase === 'run' || flow.phase === 'finale';
+  let cutOff = 0;
+  if (steerable) {
     steeringConfig.halfWidth = steerLimit(scene.shownCount());
-    steering.targetX += steer;
+    cutOff = steerBy(steering, steer, steeringConfig);
     stepSteering(steering, dt, steeringConfig);
     stepLevel(level, dt, steering.x);
     scene.handle(time);
@@ -146,13 +151,15 @@ function frame(now: number): void {
     updateFlow(flow, dt, scene.settled());
   }
 
+  stepEdgeSqueeze(squeeze, cutOff, steerable && input.held, steering, steeringConfig.halfWidth, dt);
+
   // Logic runs forward along +distance; the scene runs towards −z.
   const armyZ = -level.army.distance;
   const shownCount = scene.shownCount(); // crate bonus shows with the burst
   labels.begin(); // crates, enemies and the finale target add their numbers
   scene.update(dt, time, camera.zoom);
-  army.update(shownCount, level.army.x, armyZ, time, dt);
-  if (shownCount > 0) labels.add(String(shownCount), level.army.x, 1.7 * camera.zoom, armyZ, 0.9 * camera.zoom);
+  army.update(shownCount, level.army.x, armyZ, time, dt, squeeze);
+  if (shownCount > 0) labels.add(String(shownCount), level.army.x + army.shiftX, 1.7 * camera.zoom, armyZ, 0.9 * camera.zoom);
   labels.end();
 
   camera.update(dt, level.army.count, level.army.x, armyZ);
