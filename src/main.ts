@@ -1,6 +1,7 @@
 import { SteerInput } from './input/steer-input.ts';
 import { LevelScene } from './level-scene.ts';
 import { LEVELS } from './levels.ts';
+import { createArmyTrail, resetArmyTrail, stepArmyTrail } from './logic/army-trail.ts';
 import { createEdgeSqueeze, resetEdgeSqueeze, stepEdgeSqueeze } from './logic/edge-squeeze.ts';
 import { frameDt } from './logic/frame-dt.ts';
 import {
@@ -83,6 +84,7 @@ function loadLevel(): void {
   steering.x = 0;
   steering.targetX = 0;
   resetEdgeSqueeze(squeeze);
+  resetArmyTrail(trail);
   camera.cancelSweep();
 }
 
@@ -90,6 +92,7 @@ function loadLevel(): void {
 const steeringConfig: SteeringConfig = { halfWidth: 0, responsiveness: STEER_RESPONSIVENESS };
 const steering: SteeringState = { x: 0, targetX: 0 };
 const squeeze = createEdgeSqueeze(); // looks only (#96)
+const trail = createArmyTrail(); // looks only (#102)
 const steerLimit = (count: number) => lateralLimit(level.track, EDGE_MARGIN + ARMY_FORMATION.halfWidth(count));
 const input = new SteerInput(container, { dragRange: level.track.width * 1.2, keySpeed: 9 });
 const camera = new CameraRig(stage.camera, stage.fog, FORMATION_SPACING, level.army.count);
@@ -152,13 +155,14 @@ function frame(now: number): void {
   }
 
   stepEdgeSqueeze(squeeze, cutOff, steerable && input.held, steering, steeringConfig.halfWidth, dt);
+  stepArmyTrail(trail, level.army.x, dt);
 
   // Logic runs forward along +distance; the scene runs towards −z.
   const armyZ = -level.army.distance;
   const shownCount = scene.shownCount(); // crate bonus shows with the burst
   labels.begin(); // crates, enemies and the finale target add their numbers
   scene.update(dt, time, camera.zoom, squeeze);
-  army.update(shownCount, level.army.x, armyZ, time, dt, squeeze);
+  army.update(shownCount, level.army.x, armyZ, time, dt, squeeze, trail, lateralLimit(level.track, EDGE_MARGIN));
   if (shownCount > 0) labels.add(String(shownCount), level.army.x + army.shiftX, 1.7 * camera.zoom, armyZ, 0.9 * camera.zoom);
   labels.end();
 

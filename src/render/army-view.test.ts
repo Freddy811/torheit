@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { createArmyTrail, stepArmyTrail } from '../logic/army-trail.ts';
 import { createEdgeSqueeze } from '../logic/edge-squeeze.ts';
 import { ARMY_FORMATION, ARMY_MAX_HALF_WIDTH, ArmyView } from './army-view.ts';
 
@@ -47,6 +48,33 @@ describe('ArmyView', () => {
     expect(squeezed.right).toBeCloseTo(free.right, 1);
     expect(squeezed.left).toBeGreaterThan(free.left + 1);
     expect(squeezed.length).toBeGreaterThan(free.length * 1.2);
+  });
+
+  it.each([1, 20, 300])('trails with the rear only, and never over the edge (%i figures)', (size) => {
+    const view = new ArmyView();
+    settle(view, size);
+    const still = Array.from({ length: size }, (_, i) => figure(view, i));
+    const trail = createArmyTrail();
+    stepArmyTrail(trail, 0, 1 / 60);
+    stepArmyTrail(trail, -0.6, 1 / 20); // quickly to the left: the rear is still further right
+    const draw = (x: number, edge: number) => {
+      view.update(size, x, 0, 0, 1 / 60, createEdgeSqueeze(), trail, edge);
+      return still.map((f, i) => ({ behind: f.z, dx: figure(view, i).x - x - f.x, x: figure(view, i).x }));
+    };
+    const free = draw(0, Infinity);
+    for (const f of free) if (f.behind <= 0) expect(f.dx).toBeCloseTo(0, 3);
+    if (size > 1) expect(Math.max(...free.map((f) => f.dx))).toBeGreaterThan(0.25);
+
+    const edge = 3.25;
+    const atEdge = draw(edge - ARMY_FORMATION.halfWidth(size), edge);
+    for (const f of atEdge) expect(f.x).toBeLessThanOrEqual(edge + 1e-3);
+  });
+
+  it('keeps new figures on the bridge when the army grows at the edge', () => {
+    const view = new ArmyView();
+    for (let i = 0; i < 180; i++) view.update(20, 1.8, 0, 0, 1 / 60);
+    view.update(40, 1.8, 0, 0, 1 / 60, createEdgeSqueeze(), createArmyTrail(), 3.25);
+    for (let i = 0; i < 40; i++) expect(figure(view, i).x).toBeLessThanOrEqual(3.25 + 1e-6);
   });
 
   it('closes gaps softly after losses', () => {
