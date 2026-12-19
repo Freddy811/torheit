@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { OBSTACLE_DEFAULTS } from '../../../core/logic/obstacles.ts';
 import { DEFAULT_BOSS } from './boss.ts';
-import { LevelDataError, loadLevel, validateLevel, type LevelData, type SectionData } from './level-format.ts';
-import { finaleStart, trackCrates, trackEnemies, trackGatePairs, trackLength } from './track.ts';
+import { LevelDataError, loadLevel, validateLevel, type LevelData, type ObstacleData, type SectionData } from './level-format.ts';
+import { finaleStart, trackCrates, trackEnemies, trackGatePairs, trackLength, trackObstacles } from './track.ts';
 
 const section = (extra: Partial<SectionData> = {}): SectionData => ({
   gates: { left: { op: 'add', value: 10 }, right: { op: 'mul', value: 2 } },
@@ -208,5 +209,64 @@ describe('loadLevel', () => {
     const level = loadLevel(data);
     expect(trackCrates(level.track)[0]!.content).not.toBe(data.sections[0]!.crates![0]!.content);
     expect(level.boss).not.toBe(data.finale.boss);
+  });
+});
+
+describe('obstacles (#31)', () => {
+  // Sections of 60: from 11.5 behind the start to 6 before the finale.
+  const withObstacles = (...lists: readonly (readonly ObstacleData[])[]): LevelData =>
+    valid({ sections: [0, 1, 2].map((i) => section({ obstacles: lists[i] ?? [] })) });
+  const problems = (...lists: readonly (readonly unknown[])[]) => validateLevel(withObstacles(...(lists as ObstacleData[][])));
+
+  it('are placed on the track with the defaults of their kind', () => {
+    const level = loadLevel(
+      withObstacles([], [{ kind: 'saw', at: 10, x: 2.5 }, { kind: 'hammer', at: 20, x: 2.5, width: 1.5, depth: 3, period: 2, phase: 0.5 }]),
+    );
+    expect(trackObstacles(level.track)).toEqual([
+      { kind: 'saw', z: 70, x: 2.5, phase: 0, ...OBSTACLE_DEFAULTS.saw },
+      { kind: 'hammer', z: 80, x: 2.5, width: 1.5, depth: 3, travel: 0, period: 2, phase: 0.5 },
+    ]);
+  });
+
+  it('every kind fits with its default size, on both sides', () => {
+    for (const kind of ['saw', 'hammer', 'abyss', 'roller'] as const) {
+      for (const x of [-2.5, 2.5]) expect(problems([], [{ kind, at: 30, x }])).toEqual([]);
+    }
+  });
+
+  it('explains wrong data', () => {
+    expect(
+      problems([{ kind: 'lava', at: 60, x: 9, width: 0, period: -1, phase: 1 }, { kind: 'abyss', at: 30, x: 2.5, travel: 1 }, 5]),
+    ).toEqual([
+      'sections[0].obstacles[0].kind must be one of saw, hammer, abyss, roller, got "lava"',
+      'sections[0].obstacles[0].at must be a number in [0, 60) (inside the section), got 60',
+      'sections[0].obstacles[0].x must be a number between -3.5 and 3.5, got 9',
+      'sections[0].obstacles[0].width must be a number > 0, got 0',
+      'sections[0].obstacles[0].period must be a number > 0, got -1',
+      'sections[0].obstacles[0].phase must be a number in [0, 1), got 1',
+      'sections[0].obstacles[1].travel must be left out (only saw and roller move), got 1',
+      'sections[0].obstacles[2] must be an object, got 5',
+    ]);
+  });
+
+  it('must leave room for the widest army, movement included', () => {
+    expect(problems([], [{ kind: 'abyss', at: 30, x: 0, width: 1 }])[0]).toMatch(/must leave 4.92 free on one side/);
+    expect(problems([], [{ kind: 'saw', at: 30, x: 2.5, width: 1, travel: 0.5 }])).toEqual([]);
+    expect(problems([], [{ kind: 'saw', at: 30, x: 2.2, travel: 0.7 }])[0]).toMatch(/must leave/);
+    expect(problems([], [{ kind: 'abyss', at: 30, x: 3 }])[0]).toMatch(/must stay on the track/);
+  });
+
+  it('must leave time to change sides', () => {
+    const left = { kind: 'abyss', x: -2.5 } as const;
+    const right = { kind: 'abyss', x: 2.5 } as const;
+    expect(problems([], [{ ...left, at: 20 }, { ...right, at: 35 }])[0]).toMatch(/obstacles\[1\] must be at least .* behind sections\[1\]\.obstacles\[0\]/);
+    expect(problems([], [{ ...left, at: 20 }, { ...left, at: 35 }])).toEqual([]);
+    expect(problems([], [{ ...left, at: 20 }, { ...right, at: 45 }])).toEqual([]);
+    expect(problems([], [{ ...left, at: 50 }], [{ ...right, at: 5 }])[0]).toMatch(/sections\[2\]/); // across sections
+  });
+
+  it('must not reach the army at the start or in the boss fight', () => {
+    expect(problems([{ kind: 'abyss', at: 5, x: 2.5 }])[0]).toMatch(/behind the start/);
+    expect(problems([], [], [{ kind: 'abyss', at: 55, x: 2.5 }])[0]).toMatch(/before the finale/);
   });
 });

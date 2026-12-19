@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Crate } from '../../../core/logic/crates.ts';
 import { groupHalfLength, type EnemyGroupInit } from '../../../core/logic/enemies.ts';
+import { OBSTACLE_DEFAULTS, obstacleRect, type Obstacle } from '../../../core/logic/obstacles.ts';
 import { DEFAULT_BOSS, type BossConfig } from './boss.ts';
 import type { GatePair } from '../../../core/logic/gate-pairs.ts';
 import { STEER_RESPONSIVENESS, stepSteering, type SteeringState } from '../../../core/logic/steering.ts';
@@ -10,7 +11,7 @@ import { finaleStart, trackLength, type Track } from './track.ts';
 const DT = 1 / 60;
 const CONFIG = { speed: 6, margin: 0, spacing: 0.55, maxHalfWidth: 2.2, enemyHoming: 2.5 };
 
-function makeTrack(opts: { gatePair?: GatePair; crates?: Crate[]; enemies?: EnemyGroupInit[] } = {}): Track {
+function makeTrack(opts: { gatePair?: GatePair; crates?: Crate[]; enemies?: EnemyGroupInit[]; obstacles?: Obstacle[] } = {}): Track {
   return { width: 7, sections: [{ length: 60, ...opts }], finale: { length: 20 } };
 }
 
@@ -362,5 +363,68 @@ describe('LevelRun: shooting gates (#23)', () => {
     for (const frame of [() => 1 / 20, () => 1 / 30, () => 1 / 120, () => 1 / 144, (f: number) => uneven[f % uneven.length]!]) {
       expect(play(frame, x)).toEqual(expected);
     }
+  });
+});
+
+describe('LevelRun: obstacles (#31)', () => {
+  const obstacles: Obstacle[] = [
+    { kind: 'saw', z: 20, x: 1.5, phase: 0.2, ...OBSTACLE_DEFAULTS.saw },
+    { kind: 'hammer', z: 30, x: 1.5, phase: 0.4, ...OBSTACLE_DEFAULTS.hammer },
+    { kind: 'roller', z: 40, x: 1.5, phase: 0, ...OBSTACLE_DEFAULTS.roller },
+  ];
+  const play = (frame: (f: number) => number) => {
+    const level = makeLevel(makeTrack({ obstacles }), 200, 1e6);
+    const lost = [0, 0, 0];
+    for (let f = 0; level.army.distance < 55; f++) {
+      stepLevel(level, frame(f), 0);
+      expect(new Set(level.obstacleHits.map((e) => e.index)).size).toBe(level.obstacleHits.length);
+      for (const e of level.obstacleHits) lost[e.index]! += e.lost;
+    }
+    expect(level.army.count).toBe(200 - lost[0]! - lost[1]! - lost[2]!);
+    return lost;
+  };
+
+  it('take the same soldiers at any frame rate and report them once per frame', () => {
+    const uneven = [1 / 61, 1 / 250, 1 / 47, 1 / 300, 1 / 144, 1 / 1000];
+    const expected = play(() => DT);
+    expect(expected.every((n) => n > 0)).toBe(true);
+    for (const frame of [() => 1 / 20, () => 1 / 30, () => 1 / 120, () => 1 / 144, (f: number) => uneven[f % uneven.length]!]) {
+      expect(play(frame)).toEqual(expected);
+    }
+  });
+
+  it('are shown where the logic had them, one step behind the clock', () => {
+    const level = makeLevel(makeTrack({ obstacles }), 1, 1e6);
+    let time = 0;
+    for (const dt of [1 / 60, 1 / 144, 1 / 500, 1 / 47]) {
+      time += dt;
+      stepLevel(level, dt, 0);
+      expect(level.shown.time).toBeCloseTo(Math.max(0, time - LOGIC_STEP), 9);
+    }
+    const before = obstacleRect(obstacles[0]!, level.shown.time);
+    stepLevel(level, 0, 0);
+    expect(obstacleRect(obstacles[0]!, level.shown.time)).toEqual(before);
+  });
+
+  it('spare immune soldiers, and cost the level if nobody is left', () => {
+    const wall: Obstacle = { kind: 'abyss', z: 20, x: 0, phase: 0, ...OBSTACLE_DEFAULTS.abyss, width: 7 };
+    const level = makeLevel(makeTrack({ obstacles: [wall] }), 20, 1e6);
+    level.immune = 5;
+    runUntil(level, () => level.army.distance > 40);
+    expect(level.army.count).toBe(5);
+    const lost = makeLevel(makeTrack({ obstacles: [wall] }), 20, 1e6);
+    runUntil(lost, () => lost.outcome !== null);
+    expect(lost.outcome).toBe('defeat');
+  });
+
+  it('let shots pass to the next target', () => {
+    const target = { enemies: [{ z: 30, count: 500, speed: 0 }] };
+    const shots = [makeTrack(target), makeTrack({ ...target, obstacles })].map((track) => {
+      const level = makeLevel(track, 20, 1e6);
+      runUntil(level, () => level.army.distance > 10);
+      return level.field.enemies[0]!.count;
+    });
+    expect(shots[0]).toBeLessThan(500);
+    expect(shots[1]).toBe(shots[0]);
   });
 });

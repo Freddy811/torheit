@@ -106,6 +106,23 @@ Die Zahl eines Tors ist nie breiter als das Tor (#129).
 
 Sägeblätter, Hammer, Abgründe und Walzen nehmen Soldaten weg, die sie berühren. Sie zwingen die Armee seitlich, oft weg vom besseren Tor.
 
+| Hindernis | Bewegung | Breite × Tiefe |
+| --- | --- | --- |
+| Sägeblatt | Gleitet seitlich hin und her (0,4 zu jeder Seite, 1,6 s hin und zurück) | 1,2 × 0,3 |
+| Hammer | Schlägt alle 1,2 s zu, liegt 0,36 s unten und trifft nur dann | 1,8 × 1,8 |
+| Abgrund | Keine | 2 × 4 |
+| Walze | Rollt längs der Strecke vor und zurück (2 in jede Richtung, 3 s) | 2 × 1 |
+
+Das sind Startwerte, jedes Level kann eigene setzen. Für Hindernisse gilt (#31):
+
+- Wer berührt wird, fällt, aber höchstens einmal pro Hindernis. Bis 300 Soldaten zählt jede Figur einzeln, darüber steht jede Figur für den gleichen Anteil der Armee. Der Verlust ist also der Anteil der Formation, den das Hindernis überdeckt, egal wie groß die Armee ist.
+- Wer rechtzeitig wegzieht, verliert nur, was schon berührt wurde. Überlebende rücken erst hinter dem Hindernis in die Lücken nach: Ein langer Abgrund kostet nicht mehr als ein kurzer.
+- Jede Armee kommt an jedem Hindernis ohne Verlust vorbei. Auf einer Seite bleibt immer Platz für die breiteste Armee, deshalb reicht ein Hindernis samt Bewegung höchstens gut 2 vom Rand in die 7 breite Brücke. Zwischen Hindernissen auf verschiedenen Seiten ist Platz zum Wechseln. Das Level-Format prüft das.
+- Steht ein Hindernis kurz vor einem Tor, gibt es dieses Tor für größere Armeen nur mit Verlust. Frei ist dann das andere.
+- Hindernisse sind unzerstörbar. Schüsse gehen darüber hinweg auf das nächste Ziel.
+- Hubschrauber fliegen darüber und verlieren nichts.
+- Die Armee läuft immer gleich schnell und trifft einen Hammer deshalb immer im selben Moment seines Takts. Ob er trifft, legt das Level fest, nicht der Zufall.
+
 ### Finale und Bosse
 
 - Der Boss hat eine große HP-Zahl. Schaden pro Sekunde = Soldaten × Waffenschaden × Feuerrate.
@@ -153,6 +170,7 @@ Für den Prüfer gilt (#38):
 - Er spielt jeden Weg mit der echten Spiellogik durch, samt Kisten, Horden und Boss, und rechnet nichts vereinfacht. Was er für schaffbar hält, ist im Spiel schaffbar.
 - Angenommen wird nur, wie der Spieler lenkt: Er wechselt gleich nach einem Tor auf die Seite des nächsten und bleibt dort. Schießtore bekommen so alle Treffer, die möglich sind.
 - Ein späterer Seitenwechsel lässt sich einstellen. Er kostet nur vor Schießtoren etwas, und zwar ab etwa 3 Sekunden vor dem Tor.
+- Hindernissen weicht er eine halbe Sekunde vorher aus und kehrt danach zurück. In der letzten halben Sekunde vor einem Tor geht das Tor vor: Ist es von der freien Seite aus nicht zu erreichen, läuft er durch das Hindernis und verliert Soldaten (#31).
 - Tricks wie das Ausweichen vor einer Kiste zwischen zwei Toren probiert er nicht.
 
 Für den Generator gilt (#39):
