@@ -4,6 +4,7 @@ import {
   applyHits,
   createEncounter,
   createEnemyGroup,
+  groupFigures,
   isWaiting,
   isDefeated,
   isInContact,
@@ -163,5 +164,25 @@ describe('stepEncounter', () => {
     const snapshot = structuredClone(enc);
     stepEncounter(enc, 1, config);
     expect(enc).toEqual(snapshot);
+  });
+});
+
+describe('groupFigures (#111)', () => {
+  it('shows every enemy of a horde that starts with up to 300', () => {
+    for (const count of [0, 1, 14, 299, 300]) expect(groupFigures(count, 300)).toBe(count);
+  });
+
+  it.each([301, 1400, 10_000])('thins a horde of %i out all the way from 300 figures to none', (start) => {
+    expect(groupFigures(start, start)).toBe(300);
+    expect(groupFigures(0, start)).toBe(0);
+    expect(groupFigures(1, start)).toBe(1);
+    let last = 300;
+    for (let count = start; count >= 0; count--) {
+      const figures = groupFigures(count, start);
+      expect(figures).toBeLessThanOrEqual(Math.min(last, count));
+      expect(last - figures).toBeLessThanOrEqual(1);
+      last = figures;
+    }
+    expect(groupFigures(Math.round(start / 2), start)).toBeLessThan(220);
   });
 });

@@ -1,8 +1,11 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createArmyTrail, tailOffset, trailOffset, type ArmyTrail } from '../logic/army-trail.ts';
 import { createEdgeSqueeze, createSqueezeShape, squeezeShape, type EdgeSqueeze } from '../logic/edge-squeeze.ts';
 import { FORMATION_SPACING, MAX_FIGURES, formationFor, visibleFigures } from '../logic/formation.ts';
+import { createRandom } from '../logic/random.ts';
+import { closeGap, pickFront } from '../logic/ranks.ts';
+import type { FallingView } from './falling-view.ts';
+import { ARMY_BLUE, createFigureGeometry } from './figure.ts';
 
 export { FORMATION_SPACING };
 /**
@@ -18,30 +21,24 @@ export const ARMY_FORMATION = formationFor(FORMATION_SPACING, ARMY_MAX_HALF_WIDT
 const CLOSE_RATE = 5;
 /** New figures start this much further out than their place. */
 const SPAWN_OUT = 1.3;
+/**
+ * An army of more than `MAX_FIGURES` stays at full strength on screen when it
+ * loses soldiers. This many times its share of the figures fall then, so that
+ * a few percent are still worth looking at, and others move in from outside.
+ * Not beyond `CROWD_LOSSES_MAX` of them in one frame, unless as many really fell (a boss strike).
+ */
+const CROWD_LOSSES = 3;
+const CROWD_LOSSES_MAX = 0.1;
 
 const NO_SQUEEZE: Readonly<EdgeSqueeze> = createEdgeSqueeze();
 const NO_TRAIL: Readonly<ArmyTrail> = createArmyTrail();
-
-/** Low-poly figure without a face: body, head and two legs, merged into one geometry. */
-function createFigureGeometry(): THREE.BufferGeometry {
-  const body = new THREE.CylinderGeometry(0.13, 0.17, 0.42, 6).translate(0, 0.47, 0);
-  const head = new THREE.IcosahedronGeometry(0.13, 0).translate(0, 0.8, 0);
-  const legL = new THREE.BoxGeometry(0.09, 0.26, 0.09).translate(-0.07, 0.13, 0);
-  const legR = new THREE.BoxGeometry(0.09, 0.26, 0.09).translate(0.07, 0.13, 0);
-  const parts = [body, head, legL, legR].map((g) => (g.index ? g.toNonIndexed() : g));
-  const merged = mergeGeometries(parts);
-  for (const g of new Set([body, head, legL, legR, ...parts])) g.dispose();
-  if (!merged) throw new Error('Could not build figure geometry');
-  merged.computeVertexNormals();
-  return merged;
-}
 
 /**
  * Draws the army as one InstancedMesh (one draw call), with figures standing
  * in the army formation and bobbing as they run.
  *
- * Figures glide to their place instead of jumping: when soldiers fall, a
- * random figure disappears and the outermost one moves in to fill its gap;
+ * Figures glide to their place instead of jumping: when soldiers fall, figures
+ * mostly near the front topple over (`falling`, #111) and those behind move up;
  * new soldiers appear outside and move in. Pushed against the edge, the whole
  * formation is drawn squeezed, its figures keep their shape (#96); while steering, its rear trails a little
  * (#102). No allocations per frame.
@@ -60,10 +57,15 @@ export class ArmyView {
   private halfLength = 0;
   /** Figures currently drawn. */
   private shown = 0;
-  private seed = 0x2545f491;
+  /** Army size in the last `update`, and the part of a figure still to fall for its losses. */
+  private size = 0;
+  private unseen = 0;
+  /** Scene z in the last `update` (NaN: none yet). */
+  private lastZ = NaN;
+  private readonly random = createRandom(0x2545f491);
 
   constructor() {
-    const material = new THREE.MeshLambertMaterial({ color: '#2f6bff', flatShading: true });
+    const material = new THREE.MeshLambertMaterial({ color: ARMY_BLUE, flatShading: true });
     this.mesh = new THREE.InstancedMesh(createFigureGeometry(), material, MAX_FIGURES);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
@@ -79,7 +81,20 @@ export class ArmyView {
     return this.shape.shiftX;
   }
 
-  /** `edge`: no figure is drawn further sideways than ±edge on the track. */
+  /** Forgets the figures, so the next `update` starts a new army instead of showing losses. */
+  reset(): void {
+    this.shown = 0;
+    this.size = 0;
+    this.unseen = 0;
+    this.halfWidth = 0;
+    this.halfLength = 0;
+    this.lastZ = NaN;
+  }
+
+  /**
+   * `edge`: no figure is drawn further sideways than ±edge on the track.
+   * `falling`: shows the soldiers lost since the last call falling over.
+   */
   update(
     armySize: number,
     x: number,
@@ -89,19 +104,36 @@ export class ArmyView {
     squeeze = NO_SQUEEZE,
     trail = NO_TRAIL,
     edge = Infinity,
+    falling?: FallingView,
   ): void {
     const n = visibleFigures(armySize);
-    // Losses: a random figure falls, the outermost one takes over its place.
-    while (this.shown > n) {
-      const last = --this.shown;
-      const j = Math.floor(this.random() * (last + 1));
-      this.posX[j] = this.posX[last]!;
-      this.posZ[j] = this.posZ[last]!;
+    // Losses: those near the front fall, the ones behind close the gaps. Drawn as in the last frame.
+    const speed = dt > 0 && !Number.isNaN(this.lastZ) ? (z - this.lastZ) / dt : 0;
+    this.lastZ = z;
+    let falls = this.shown - n;
+    if (armySize < this.size && this.size > MAX_FIGURES) {
+      const lost = 1 - armySize / this.size;
+      this.unseen += Math.max(lost, Math.min(lost * CROWD_LOSSES, CROWD_LOSSES_MAX)) * MAX_FIGURES;
+      falls = Math.max(falls, Math.min(this.shown, Math.floor(this.unseen)));
+      this.unseen -= Math.floor(this.unseen);
     }
-    // Gains: new figures appear outside their place.
+    const refill = armySize < this.size;
+    this.size = armySize;
+    for (; falls > 0; falls--) {
+      const j = pickFront(this.posZ, this.shown, this.random);
+      const fallX = x + this.shape.shiftX + this.posX[j]! * this.shape.width;
+      falling?.soldier(Math.max(-edge, Math.min(edge, fallX)), z + this.posZ[j]! * this.shape.length, speed);
+      closeGap(this.posX, this.posZ, this.shown--, j);
+    }
+    // Gains: new figures appear outside their place. Those replacing the fallen of a full army
+    // come from the whole rear, or they would all queue up at the one place that is outermost.
     while (this.shown < n) {
       const i = this.shown++;
       ARMY_FORMATION.offset(i, armySize, this.target);
+      if (refill) {
+        this.target.x = (2 * this.random() - 1) * ARMY_FORMATION.halfWidth(armySize);
+        this.target.z = ARMY_FORMATION.halfLength(armySize) / SPAWN_OUT;
+      }
       this.posX[i] = Math.max(-ARMY_MAX_HALF_WIDTH, Math.min(ARMY_MAX_HALF_WIDTH, this.target.x * SPAWN_OUT));
       this.posZ[i] = this.target.z * SPAWN_OUT;
     }
@@ -126,15 +158,5 @@ export class ArmyView {
       this.mesh.setMatrixAt(i, this.dummy.matrix);
     }
     this.mesh.instanceMatrix.needsUpdate = true;
-  }
-
-  /** Deterministic pseudo-random number in [0, 1) (xorshift). */
-  private random(): number {
-    let s = this.seed;
-    s ^= s << 13;
-    s ^= s >>> 17;
-    s ^= s << 5;
-    this.seed = s >>> 0;
-    return this.seed / 4294967296;
   }
 }

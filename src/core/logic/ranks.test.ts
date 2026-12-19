@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { createRandom } from './random.ts';
+import { closeGap, pickFront } from './ranks.ts';
+
+describe('pickFront', () => {
+  it('picks mostly figures near the front, but not always the same', () => {
+    const z = Float32Array.from({ length: 100 }, (_, i) => (i * 37) % 100);
+    const random = createRandom(1);
+    const picked = Array.from({ length: 500 }, () => z[pickFront(z, 100, random)]!);
+    const front = picked.filter((v) => v < 33).length;
+    expect(front / picked.length).toBeGreaterThan(0.7);
+    expect(new Set(picked).size).toBeGreaterThan(20);
+  });
+
+  it('only picks figures in use', () => {
+    const random = createRandom(2);
+    const z = Float32Array.of(5, 4, -100);
+    for (let i = 0; i < 50; i++) expect(pickFront(z, 2, random)).toBeLessThan(2);
+    expect(pickFront(z, 1, random)).toBe(0);
+  });
+});
+
+describe('closeGap', () => {
+  it('removes just the fallen one; nobody jumps', () => {
+    for (let hole = 0; hole < 30; hole++) {
+      const x = Float32Array.from({ length: 30 }, (_, i) => i % 5);
+      const z = Float32Array.from({ length: 30 }, (_, i) => Math.floor(i / 5));
+      const left = (n: number, skip = -1) =>
+        Array.from({ length: n }, (_, i) => i).filter((i) => i !== skip).map((i) => `${x[i]}/${z[i]}`).sort();
+      const expected = left(30, hole);
+      closeGap(x, z, 30, hole);
+      expect(left(29)).toEqual(expected);
+    }
+  });
+
+  it('lets several figures move up a little instead of one all the way', () => {
+    // A single file, the last one 9 behind the gap.
+    const x = new Float32Array(10);
+    const z = Float32Array.from({ length: 10 }, (_, i) => i);
+    const place = z.slice();
+    closeGap(x, z, 10, 0);
+    const ways = Array.from({ length: 9 }, (_, i) => Math.abs(z[i]! - place[i]!));
+    expect(Math.max(...ways)).toBeLessThanOrEqual(4);
+    expect(ways.filter((w) => w > 0).length).toBeGreaterThan(2);
+  });
+});

@@ -88,7 +88,7 @@ Schießtore sind das Markenzeichen der Ads: Wer genügend Feuerkraft hat, macht 
 - Gruppen sind große rote Horden, oft größer als die eigene Armee. Langsame Wellen fallen im Beschuss, wenn die Armee groß genug ist. Dazwischen stürmen schnelle Horden an, von denen ein Teil durchkommt.
 - Unter Beschuss rücken die hinteren Gegner auf: Die Horde wird kürzer, aber ihre Front kommt weiter näher.
 - Horden stehen und laufen immer auf der Brücke. Schnelle Horden warten dort, bis die Armee nah genug ist, die letzte direkt vor dem Boss, und stürmen dann los (#110).
-- Eine Horde ist höchstens so breit wie die Brücke und wird mit höchstens 300 Figuren gezeichnet.
+- Eine Horde ist höchstens so breit wie die Brücke und wird mit höchstens 300 Figuren gezeichnet. Getroffene Gegner fallen sichtbar um, meist vorne; auch größere Horden werden dabei laufend kürzer.
 - Gegner können eigene Typen haben: schnelle Läufer, gepanzerte Schilde (brauchen 5 Treffer), Bogenschützen aus der Distanz.
 
 ### Hindernisse

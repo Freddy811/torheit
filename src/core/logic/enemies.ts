@@ -23,10 +23,26 @@ export const STANDARD_ENEMY_HP = 1;
 export const GROUP_MAX_HALF_WIDTH = 2.2;
 
 /**
- * A group takes up the room of at most this many figures (and draws no more);
- * above it only its number grows. The same as the army's `MAX_FIGURES`.
+ * A group takes up the room of at most this many figures (and draws no more,
+ * see `groupFigures`). The same as the army's `MAX_FIGURES`.
  */
 export const GROUP_MAX_FIGURES = 300;
+
+/** Between 0 and 1: a big horde loses figures from the first hits on, and its last hundred still looks like a crowd. */
+const THINNING = 0.6;
+
+/**
+ * Figures drawn for a group with `count` of its `start` enemies left (#111).
+ * Up to `GROUP_MAX_FIGURES` at the start, every enemy has its figure. A bigger
+ * horde starts with the maximum and shrinks with its number all the way down,
+ * so it looks smaller than one that started with what is left of it. Looks
+ * only: the logic's shape is `groupHalfLength`, and the view keeps its front.
+ */
+export function groupFigures(count: number, start: number): number {
+  if (start <= GROUP_MAX_FIGURES) return Math.min(count, GROUP_MAX_FIGURES);
+  const figures = Math.ceil(GROUP_MAX_FIGURES * Math.pow(count / start, THINNING));
+  return Math.min(count, GROUP_MAX_FIGURES, figures);
+}
 
 /**
  * Distance from a group's centre to its front row, for logic and view alike:
