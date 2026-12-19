@@ -50,6 +50,21 @@ describe('ArmyView', () => {
     expect(squeezed.length).toBeGreaterThan(free.length * 1.2);
   });
 
+  it.each([1, 20, 300])('squeezes the formation, never the figures themselves (%i figures)', (size) => {
+    const view = new ArmyView();
+    settle(view, size);
+    const squeeze = createEdgeSqueeze();
+    squeeze.amount.value = squeeze.lean.value = 1;
+    view.update(size, 0, 0, 0, 1 / 60, squeeze);
+    const scale = new THREE.Vector3();
+    for (let i = 0; i < size; i++) {
+      view.mesh.getMatrixAt(i, m);
+      scale.setFromMatrixScale(m);
+      for (const s of scale.toArray()) expect(s).toBeCloseTo(1, 5);
+    }
+    if (size === 1) expect(figure(view, 0).x).toBeCloseTo(0, 5);
+  });
+
   it.each([1, 20, 300])('trails with the rear only, and never over the edge (%i figures)', (size) => {
     const view = new ArmyView();
     settle(view, size);

@@ -1,6 +1,8 @@
 /**
  * The army gets squeezed while the player pushes it against the bridge's edge
  * and holds it there (#96): narrower, longer, and springing back afterwards.
+ * Only the formation changes shape; the figures keep theirs, so a lone soldier
+ * shows nothing.
  * Looks only; steering and collision never read it. Pure logic, frame-rate
  * independent, no allocations per frame.
  */
@@ -28,9 +30,6 @@ export interface SqueezeShape {
   length: number;
   /** Sideways shift that keeps the outer side at the edge. */
   shiftX: number;
-  /** Factors for every single figure; subtle, as this is all a lone soldier shows. */
-  figureWidth: number;
-  figureHeight: number;
 }
 
 /** Pushing this far past the edge (track units) squeezes fully; more is not remembered. */
@@ -40,8 +39,6 @@ export const EDGE_REACH = 0.4;
 /** Shares of the width lost and the length gained when fully squeezed. */
 export const NARROWING = 0.3;
 export const LENGTHENING = 0.25;
-const FIGURE_NARROWING = 0.14;
-const FIGURE_STRETCH = 0.08;
 /** Spring stiffness (1/s) and damping (1 = no bounce at all). */
 const FREQUENCY = 16;
 const DAMPING = 0.55;
@@ -51,7 +48,7 @@ export function createEdgeSqueeze(): EdgeSqueeze {
 }
 
 export function createSqueezeShape(): SqueezeShape {
-  return { width: 1, length: 1, shiftX: 0, figureWidth: 1, figureHeight: 1 };
+  return { width: 1, length: 1, shiftX: 0 };
 }
 
 export function resetEdgeSqueeze(s: EdgeSqueeze): void {
@@ -114,6 +111,4 @@ export function squeezeShape(s: Readonly<EdgeSqueeze>, formationHalfWidth: numbe
   out.width = 1 - NARROWING * a;
   out.length = 1 + LENGTHENING * a;
   out.shiftX = NARROWING * s.lean.value * formationHalfWidth;
-  out.figureWidth = 1 - FIGURE_NARROWING * a;
-  out.figureHeight = 1 + FIGURE_STRETCH * a;
 }

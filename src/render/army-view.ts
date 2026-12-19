@@ -44,7 +44,7 @@ function createFigureGeometry(): THREE.BufferGeometry {
  * Figures glide to their place instead of jumping: when soldiers fall, a
  * random figure disappears and the outermost one moves in to fill its gap;
  * new soldiers appear outside and move in. Pushed against the edge, the whole
- * army is drawn squeezed (#96); while steering, its rear trails a little
+ * formation is drawn squeezed, its figures keep their shape (#96); while steering, its rear trails a little
  * (#102). No allocations per frame.
  */
 export class ArmyView {
@@ -111,8 +111,7 @@ export class ArmyView {
     this.halfWidth += (ARMY_FORMATION.halfWidth(armySize) - this.halfWidth) * t;
     this.halfLength += (ARMY_FORMATION.halfLength(armySize) - this.halfLength) * t;
     squeezeShape(squeeze, this.halfWidth, this.shape);
-    const { width, length, shiftX, figureWidth, figureHeight } = this.shape;
-    this.dummy.scale.set(figureWidth, figureHeight, 1);
+    const { width, length, shiftX } = this.shape;
     const tail = tailOffset(trail, this.halfLength);
     this.mesh.count = n;
     for (let i = 0; i < n; i++) {
