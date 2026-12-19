@@ -184,6 +184,41 @@ body {
   background: rgb(0 0 0 / 55%);
 }
 
+/* One-time hint during the run (#129), below the army so it covers no number. */
+.hint {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  pointer-events: none;
+}
+
+.hint[hidden] {
+  display: none;
+}
+
+.hint-text {
+  position: absolute;
+  bottom: 9%;
+  left: 50%;
+  translate: -50% 0;
+  color: #ffd60a;
+  font: 900 11cqw/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  white-space: nowrap;
+  -webkit-text-stroke: 1.6cqw #1b2233;
+  paint-order: stroke fill;
+  animation: hint-pop 0.35s ease-out;
+}
+
+@keyframes hint-pop {
+  from {
+    scale: 0.4;
+    opacity: 0;
+  }
+  70% {
+    scale: 1.12;
+  }
+}
+
 /* Victory / defeat screen (#20). Sizes follow the frame width (cqw), so the
    card reads the same on a phone in portrait and in the desktop frame. */
 .result-screen {

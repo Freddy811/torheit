@@ -29,8 +29,10 @@ export function fitHeight(height: number, width: number, visibleWidth: number): 
   return Math.min(height, (Math.max(0, visibleWidth) * MAX_LABEL_SHARE) / width);
 }
 
+/** The crosshair over shooting gates (#129): drawn like a character, so it needs no draw call of its own. */
+export const CROSSHAIR = '⌖';
 /** Characters the atlas can draw; anything else becomes a gap. */
-const CHARS = '0123456789+−×÷-';
+const CHARS = `0123456789+−×÷-${CROSSHAIR}`;
 const COLS = 4;
 const CELL = 128; // px per atlas cell (square)
 const FONT_PX = 100;
@@ -80,15 +82,17 @@ function getAtlas(): Atlas {
   [...CHARS].forEach((ch, i) => {
     const cx = (i % COLS) * CELL + CELL / 2;
     const cy = Math.floor(i / COLS) * CELL + CELL / 2;
+    if (ch === CROSSHAIR) {
+      drawCrosshair(ctx, cx, cy);
+      glyphs.set(ch, glyphAt(cx, cy, CELL, canvas));
+      return;
+    }
     // Digits ascend higher than they descend; nudge them to the cell centre.
     ctx.strokeText(ch, cx, cy + FONT_PX * 0.04);
     ctx.fillText(ch, cx, cy + FONT_PX * 0.04);
 
     const px = Math.min(CELL, Math.ceil(ctx.measureText(ch).width + OUTLINE_PX));
-    const u0 = (cx - px / 2) / canvas.width;
-    // Canvas textures are flipped: v = 0 is the bottom row of the canvas.
-    const v0 = 1 - (cy + CELL / 2) / canvas.height;
-    glyphs.set(ch, { width: px / CELL, uv: [u0, v0, px / canvas.width, CELL / canvas.height] });
+    glyphs.set(ch, glyphAt(cx, cy, px, canvas));
   });
 
   const texture = new THREE.CanvasTexture(canvas);
@@ -97,6 +101,48 @@ function getAtlas(): Atlas {
   const digitWidth = Math.max(...[...'0123456789'].map((ch) => glyphs.get(ch)!.width));
   sharedAtlas = { texture, glyphs, spaceWidth: 0.3, digitWidth };
   return sharedAtlas;
+}
+
+/** The glyph in the atlas cell around (cx, cy), `px` wide. */
+function glyphAt(cx: number, cy: number, px: number, canvas: HTMLCanvasElement): Glyph {
+  const u0 = (cx - px / 2) / canvas.width;
+  // Canvas textures are flipped: v = 0 is the bottom row of the canvas.
+  const v0 = 1 - (cy + CELL / 2) / canvas.height;
+  return { width: px / CELL, uv: [u0, v0, px / canvas.width, CELL / canvas.height] };
+}
+
+/** Ring, four ticks and a dot that fill the cell; white with a dark outline like the numbers. */
+function drawCrosshair(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+  const ring = CELL * 0.3;
+  const inner = CELL * 0.17;
+  const outer = CELL * 0.43;
+  const line = CELL * 0.085;
+  const outline = OUTLINE_PX * 0.75;
+  for (const [color, grow] of [
+    [OUTLINE, outline],
+    [FILL, 0],
+  ] as const) {
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.lineWidth = line + grow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, ring, 0, 2 * Math.PI);
+    ctx.stroke();
+    const end = grow / 2;
+    ctx.beginPath();
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      ctx.moveTo(cx + dx * (inner - end), cy + dy * (inner - end));
+      ctx.lineTo(cx + dx * (outer + end), cy + dy * (outer + end));
+    }
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, CELL * 0.05 + end, 0, 2 * Math.PI);
+    ctx.fill();
+  }
 }
 
 const vertexShader = /* glsl */ `

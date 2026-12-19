@@ -422,6 +422,27 @@ describe('storageProgressStore', () => {
     expect(createGameFlow(20, store).level).toBe(10);
   });
 
+  it('remembers hints next to the level, in either order, until everything is cleared', () => {
+    const storage = fakeStorage({ k: '{"level":10}' }); // saved before there were hints
+    const store = storageProgressStore(storage, 'k');
+    expect(store.hintSeen('a')).toBe(false);
+    store.saveHintSeen('a');
+    store.saveHintSeen('a');
+    expect(store.load()).toBe(10);
+    store.save(11);
+    expect(storage.data['k']).toBe('{"level":11,"hints":["a"]}');
+    expect([store.hintSeen('a'), store.hintSeen('b')]).toEqual([true, false]);
+    store.clear();
+    expect(store.hintSeen('a')).toBe(false);
+  });
+
+  it('keeps a hint without any progress, and is not confused by broken hints', () => {
+    const storage = fakeStorage();
+    storageProgressStore(storage, 'k').saveHintSeen('a');
+    expect(storageProgressStore(storage, 'k').load()).toBeNull();
+    expect(storageProgressStore(fakeStorage({ k: '{"level":3,"hints":"a"}' }), 'k').hintSeen('a')).toBe(false);
+  });
+
   it('treats broken or foreign values as no progress', () => {
     for (const raw of ['nope', '{"level":"2"}', '{"level":-3}', 'null', '{}']) {
       expect(storageProgressStore(fakeStorage({ k: raw }), 'k').load()).toBeNull();
@@ -444,6 +465,8 @@ describe('storageProgressStore', () => {
     expect(() => storageProgressStore(blocked).save(1)).not.toThrow();
     expect(storageProgressStore(null).load()).toBeNull();
     expect(() => storageProgressStore(null).save(1)).not.toThrow();
+    expect(storageProgressStore(blocked).hintSeen('a')).toBe(false);
+    expect(() => storageProgressStore(blocked).saveHintSeen('a')).not.toThrow();
     expect(() => storageProgressStore(blocked).clear()).not.toThrow();
     expect(() => storageProgressStore(null).clear()).not.toThrow();
   });

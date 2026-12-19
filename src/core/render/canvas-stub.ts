@@ -6,6 +6,12 @@ export function stubCanvas(): void {
   const context = {
     strokeText: () => {},
     fillText: () => {},
+    beginPath: () => {},
+    arc: () => {},
+    moveTo: () => {},
+    lineTo: () => {},
+    stroke: () => {},
+    fill: () => {},
     measureText: (ch: string) => ({ width: ch === '1' ? 52 : ch === '-' ? 40 : 66 }),
   };
   const canvas = { width: 0, height: 0, getContext: () => context };
