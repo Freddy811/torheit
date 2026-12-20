@@ -6,7 +6,7 @@ import type { GameFlow } from './game-flow.ts';
  *
  * - menu: nothing
  * - start: nothing (the start screen names the level itself)
- * - run / finale: level number and pause button
+ * - run / finale / stairs: level number and pause button
  * - paused: level number; the pause screen takes the button's place
  * - result: nothing (the result screen names the level)
  */
@@ -17,7 +17,7 @@ export interface HudState {
 }
 
 export function hudState(flow: Pick<GameFlow, 'phase' | 'level'>): HudState {
-  const running = flow.phase === 'run' || flow.phase === 'finale';
+  const running = flow.phase === 'run' || flow.phase === 'finale' || flow.phase === 'stairs';
   return {
     level: running || flow.phase === 'paused' ? `Level ${flow.level + 1}` : null,
     pauseButton: running,

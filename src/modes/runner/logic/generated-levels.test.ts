@@ -1,10 +1,13 @@
 import { expect, it } from 'vitest';
 import { GENERATED_LEVELS, type StoredLevel } from './generated-levels.ts';
+import { checkLevel } from './level-check.ts';
+import { loadLevel } from './level-format.ts';
 import { FIRST_GENERATED_LEVEL, attemptLevel, generateLevel } from './level-generator.ts';
+import { LEVEL_DATA } from './levels.ts';
 
 const COUNT = 10;
 
-/** `npm run levels`: search the levels anew and write the file instead of comparing with it. */
+/** `npm run levels`: search the levels anew and write the files instead of comparing with them. */
 const WRITE = import.meta.env.MODE === 'levels';
 
 it('generated-levels.json is what the generator makes, and every level passes its checks', { timeout: WRITE ? 600_000 : 30_000 }, async () => {
@@ -25,4 +28,7 @@ it('generated-levels.json is what the generator makes, and every level passes it
     }
   }
   await expect(`${JSON.stringify(levels, null, 1)}\n`, 'run `npm run levels`').toMatchFileSnapshot('./generated-levels.json');
+  if (!WRITE) return; // levels.test.ts compares the best armies: it plays all routes anyway
+  const bestArmies = [...LEVEL_DATA, ...levels.map(({ data }) => data)].map((data) => checkLevel(loadLevel(data)).best!.army);
+  await expect(`${JSON.stringify(bestArmies)}\n`).toMatchFileSnapshot('./best-armies.json');
 });
