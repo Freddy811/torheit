@@ -247,6 +247,7 @@ describe('the 20 levels', () => {
       const check = checkLevel(level);
       expect(check.beatable).toBe(true);
       expect(check.best!.army).toBe(bestRoute(i).army);
+      expect(level.bestArmy, 'best-armies.json is out of date: run `npm run levels`').toBe(check.best!.army);
       const key = (r: { outcome: string | null; army: number }) => `${r.outcome} ${r.army}`;
       const checked = check.routes.map((r) => [r.sides.map((s) => (s === 'left' ? -1 : 1)).join(), key(r)]);
       expect(Object.fromEntries(checked)).toEqual(Object.fromEntries(RESULTS[i]!.map((r) => [r.sides.join(), key(r)])));

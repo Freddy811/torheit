@@ -47,7 +47,7 @@ Voraussetzung: Node.js 22 oder neuer (die CI nutzt die Version aus `.nvmrc`).
 | `npm run preview` | Den Build lokal ansehen |
 | `npm test` | Unit-Tests (Vitest) einmal ausführen; `npm run test:watch` im Watch-Modus |
 | `npm run typecheck` | TypeScript prüfen |
-| `npm run levels` | Level 11–20 neu erzeugen (siehe unten), dauert etwa eine halbe Minute |
+| `npm run levels` | Level 11–20 und den Maßstab der Bonus-Treppe neu erzeugen (siehe unten), dauert etwa eine halbe Minute |
 
 ### Aufbau von `src/`
 
@@ -73,6 +73,8 @@ Einen neuen Modus anlegen:
 ### Level-Generator
 
 Level 11–20 baut `modes/runner/logic/level-generator.ts` aus den Bausteinen in `level-blocks.ts`, jeder mit einem Mindest-Level. Sie liegen fertig geprüft in `generated-levels.json`, das Spiel selbst erzeugt nichts. Wer am Generator, an den Bausteinen oder an Spielwerten etwas ändert, das diese Level betrifft, bekommt einen roten Test und erzeugt die Datei mit `npm run levels` neu.
+
+Derselbe Befehl schreibt `best-armies.json`: die Restarmee auf dem besten Weg jedes Levels, auch der handgebauten. Daran misst die Bonus-Treppe (`stairs.ts`) den Multiplikator. Ein Test wird rot, sobald die Werte nicht mehr stimmen.
 
 Jeder Push und Pull Request läuft durch die CI (Typecheck, Tests, Build). Ein Push auf `main` deployt automatisch nach GitHub Pages.
 

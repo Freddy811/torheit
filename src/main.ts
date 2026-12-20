@@ -6,6 +6,7 @@ import {
   createGameFlow,
   endLevel,
   enterFinale,
+  finishStairs,
   gameDt,
   memoryProgressStore,
   nextLevel,
@@ -145,10 +146,11 @@ function frame(now: number): void {
   if (running) {
     const { enteredFinale, outcome, army } = runner.level;
     if (enteredFinale) enterFinale(flow);
-    if (outcome !== null) endLevel(flow, outcome, army.count);
+    if (outcome !== null) endLevel(flow, outcome, army.count, runner.stairsMultiplier());
     updateHint(shootHint, dt, shootingGateInRange(runner.level));
     updateFlow(flow, dt, runner.settled()); // the result waits until the last effects have played out
   }
+  if (runner.stairsDone()) finishStairs(flow); // in the same frame, as long as there is nothing to see (#34)
   runner.draw(dt);
 
   hud.sync(flow);

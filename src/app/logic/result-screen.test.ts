@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createGameFlow,
   endLevel,
+  finishStairs,
   memoryProgressStore,
   startLevel,
   updateFlow,
@@ -28,6 +29,7 @@ function ended(outcome: Outcome, armyLeft: number, level = 0): GameFlow {
   startLevel(flow);
   endLevel(flow, outcome, armyLeft);
   updateFlow(flow, 1, true);
+  finishStairs(flow);
   expect(flow.phase).toBe('result');
   return flow;
 }

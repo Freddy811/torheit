@@ -16,6 +16,7 @@ import type { Stage } from '../../app/render/stage.ts';
 import { createLevelRun, stepLevel, type LevelRun } from './logic/level-run.ts';
 import type { Level } from './logic/level-format.ts';
 import { RUNNER_CONFIG } from './logic/runner-config.ts';
+import { reachedStep } from './logic/stairs.ts';
 import { lateralLimit } from './logic/track.ts';
 import { CameraRig } from './render/camera-rig.ts';
 import { LevelScene } from './render/level-scene.ts';
@@ -49,6 +50,7 @@ export class Runner {
   private readonly steering: SteeringState = { x: 0, targetX: 0 };
   private readonly squeeze = createEdgeSqueeze(); // looks only (#96)
   private readonly trail = createArmyTrail(); // looks only (#102)
+  private bestArmy: number | undefined;
   private time = 0;
   /** Steering runs inside the logic steps (#113), so its inertia is the same at any frame rate. */
   private readonly steer = (dt: number): number => {
@@ -112,6 +114,16 @@ export class Runner {
     return this.scene.settled();
   }
 
+  /** The multiplier of the bonus stairs for the army left after a victory (#33). */
+  stairsMultiplier(): number {
+    return reachedStep(this.level.army.count, this.bestArmy).multiplier;
+  }
+
+  /** True once the army has climbed the bonus stairs. They are not drawn yet (#34), so there is nothing to wait for. */
+  stairsDone(): boolean {
+    return true;
+  }
+
   /** Places everything for this frame, camera included, between the last two logic steps (`level.shown`). Call once after `step`. */
   draw(dt: number): void {
     const { level, scene, army, labels, camera, squeeze, time } = this;
@@ -130,6 +142,7 @@ export class Runner {
 
   private createLevel(index: number): LevelRun {
     const data = this.options.levels[index]!;
+    this.bestArmy = data.bestArmy;
     return createLevelRun(
       data.track,
       this.options.startArmy ?? data.startArmy,

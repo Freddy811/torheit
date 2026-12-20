@@ -7,6 +7,7 @@ import {
   createGameFlow,
   endLevel,
   enterFinale,
+  finishStairs,
   gameDt,
   memoryProgressStore,
   nextLevel,
@@ -26,7 +27,10 @@ const DT = 1 / 60;
 
 /** Runs frames of settled screen until the result shows (or gives up). */
 function settle(flow: GameFlow, seconds = RESULT_DELAY + 0.1): void {
-  for (let t = 0; t < seconds && flow.phase !== 'result'; t += DT) updateFlow(flow, DT, true);
+  for (let t = 0; t < seconds && flow.phase !== 'result'; t += DT) {
+    updateFlow(flow, DT, true);
+    finishStairs(flow);
+  }
 }
 
 function fakeStorage(initial: Record<string, string> = {}): KeyValueStorage & { data: Record<string, string> } {
@@ -113,7 +117,7 @@ describe('end of a level → result', () => {
     updateFlow(flow, RESULT_DELAY / 2, true);
     expect(flow.phase).toBe('finale');
     expect(updateFlow(flow, RESULT_DELAY / 2, true)).toBe(true);
-    expect(flow.phase).toBe('result');
+    expect(flow.phase).toBe('stairs');
   });
 
   it('a defeat during the run goes to the result as well', () => {
@@ -141,6 +145,63 @@ describe('end of a level → result', () => {
     startLevel(flow);
     expect(updateFlow(flow, 10, true)).toBe(false);
     expect(flow.phase).toBe('run');
+  });
+});
+
+describe('bonus stairs (#33)', () => {
+  const won = (multiplier?: number): GameFlow => {
+    const flow = createGameFlow(3, memoryProgressStore());
+    startLevel(flow);
+    enterFinale(flow);
+    endLevel(flow, 'victory', 42, multiplier);
+    return flow;
+  };
+  const onStairs = (): GameFlow => {
+    const flow = won(4);
+    updateFlow(flow, RESULT_DELAY, true);
+    return flow;
+  };
+
+  it('come between the finale and the result, for as long as the caller needs', () => {
+    const flow = won(4);
+    expect(finishStairs(flow)).toBe(false); // the last effects are still playing
+    updateFlow(flow, RESULT_DELAY, true);
+    expect(flow.phase).toBe('stairs');
+    expect(updateFlow(flow, 10, true)).toBe(false);
+    expect(flow.phase).toBe('stairs');
+    expect(finishStairs(flow)).toBe(true);
+    expect(flow.phase).toBe('result');
+    expect(finishStairs(flow)).toBe(false);
+  });
+
+  it('give the multiplier, from the victory until the level is left', () => {
+    const flow = won(4);
+    expect(flow.multiplier).toBe(4);
+    settle(flow);
+    expect(flow).toMatchObject({ phase: 'result', multiplier: 4, armyLeft: 42 });
+    nextLevel(flow);
+    expect(flow.multiplier).toBe(0);
+    expect(won().multiplier).toBe(1); // a mode without a rule
+  });
+
+  it('are skipped after a defeat, which multiplies nothing', () => {
+    const flow = createGameFlow(3, memoryProgressStore());
+    startLevel(flow);
+    endLevel(flow, 'defeat', 0, 3);
+    expect(flow.multiplier).toBe(0);
+    updateFlow(flow, RESULT_DELAY, true);
+    expect(flow.phase).toBe('result');
+  });
+
+  it('can be paused and left for the menu, which offers the next level', () => {
+    const flow = onStairs();
+    expect(pause(flow)).toBe(true);
+    expect(finishStairs(flow)).toBe(false);
+    resume(flow);
+    expect(flow.phase).toBe('stairs');
+    pause(flow);
+    toMenu(flow);
+    expect(flow).toMatchObject({ phase: 'menu', level: 1, multiplier: 0 });
   });
 });
 

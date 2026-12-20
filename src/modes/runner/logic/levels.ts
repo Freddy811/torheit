@@ -29,6 +29,7 @@
  * range 3 s ahead of the army.
  */
 
+import BEST_ARMIES from './best-armies.json';
 import { GENERATED_LEVELS } from './generated-levels.ts';
 import { loadLevel, type Level, type LevelData } from './level-format.ts';
 import { MG, add, charge, div, lastCharge, mul, planLevel as level, soldiers, sub, waves } from './level-plan.ts';
@@ -133,5 +134,13 @@ export const LEVEL_DATA: readonly LevelData[] = [
   ]),
 ];
 
-/** The loaded levels, in play order: the hand-built ones, then 11 to 20 from the generator. */
-export const LEVELS: readonly Level[] = [...LEVEL_DATA, ...GENERATED_LEVELS.map(({ data }) => data)].map((data, i) => loadLevel(data, i));
+/**
+ * The loaded levels, in play order: the hand-built ones, then 11 to 20 from the
+ * generator. `bestArmy` is stored, as the level checker is too slow for the
+ * game: after a change to a level or the game rules `npm run levels` writes
+ * best-armies.json anew; levels.test.ts fails as long as it is out of date.
+ */
+export const LEVELS: readonly Level[] = [...LEVEL_DATA, ...GENERATED_LEVELS.map(({ data }) => data)].map((data, i) => ({
+  ...loadLevel(data, i),
+  bestArmy: BEST_ARMIES[i]!,
+}));

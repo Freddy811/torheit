@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGameFlow, endLevel, enterFinale, memoryProgressStore, pause, startLevel, updateFlow } from './game-flow.ts';
+import { createGameFlow, endLevel, enterFinale, finishStairs, memoryProgressStore, pause, startLevel, updateFlow } from './game-flow.ts';
 import { hudState } from './hud.ts';
 
 describe('hudState', () => {
@@ -28,6 +28,8 @@ describe('hudState', () => {
     startLevel(flow);
     endLevel(flow, 'victory', 3);
     updateFlow(flow, 5, true);
+    expect(hudState(flow)).toEqual({ level: 'Level 1', pauseButton: true }); // on the bonus stairs
+    finishStairs(flow);
     expect(flow.phase).toBe('result');
     expect(hudState(flow)).toEqual({ level: null, pauseButton: false });
   });

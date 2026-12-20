@@ -33,6 +33,21 @@ Ablauf eines Levels:
 5. **Bonus-Treppe:** Überlebende Soldaten laufen eine Treppe mit Multiplikatoren hoch (×1 bis ×5). Je höher sie kommen, desto mehr Münzen gibt es.
 6. **Ergebnis:** Münzen, Sterne (1–3 nach Restarmee) und der Weg zum Upgrade-Shop.
 
+Für die Bonus-Treppe gilt (#33):
+
+- Maßstab ist die Restarmee, die auf dem besten Weg des Levels übrig bleibt. Feste Soldatenzahlen wären in jedem Level anders schwer.
+
+| Stufe | Restarmee, gemessen am besten Weg |
+| --- | --- |
+| ×1 | jeder Sieg |
+| ×2 | ab 10 % |
+| ×3 | ab 20 % |
+| ×4 | ab 40 % |
+| ×5 | ab 80 % |
+
+- Die Schwellen verdoppeln sich, weil ein falsches Tor meist einen Faktor kostet. So kommen alle Stufen vor, und ab Level 4 erreicht ×5 fast nur, wer den besten Weg nimmt.
+- Der Maßstab ist pro Level fest und wächst nicht mit der Startarmee. Upgrades machen ×5 also leichter, das ist gewollt.
+
 *Diagram: Jeder Sieg macht die nächste Startarmee stärker (Core Loop · ein Level bis zum nächsten)*
 
 Oben läuft das Level selbst, unten die Belohnung. Der Shop schließt den Kreis, weil er die Startarmee des nächsten Levels vergrößert.

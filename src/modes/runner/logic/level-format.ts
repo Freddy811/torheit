@@ -159,6 +159,8 @@ export interface Level {
   readonly startArmy: number;
   readonly track: Track;
   readonly boss: BossConfig;
+  /** Soldiers left on the best route without upgrades, the measure of the bonus stairs (stairs.ts). Only `LEVELS` have it. */
+  readonly bestArmy?: number;
 }
 
 /** Thrown by `loadLevel`; `problems` lists every problem found, one per entry. */

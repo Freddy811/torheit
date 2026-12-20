@@ -10,16 +10,21 @@
  *                          │                    │
  *                          └──── endLevel ──────┘   (outcome known in the logic)
  *                                   │ updateFlow: once the screen has caught up
- *                                   ▼
- *                                result ──nextLevel──▶ start (next level after a
- *                                                      victory, same after a defeat)
- *   run / finale ◀──pause / resume──▶ paused ──toMenu──▶ menu
+ *                                   ├── victory ──▶ stairs ──finishStairs──┐
+ *                                   └── defeat ──▶ result ◀────────────────┘
  *
- * Between `endLevel` and `result` the phase stays `run` or `finale`: the logic
+ *   result ──nextLevel──▶ start (next level after a victory, same after a defeat)
+ *   run / finale / stairs ◀──pause / resume──▶ paused ──toMenu──▶ menu
+ *
+ * Between `endLevel` and `stairs` or `result` the phase stays `run` or `finale`: the logic
  * already knows the outcome, but the player still sees the last shots land, a
  * contact fight play out or a "−N" rise. The caller reports each frame
- * whether the screen has settled; the result comes `RESULT_DELAY` seconds of
+ * whether the screen has settled; the next phase comes `RESULT_DELAY` seconds of
  * settled screen later.
+ *
+ * `stairs` is the bonus stairs after a victory (#33). The step reached, the
+ * coin multiplier, is known from `endLevel` on; the phase is only there to show
+ * the climb, and ends when the caller says so.
  *
  * Progress (the level to play next) goes through a small `ProgressStore`;
  * `storageProgressStore` puts it into localStorage (GDD "Technik": Speicherstand).
@@ -28,13 +33,13 @@
  * current phase are ignored and return false.
  */
 
-export type Phase = 'menu' | 'confirmReset' | 'start' | 'run' | 'finale' | 'paused' | 'result';
+export type Phase = 'menu' | 'confirmReset' | 'start' | 'run' | 'finale' | 'stairs' | 'paused' | 'result';
 export type Outcome = 'victory' | 'defeat';
 
 /** GDD: the army starts with the size from the upgrades, at first 1 soldier. */
 export const START_ARMY = 1;
 
-/** Seconds of settled screen between the end of a level and its result. */
+/** Seconds of settled screen between the end of a level and the bonus stairs (victory) or the result (defeat). */
 export const RESULT_DELAY = 0.8;
 
 /** Where the reached level is kept between visits. */
@@ -65,10 +70,12 @@ export interface GameFlow {
   outcome: Outcome | null;
   /** Soldiers left when the level ended. */
   armyLeft: number;
+  /** Coin multiplier from the bonus stairs, set by a victory; 0 after a defeat and while the level is open. */
+  multiplier: number;
   /** Seconds the ended level has been settled on screen. */
   settled: number;
   /** Phase to return to from `paused`. */
-  resumePhase: 'run' | 'finale';
+  resumePhase: 'run' | 'finale' | 'stairs';
   readonly store: ProgressStore;
 }
 
@@ -91,6 +98,7 @@ export function createGameFlow(levelCount: number, store: ProgressStore, startAr
     startArmy,
     outcome: null,
     armyLeft: 0,
+    multiplier: 0,
     settled: 0,
     resumePhase: 'run',
     store,
@@ -103,6 +111,7 @@ export function startLevel(flow: GameFlow): boolean {
   flow.phase = 'run';
   flow.outcome = null;
   flow.armyLeft = flow.startArmy;
+  flow.multiplier = 0;
   flow.settled = 0;
   return true;
 }
@@ -118,11 +127,14 @@ export function enterFinale(flow: GameFlow): boolean {
  * The logic decided the level (boss down, or army at 0). The phase stays
  * until the screen has caught up (`updateFlow`). A victory saves the next
  * level right away, so a reload during the last effects keeps it.
+ * `multiplier`: the step of the bonus stairs `armyLeft` is enough for; the mode
+ * knows the rule.
  */
-export function endLevel(flow: GameFlow, outcome: Outcome, armyLeft: number): boolean {
+export function endLevel(flow: GameFlow, outcome: Outcome, armyLeft: number, multiplier = 1): boolean {
   if ((flow.phase !== 'run' && flow.phase !== 'finale') || flow.outcome !== null) return false;
   flow.outcome = outcome;
   flow.armyLeft = Math.max(0, armyLeft);
+  flow.multiplier = outcome === 'victory' ? multiplier : 0;
   flow.settled = 0;
   if (outcome === 'victory') {
     flow.store.save(flow.level + 1); // past the last level: all done (createGameFlow)
@@ -134,19 +146,27 @@ export function endLevel(flow: GameFlow, outcome: Outcome, armyLeft: number): bo
 /**
  * Call every frame while not paused. `screenSettled` says whether the last
  * effects have played out; once they have for `RESULT_DELAY` seconds, an
- * ended level moves on to the result. Returns true on that transition.
+ * ended level moves on: to the bonus stairs after a victory, to the result
+ * after a defeat. Returns true on that transition.
  */
 export function updateFlow(flow: GameFlow, dt: number, screenSettled: boolean): boolean {
   if ((flow.phase !== 'run' && flow.phase !== 'finale') || flow.outcome === null) return false;
   flow.settled = screenSettled ? flow.settled + Math.max(0, dt) : 0;
   if (flow.settled < RESULT_DELAY) return false;
+  flow.phase = flow.outcome === 'victory' ? 'stairs' : 'result';
+  return true;
+}
+
+/** stairs → result: the army stands on its step. */
+export function finishStairs(flow: GameFlow): boolean {
+  if (flow.phase !== 'stairs') return false;
   flow.phase = 'result';
   return true;
 }
 
-/** run / finale → paused. */
+/** run / finale / stairs → paused. */
 export function pause(flow: GameFlow): boolean {
-  if (flow.phase !== 'run' && flow.phase !== 'finale') return false;
+  if (flow.phase !== 'run' && flow.phase !== 'finale' && flow.phase !== 'stairs') return false;
   flow.resumePhase = flow.phase;
   flow.phase = 'paused';
   return true;
@@ -159,14 +179,14 @@ export function resume(flow: GameFlow): boolean {
   return true;
 }
 
-/** Esc / P: pause a run or finale, resume a pause. False when neither applies. */
+/** Esc / P: pause a run, finale or stairs, resume a pause. False when neither applies. */
 export function togglePause(flow: GameFlow): boolean {
   return pause(flow) || resume(flow);
 }
 
 /**
  * paused → menu: gives up the run, the level has to be built anew. If it was
- * already won (paused during the last effects), the menu offers the next one,
+ * already won (paused during the last effects or on the stairs), the menu offers the next one,
  * which is what has been saved.
  */
 export function toMenu(flow: GameFlow): boolean {
@@ -224,6 +244,7 @@ function leaveLevel(flow: GameFlow, phase: 'start' | 'menu'): void {
   if (flow.outcome === 'victory') flow.level = (flow.level + 1) % flow.levelCount;
   flow.phase = phase;
   flow.outcome = null;
+  flow.multiplier = 0;
   flow.settled = 0;
 }
 
