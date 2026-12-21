@@ -196,3 +196,33 @@ describe('the look at the boss (#110)', () => {
     });
   }
 });
+
+describe('the bonus stairs (#34)', () => {
+  /** Swings over from an army of `count` and calls `each` with the camera after every frame. */
+  const show = (count: number, seconds: number) => {
+    const camera = new THREE.PerspectiveCamera(50, 9 / 16, 0.1, 200);
+    const rig = new CameraRig(camera, null, FORMATION_SPACING, count);
+    rig.update(1 / 60, count, 0, -300);
+    rig.showStairs(2.25, -320);
+    for (let t = 0; t < seconds; t += 1 / 60) rig.update(1 / 60, count, 0, -300);
+    camera.updateMatrixWorld();
+    return { rig, camera };
+  };
+
+  it.each([1, 6000])('shows all steps, however big the army was (%i)', (count) => {
+    const { camera } = show(count, 1);
+    // The stairs are 10.4 wide, 20 deep and 4.5 high.
+    for (const [x, y, z] of [[5.2, 0.9, -310], [-5.2, 0.9, -310], [5.2, 4.5, -330], [-5.2, 7.5, -330]] as const) {
+      const p = new THREE.Vector3(x, y, z).project(camera);
+      expect(Math.abs(p.x)).toBeLessThan(1);
+      expect(Math.abs(p.y)).toBeLessThan(0.85);
+    }
+  });
+
+  it('are forgotten on a level change', () => {
+    const { rig, camera } = show(1, 1);
+    rig.cancelSweep();
+    rig.update(0, 1, 0, 0);
+    expect(camera.position.z).toBeCloseTo(BASE_BACK * rig.zoom);
+  });
+});

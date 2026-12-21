@@ -51,6 +51,19 @@ export interface ArmyObstacles {
   readonly time: number;
 }
 
+/** Ground that is not flat, with little room (the bonus stairs, #34). */
+export interface ArmyGround {
+  /** Height of the ground at scene position `z`. */
+  heightAt(z: number): number;
+  /** The formation is packed into this room … */
+  readonly halfWidth: number;
+  readonly halfLength: number;
+  /** … by this much: 0 not at all, 1 wholly. */
+  readonly fit: number;
+  /** The soldier at scene position (x, z) leaves the army here. Nobody falls. */
+  leave(x: number, z: number): void;
+}
+
 const NO_SQUEEZE: Readonly<EdgeSqueeze> = createEdgeSqueeze();
 const NO_TRAIL: Readonly<ArmyTrail> = createArmyTrail();
 
@@ -135,6 +148,7 @@ export class ArmyView {
    * `edge`: no figure is drawn further sideways than ±edge on the track.
    * `falling`: shows the soldiers lost since the last call falling over.
    * `obstacles`: those of them who fell at an obstacle.
+   * `ground`: what the army stands on, if not the flat bridge; soldiers lost there stay behind.
    */
   update(
     armySize: number,
@@ -147,6 +161,7 @@ export class ArmyView {
     edge = Infinity,
     falling?: FallingView,
     obstacles?: ArmyObstacles,
+    ground?: ArmyGround,
   ): void {
     const n = visibleFigures(armySize);
     const { stumble, stumblePose } = this;
@@ -172,9 +187,10 @@ export class ArmyView {
     this.size = armySize;
     for (; falls > 0; falls--) {
       let j: number;
-      do j = pickFront(this.posZ, this.shown, this.random);
+      do j = ground ? Math.floor(this.random() * this.shown) : pickFront(this.posZ, this.shown, this.random);
       while (this.gone[j]);
-      this.fall(j, falling);
+      if (ground) ground.leave(this.drawnX(j), this.drawnZ(j));
+      else this.fall(j, falling);
       if (passing) this.leaveGap(j);
       else stumble.figure = closeGap(this.posX, this.posZ, this.shown--, j, stumble.figure);
     }
@@ -205,6 +221,7 @@ export class ArmyView {
     this.halfWidth += (ARMY_FORMATION.halfWidth(size) - this.halfWidth) * t;
     this.halfLength += (ARMY_FORMATION.halfLength(size) - this.halfLength) * t;
     squeezeShape(squeeze, this.halfWidth, this.shape);
+    if (ground) this.fitInto(ground);
     const { width, length, shiftX } = this.shape;
     const tail = tailOffset(trail, this.halfLength);
     let drawn = 0;
@@ -228,6 +245,7 @@ export class ArmyView {
         lean += stumblePose.lean;
         roll = roll * stumblePose.bob + stumblePose.roll;
       }
+      if (ground) y += ground.heightAt(figureZ);
       this.dummy.position.set(Math.max(-edge, Math.min(edge, figureX)), y, figureZ);
       this.dummy.rotation.set(-lean, 0, roll);
       this.dummy.updateMatrix();
@@ -235,6 +253,15 @@ export class ArmyView {
     }
     this.mesh.count = drawn;
     this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Packs the formation into the room there is: shorter, and wider as far as that goes. */
+  private fitInto(ground: ArmyGround): void {
+    if (this.halfLength <= ground.halfLength) return;
+    const length = ground.halfLength / this.halfLength;
+    const width = Math.max(1, Math.min(1 / length, ground.halfWidth / this.halfWidth));
+    this.shape.length *= 1 + (length - 1) * ground.fit;
+    this.shape.width *= 1 + (width - 1) * ground.fit;
   }
 
   /**

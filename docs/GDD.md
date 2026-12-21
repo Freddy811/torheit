@@ -45,6 +45,7 @@ Für die Bonus-Treppe gilt (#33):
 | ×4 | ab 40 % |
 | ×5 | ab 80 % |
 
+- So sieht es aus (#34): Nach dem Sieg wächst die Treppe an der Stelle des Bosses aus der Brücke, die Kamera zeigt sie ganz. Für jede Stufe bleiben die Soldaten, die sie kostet, auf der Stufe davor stehen und jubeln. Reicht der Rest nicht für die nächste Stufe, endet der Lauf, die erreichte Stufe leuchtet auf. Das dauert knapp 2 Sekunden bei ×1 und unter 4 Sekunden bei ×5.
 - Die Schwellen verdoppeln sich, weil ein falsches Tor meist einen Faktor kostet. So kommen alle Stufen vor, und ab Level 4 erreicht ×5 fast nur, wer den besten Weg nimmt.
 - Der Maßstab ist pro Level fest und wächst nicht mit der Startarmee. Upgrades machen ×5 also leichter, das ist gewollt.
 

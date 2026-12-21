@@ -13,13 +13,18 @@ import type { WeaponId } from '../../core/logic/weapons.ts';
 import { ARMY_FORMATION, ArmyView, FORMATION_SPACING } from '../../core/render/army-view.ts';
 import { NumberLabels } from '../../core/render/number-label.ts';
 import type { Stage } from '../../app/render/stage.ts';
+import { STEP_DEPTH, STEP_HEIGHT, climbDone, climbPose, createClimb, createClimbPose, stepClimb, type Climb } from './logic/climb.ts';
 import { createLevelRun, stepLevel, type LevelRun } from './logic/level-run.ts';
 import type { Level } from './logic/level-format.ts';
 import { RUNNER_CONFIG } from './logic/runner-config.ts';
-import { reachedStep } from './logic/stairs.ts';
+import { STAIRS, reachedStep } from './logic/stairs.ts';
 import { lateralLimit } from './logic/track.ts';
 import { CameraRig } from './render/camera-rig.ts';
 import { LevelScene } from './render/level-scene.ts';
+import { StairsView } from './render/stairs-view.ts';
+
+/** The beaten boss is gone after 1/n of the way to the bonus stairs. */
+const BOSS_SHRINK = 5;
 
 export interface RunnerOptions {
   /** The levels to play, in order. */
@@ -51,6 +56,10 @@ export class Runner {
   private readonly squeeze = createEdgeSqueeze(); // looks only (#96)
   private readonly trail = createArmyTrail(); // looks only (#102)
   private bestArmy: number | undefined;
+  /** The climb up the bonus stairs (#34), from a victory until the next level. */
+  private climb: Climb | null = null;
+  private readonly climbPose = createClimbPose();
+  private readonly stairs = new StairsView();
   private time = 0;
   /** Steering runs inside the logic steps (#113), so its inertia is the same at any frame rate. */
   private readonly steer = (dt: number): number => {
@@ -65,7 +74,7 @@ export class Runner {
     private readonly options: RunnerOptions,
   ) {
     this.army = new ArmyView(options.stumblePause);
-    stage.scene.add(this.army.mesh, this.labels.mesh);
+    stage.scene.add(this.army.mesh, this.labels.mesh, this.stairs.group);
     this.level = this.createLevel(levelIndex);
     this.scene = new LevelScene(this.level, this.labels);
     stage.scene.add(this.scene.group);
@@ -85,6 +94,8 @@ export class Runner {
     resetArmyTrail(this.trail);
     this.army.reset();
     this.camera.cancelSweep();
+    this.climb = null;
+    this.stairs.reset();
   }
 
   /**
@@ -119,23 +130,42 @@ export class Runner {
     return reachedStep(this.level.army.count, this.bestArmy).multiplier;
   }
 
-  /** True once the army has climbed the bonus stairs. They are not drawn yet (#34), so there is nothing to wait for. */
+  /** The army climbs the bonus stairs. Call every frame after a victory until `stairsDone`. */
+  climbStairs(dt: number): void {
+    if (!this.climb) {
+      const { army, shown } = this.level;
+      this.climb = createClimb(army.count, this.bestArmy, shown.army.x, shown.army.distance);
+      this.stairs.start(this.climb);
+      this.camera.showStairs((STAIRS.length / 2) * STEP_HEIGHT, -this.climb.base - (STAIRS.length / 2) * STEP_DEPTH);
+    }
+    stepClimb(this.climb, dt);
+  }
+
+  /** True once the army has stood on its step for a moment. */
   stairsDone(): boolean {
-    return true;
+    return this.climb !== null && climbDone(this.climb);
   }
 
   /** Places everything for this frame, camera included, between the last two logic steps (`level.shown`). Call once after `step`. */
   draw(dt: number): void {
     const { level, scene, army, labels, camera, squeeze, time } = this;
     // Logic runs forward along +distance; the scene runs towards −z.
-    const { x: armyX, distance } = level.shown.army;
+    const climb = this.climb ? climbPose(this.climb, this.climbPose) : null;
+    const { x: armyX, distance } = climb ?? level.shown.army;
     const armyZ = -distance;
-    const shownCount = scene.shownCount(); // crate bonus shows with the burst
+    const shownCount = climb?.count ?? scene.shownCount(); // crate bonus shows with the burst
+    const ground = climb ? this.stairs : undefined;
+    const edge = climb ? Infinity : lateralLimit(level.track, RUNNER_CONFIG.margin);
+    if (climb) scene.bossView.size = Math.max(0, 1 - climb.approach * BOSS_SHRINK);
     labels.begin(); // crates, enemies and the finale target add their numbers
     scene.update(dt, time, camera.zoom, squeeze);
-    army.update(shownCount, armyX, armyZ, time, dt, squeeze, this.trail, lateralLimit(level.track, RUNNER_CONFIG.margin), scene.falling, scene.armyObstacles);
+    ground?.update(labels);
+    army.update(shownCount, armyX, armyZ, time, dt, squeeze, this.trail, edge, scene.falling, scene.armyObstacles, ground);
+    ground?.updateStaying(time);
     scene.falling.update(dt); // both sides have reported who fell
-    if (shownCount > 0) labels.add(String(shownCount), armyX + army.shiftX, 1.7 * camera.zoom, armyZ, 0.9 * camera.zoom);
+    // On the stairs the army takes up less room, so its number comes down to it.
+    const labelY = ground ? ground.heightAt(armyZ) + (1.7 - 0.6 * ground.fit) * camera.zoom : 1.7 * camera.zoom;
+    if (shownCount > 0) labels.add(String(shownCount), armyX + army.shiftX, labelY, armyZ, 0.9 * camera.zoom);
     camera.update(dt, level.army.count, armyX, armyZ);
     labels.end(this.stage.camera);
   }
