@@ -308,3 +308,23 @@ describe('shooting gates as targets', () => {
     expect(selectTarget(f, 79, 30, RIGHT)).toBeNull();
   });
 });
+
+describe('shooting at a gliding gate (#25)', () => {
+  const row = {
+    distance: 20, gate: { op: 'shoot', value: -5, max: 100 }, x: 0, width: 3.5, amplitude: 1.75, period: 6, phase: 0, // prettier-ignore
+  } as const;
+
+  it('hits it only while the centre of the army is in front of it', () => {
+    const field = { crates: [], enemies: [], gates: createGateRun({ count: 1 }, [row]).shooting, time: 1.5 };
+    const armament = createArmament('pistol');
+    const army = { count: 10, distance: 0, x: 1 };
+    stepShooting(armament, army, field, 1);
+    expect(field.gates[0]!.gate.value).toBe(5);
+    field.time = 4.5; // on the other side
+    expect(stepShooting(armament, army, field, 1)).toEqual([]);
+    expect(field.gates[0]!.gate.value).toBe(5);
+    army.x = -1;
+    stepShooting(armament, army, field, 1);
+    expect(field.gates[0]!.gate.value).toBe(15);
+  });
+});

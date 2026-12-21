@@ -85,7 +85,7 @@ Tore stehen meist paarweise nebeneinander, die Armee passt nur durch eins. Der E
 | ×N (blau) | Multipliziert | 12 durch ×3 → 36 |
 | ÷N (rot) | Teilt, abgerundet | 12 durch ÷4 → 3 |
 | Schießtor | Startet negativ, jeder Treffer erhöht den Wert um 1, bis zum Maximum des Tors | Startet bei −30, nach 45 Treffern +15 |
-| Wandertor | Gleitet seitlich hin und her | Wie +N oder ×N, nur schwerer zu treffen |
+| Wandertor | Ein einzelnes Tor, gleitet seitlich hin und her | Wie jedes andere Tor, nur schwerer zu treffen oder zu verfehlen |
 | Waffentor | Wechselt die Waffe statt der Anzahl, violett mit dem Namen der Waffe | „SCHROT“, „RAKETE“ |
 
 Schießtore sind das Markenzeichen der Ads: Wer genügend Feuerkraft hat, macht ein schlechtes Tor zum guten. Die Farbe wechselt live von Rot zu Blau, sobald der Wert positiv wird. Für sie gilt (#23):
@@ -102,6 +102,16 @@ Schießtore sind das Markenzeichen der Ads: Wer genügend Feuerkraft hat, macht 
 Die Zahl eines Tors ist nie breiter als das Tor (#129).
 
 Ein Waffentor (#26) ändert die Armee nicht, sondern gibt allen Soldaten ab sofort seine Waffe. Es ist violett, weil es weder gut noch schlecht ist, und trägt statt einer Zahl das Symbol der Waffe (#28) und darunter ihren Kurznamen: PISTOLE, MG, SCHROT, RAKETE oder LASER. Meist steht es neben einem anderen Waffentor oder einem normalen Tor: Der Spieler wählt dann zwischen zwei Waffen oder zwischen Waffe und Soldaten.
+
+Für Wandertore gilt (#25):
+
+- Ein Wandertor steht allein und ersetzt in seinem Abschnitt das Torpaar. Es ist halb so breit wie die Brücke, daneben ist frei.
+- Wie überall zählt nur die Mitte der Armee. Geht sie am Tor vorbei, passiert nichts, auch wenn der Rand der Armee es streift. Das Tor bleibt dann stehen und gleitet weiter. Ein gutes Tor will man treffen, ein schlechtes verfehlen.
+- Es braucht 3 Sekunden von einer Seite zur anderen und ist an den Rändern langsamer. Bei 6 Sekunden zwischen zwei Toren sieht der Spieler es einmal hin- und zurückgleiten. Wo es beim Durchlaufen sein wird, ist nicht markiert.
+- Jede Armee hat die Wahl: Auch die breiteste muss das Tor treffen und verfehlen können. Sie kann ihre Mitte nur gut 1 nach links und rechts schieben, deshalb steht das Tor beim Durchlaufen nie in der Mitte der Brücke, sondern mindestens 0,8 daneben. Das Level-Format prüft das.
+- Die Armee läuft immer gleich schnell und trifft ein Wandertor deshalb immer an derselben Stelle seines Wegs. Wo das ist, legt das Level fest, nicht der Zufall.
+- Jedes Tor kann gleiten, auch Schießtore und Waffentore. Ein gleitendes Schießtor bekommt nur Treffer, solange die Mitte der Armee davor ist, sonst gehen die Schüsse auf das nächste Ziel. Wer ihm folgt, bekommt alle Treffer.
+- Zu erkennen ist es an zwei Pfeilen über dem Tor und an einer dunklen Schiene quer über die Brücke. Bei einem Schießtor steht das Fadenkreuz zwischen den Pfeilen.
 
 ### Waffenkisten
 
@@ -206,6 +216,7 @@ Für den Prüfer gilt (#38):
 
 - Er spielt jeden Weg mit der echten Spiellogik durch, samt Kisten, Horden und Boss, und rechnet nichts vereinfacht. Was er für schaffbar hält, ist im Spiel schaffbar.
 - Angenommen wird nur, wie der Spieler lenkt: Er wechselt gleich nach einem Tor auf die Seite des nächsten und bleibt dort. Schießtore bekommen so alle Treffer, die möglich sind.
+- Bei einem Wandertor probiert er beides: hindurch und vorbei. Für den Weg hindurch bleibt er die ganze Zeit vor dem Tor, für den Weg vorbei läuft er auf der Seite, die beim Durchlaufen frei ist (#25).
 - Ein späterer Seitenwechsel lässt sich einstellen. Er kostet nur vor Schießtoren etwas, und zwar ab etwa 3 Sekunden vor dem Tor.
 - Hindernissen weicht er eine halbe Sekunde vorher aus und kehrt danach zurück. In der letzten halben Sekunde vor einem Tor geht das Tor vor: Ist es von der freien Seite aus nicht zu erreichen, läuft er durch das Hindernis und verliert Soldaten (#31).
 - Tricks wie das Ausweichen vor einer Kiste zwischen zwei Toren probiert er nicht.
@@ -220,7 +231,7 @@ Für den Generator gilt (#39):
 
 ### Aufbau einer Strecke
 
-- 3 bis 6 Abschnitte, jeder mit einem Torpaar, optional Kiste, Gegnergruppe oder Hindernis.
+- 3 bis 6 Abschnitte, jeder mit einem Torpaar oder einem Wandertor, optional Kiste, Gegnergruppe oder Hindernis.
 - Danach das Finale mit Boss oder Basis, dann die Bonus-Treppe.
 - Jedes 10. Level ist ein handgebautes Boss-Level mit eigenem Gegnertyp. Bis Level 20 eins hat (#47), kommt es aus dem Generator.
 
@@ -365,7 +376,7 @@ Das MVP ist erreicht, wenn 10 Level von Anfang bis Ende spielbar sind und sich e
 
 ### Phase 2: Spieltiefe
 
-- [ ] Schießtore und Wandertore
+- [x] Schießtore und Wandertore
 - [ ] Alle 5 Waffen, Panzer und Hubschrauber
 - [ ] Hindernisse
 - [ ] Bonus-Treppe, Münzen und Upgrade-Shop

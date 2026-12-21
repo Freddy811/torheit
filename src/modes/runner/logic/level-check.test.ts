@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { GateSide } from '../../../core/logic/gate-pairs.ts';
+import type { GateWay } from '../../../core/logic/gate-pairs.ts';
 import type { Gate } from '../../../core/logic/gates.ts';
 import { ARMY_MAX_HALF_WIDTH } from '../../../core/render/army-view.ts';
 import { GATES_LEVEL } from './gates-level.ts';
@@ -30,7 +30,7 @@ const SUMS: readonly SectionData[] = [
   { gates: { left: mul(3), right: add(5) } },
   { gates: { left: mul(1), right: sub(4) } },
 ];
-const name = (sides: readonly GateSide[]) => sides.map((s) => s[0]).join('');
+const name = (sides: readonly GateWay[]) => sides.map((s) => s[0]).join('');
 
 describe('checkLevel', () => {
   it('finds the best route of a level that can be won', () => {
@@ -194,4 +194,39 @@ describe('checkLevel with upgrades (#36)', () => {
       expect(lost).toEqual([]);
     }
   }, 60_000);
+});
+
+describe('checkLevel: gliding gates (#25)', () => {
+  const same = { gates: { left: mul(1), right: mul(1) } };
+  /** Met after 9 s in the third section, at 1.75 · sin(2π · (1.5 + phase)). */
+  const gliding = (gate: Gate, phase: number, startArmy: number) =>
+    makeLevel(1, [same, same, { gates: { at: 30, gate, phase } }], startArmy);
+  const armies = (level: ReturnType<typeof makeLevel>, switchLead = Infinity) =>
+    checkLevel(level, { switchLead }).routes.map((r) => [r.sides[2], r.outcome, r.army]);
+
+  it('plays through it and past it, with every army and wherever it is', () => {
+    for (const n of [1, 30, 300, 5000]) {
+      for (const phase of [0.1, 0.25, 0.4, 0.6, 0.75, 0.9]) {
+        const routes = armies(gliding(add(7), phase, n + 10), 0.5);
+        expect(routes).toHaveLength(8);
+        for (const [way, outcome, army] of routes) {
+          expect([way, outcome, army], `${n} ${phase}`).toEqual([way, 'victory', way === 'through' ? n + 17 : n + 10]);
+        }
+      }
+    }
+  });
+
+  it('stays in front of a shooting gate and gets all its shots, past it only some', () => {
+    const level = makeLevel(1, [same, same, { gates: { at: 40, gate: { op: 'shoot', value: -200, max: 1000 }, phase: 0.6 } }], 100);
+    const route = checkLevel(level).routes.find((r) => r.sides[2] === 'through')!;
+    expect(route.army).toBeGreaterThanOrEqual(100 + 300 - 200 - 5); // 100 pistols, 3 s in range
+    expect(route.army).toBeLessThanOrEqual(100 + 300 - 200);
+  });
+
+  it('counts every route behind a gliding gate that takes the whole army as lost', () => {
+    const level = makeLevel(1, [{ gates: { gate: sub(5), phase: 0.25 } }, same, same]);
+    const routes = checkLevel(level).routes;
+    expect(routes.filter((r) => r.outcome === 'defeat').map((r) => r.sides[0])).toEqual(Array(4).fill('through'));
+    expect(routes.filter((r) => r.outcome === 'victory').map((r) => r.sides[0])).toEqual(Array(4).fill('past'));
+  });
 });

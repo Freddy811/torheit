@@ -33,7 +33,7 @@ import {
   type EnemyGroup,
 } from '../../../core/logic/enemies.ts';
 import { createBoss, createFinale, stepFinale, type Boss, type BossConfig, type Finale } from './boss.ts';
-import { createGateRun, updateGatePairs, type GateEvent, type GatePair, type GateRunState } from '../../../core/logic/gate-pairs.ts';
+import { createGateRun, updateGatePairs, type GateEvent, type GateRow, type GateRunState } from '../../../core/logic/gate-pairs.ts';
 import { createObstacleState, stepObstacle, type ObstacleState } from '../../../core/logic/obstacles.ts';
 import type { Outcome } from '../../../app/logic/game-flow.ts';
 import {
@@ -129,7 +129,7 @@ export interface ShownLevel {
   readonly army: Army;
   /** Same order as `LevelRun.field.enemies`. */
   readonly enemies: readonly EnemyGroup[];
-  /** Time to draw the obstacles at (`obstacleRect`, `hammerLift`). */
+  /** Time to draw the obstacles (`obstacleRect`, `hammerLift`) and gliding gates (`glideX`) at. */
   time: number;
   /** Seconds the picture is behind the last logic step, in [0, LOGIC_STEP]. */
   lag: number;
@@ -140,7 +140,8 @@ export interface LevelRun {
   readonly run: TrackRun;
   /** The army: its `count` is the one army size of the level. */
   readonly army: Army;
-  readonly gatePairs: readonly GatePair[];
+  /** Gate pairs and gliding gates. */
+  readonly gatePairs: readonly GateRow[];
   readonly gates: GateRunState;
   readonly field: Battlefield;
   readonly obstacles: readonly ObstacleState[];
@@ -158,7 +159,7 @@ export interface LevelRun {
   readonly fought: Uint8Array;
   /** Set once the level is decided; the level stops changing then. */
   outcome: Outcome | null;
-  /** Logic steps played. The obstacles' clock: time = steps · LOGIC_STEP, without adding up rounding errors. */
+  /** Logic steps played. The clock of obstacles and gliding gates: time = steps · LOGIC_STEP, without adding up rounding errors. */
   steps: number;
   /** Game time not yet played, in [0, LOGIC_STEP). Belongs to the level, so a new level never inherits any. */
   rest: number;
@@ -210,6 +211,7 @@ export function createLevelRun(
       crates: trackCrates(track).map(createCrateState),
       enemies: enemies.map(createEnemyGroup),
       gates: gates.shooting,
+      time: 0,
     },
     obstacles: trackObstacles(track).map(createObstacleState),
     immune: 0,
@@ -294,6 +296,8 @@ function stepOnce(level: LevelRun, dt: number, steerX: number): void {
   const { run, army, field, config, moved } = level;
   const beforeX = army.x;
   level.steps++;
+  const time = level.steps * LOGIC_STEP;
+  field.time = time;
   moved.time = dt;
   steerArmy(run, steerX);
   const before = army.distance;
@@ -306,7 +310,7 @@ function stepOnce(level: LevelRun, dt: number, steerX: number): void {
   }
   moved.distance = army.distance - before;
   moved.x = army.x - beforeX;
-  for (const e of updateGatePairs(level.gatePairs, level.gates, before, army.distance, army.x)) {
+  for (const e of updateGatePairs(level.gatePairs, level.gates, before, army.distance, army.x, undefined, time)) {
     level.gateEvents.push(e);
     // A weapon gate changes the weapon from the next shot on (#26).
     if (e.type === 'gate' && e.gate.op === 'weapon') switchWeapon(level.armament, e.gate.weapon);
@@ -379,7 +383,7 @@ function stepOnce(level: LevelRun, dt: number, steerX: number): void {
   const formation = formationFor(config.spacing, config.maxHalfWidth);
   for (let i = 0; i < level.obstacles.length; i++) {
     if (army.count === 0) break;
-    const lost = stepObstacle(level.obstacles[i]!, army, level.steps * LOGIC_STEP, formation, level.immune);
+    const lost = stepObstacle(level.obstacles[i]!, army, time, formation, level.immune);
     if (lost > 0) addObstacleHit(level.obstacleHits, i, lost);
   }
 

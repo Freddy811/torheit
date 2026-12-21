@@ -5,6 +5,7 @@ import { checkLevel } from './level-check.ts';
 import type { Level } from './level-format.ts';
 import { createRandom } from '../../../core/logic/random.ts';
 import { createLevelRun, stepLevel, type LevelRun } from './level-run.ts';
+import { gateOf, gatePlaces } from '../../../core/logic/gate-pairs.ts';
 import { applyGate, hitShootingGate, type Gate, type GateOp } from '../../../core/logic/gates.ts';
 import { armyWidth } from '../../../core/logic/army.ts';
 import { GROUP_MAX_FIGURES, GROUP_MAX_HALF_WIDTH, groupHalfLength, isWaiting } from '../../../core/logic/enemies.ts';
@@ -159,7 +160,7 @@ function peaks(i: number): number[] {
   const last = trackGatePairs(LEVELS[i]!.track).length - 1;
   const pair = trackGatePairs(LEVELS[i]!.track)[last]!;
   const before = best.beforeGate[last]!;
-  return [...best.beforeGate, applyGate(before, best.sides[last] === 1 ? pair.right : pair.left)];
+  return [...best.beforeGate, applyGate(before, gateOf(pair, best.sides[last] === 1 ? 'right' : 'left'))];
 }
 
 /**
@@ -198,7 +199,7 @@ describe('the 20 levels', () => {
 
   it('follow the difficulty curve (GDD "Schwierigkeitskurve")', () => {
     const ops = (i: number) =>
-      new Set<GateOp>(trackGatePairs(LEVELS[i]!.track).flatMap((p) => [p.left.op, p.right.op]));
+      new Set<GateOp>(trackGatePairs(LEVELS[i]!.track).flatMap((p) => gatePlaces(p).map((place) => gateOf(p, place).op)));
     LEVELS.forEach((level, i) => {
       const crates = trackCrates(level.track);
       const enemies = trackEnemies(level.track);
@@ -374,8 +375,8 @@ describe('the 20 levels', () => {
       for (const trap of traps) {
         const pair = pairs[trap.gate - 1]!;
         const before = best.beforeGate[trap.gate - 1]!;
-        const obvious = trap.obvious === 'left' ? pair.left : pair.right;
-        const other = trap.obvious === 'left' ? pair.right : pair.left;
+        const obvious = gateOf(pair, trap.obvious);
+        const other = gateOf(pair, trap.obvious === 'left' ? 'right' : 'left');
         // The best route walks around the obvious gate …
         expect(best.sides[trap.gate - 1], trap.kind).toBe(trap.obvious === 'left' ? 1 : -1);
         // … because there it gives fewer soldiers.
@@ -395,7 +396,7 @@ function greedyRoute(level: Level): number[] {
     const before = beforeGate[g] ?? 0;
     const pair = pairs[g]!;
     const after = (gate: Gate) => applyGate(before, gate.op === 'shoot' ? hitShootingGate(gate, gate.max - gate.value) : gate);
-    sides.push(after(pair.right) > after(pair.left) ? 1 : -1);
+    sides.push(after(gateOf(pair, 'right')) > after(gateOf(pair, 'left')) ? 1 : -1);
   }
   return sides;
 }

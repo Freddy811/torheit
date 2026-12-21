@@ -196,7 +196,7 @@ export class LevelScene {
     const { level } = this;
     const { army, enemies, lag } = level.shown;
     const crates = level.field.crates;
-    this.gateView.update(dt, army.distance, time);
+    this.gateView.update(dt, army.distance, time, level.shown.time);
     this.crateView.update(dt, crates, army.distance, time, labelScale);
     this.enemyView.update(dt, enemies, army.distance, army.x, time, labelScale);
     this.armyObstacles.time = level.shown.time;

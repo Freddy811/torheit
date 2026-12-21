@@ -25,6 +25,12 @@
  *         // or a shooting gate: { op: 'shoot', value: -10, max: 25 }, value: start < 0, max > 0
  *         // or a weapon gate: { op: 'weapon', weapon: 'shotgun' }, weapon: one of WEAPON_IDS
  *         splitX: 0,                 // optional divider between the gates
+ *         // or, instead of left and right, a single gliding gate:
+ *         // gate: { op: 'mul', value: 3 },  // any of the gates above
+ *         // phase: 0.25,            // optional, share of the period it is ahead, in [0, 1), default 0
+ *         // period: 6,              // optional, seconds there and back, default 6
+ *         // width: 3.5,             // optional, default half the track
+ *         // amplitude: 1.75, x: 0,  // optional, way to each side of x; default from edge to edge
  *       },
  *       crates: [                    // optional; 0 ≤ at < length
  *         { at: 45, x: 0, hp: 30, content: { kind: 'weapon', weapon: 'machineGun' } }, // any of WEAPON_IDS
@@ -64,13 +70,18 @@
  * gate costs soldiers and only the other one is free. As the army always runs
  * at the same speed, it meets a hammer at the same point of its cycle each time.
  *
+ * A gliding gate is also met at the same point of its way each time. There
+ * every army, also the widest, must be able to go through it and past it
+ * (`validateGlides`): a wide army moves its centre only about 1 to each side,
+ * so the gate is never right in the middle of the bridge at that moment.
+ *
  * Pure logic: no DOM, no Three.js.
  */
 
 import { validateBossConfig, type BossConfig } from './boss.ts';
 import type { Crate, CrateContent } from '../../../core/logic/crates.ts';
 import type { EnemyGroupInit } from '../../../core/logic/enemies.ts';
-import type { GatePair } from '../../../core/logic/gate-pairs.ts';
+import { glideX, type GatePair, type GateRow, type GlidingGate } from '../../../core/logic/gate-pairs.ts';
 import type { Gate, GateOp } from '../../../core/logic/gates.ts';
 import {
   FIGURE_RADIUS,
@@ -90,6 +101,8 @@ export const DEFAULT_TRACK_WIDTH = 7;
 export const DEFAULT_SECTION_LENGTH = 60;
 export const DEFAULT_FINALE_LENGTH = 20;
 export const DEFAULT_CRATE_WIDTH = 1.6;
+/** A gliding gate takes 3 s from one side to the other. */
+export const DEFAULT_GLIDE_PERIOD = 6;
 
 export interface GatePairData {
   /** Forward position inside the section; default half the section length. */
@@ -97,6 +110,23 @@ export interface GatePairData {
   readonly left: Gate;
   readonly right: Gate;
   readonly splitX?: number;
+}
+
+/** A single gate that slides from side to side, in place of the pair (#25). */
+export interface GlidingGateData {
+  /** Forward position inside the section; default half the section length. */
+  readonly at?: number;
+  readonly gate: Gate;
+  /** The middle of its way, default the track centre. */
+  readonly x?: number;
+  /** Default half the track width. */
+  readonly width?: number;
+  /** How far it moves to each side of `x`; default as far as the track reaches. */
+  readonly amplitude?: number;
+  /** Seconds there and back, default `DEFAULT_GLIDE_PERIOD`. */
+  readonly period?: number;
+  /** In [0, 1), default 0: in the middle of its way at the start, moving right. */
+  readonly phase?: number;
 }
 
 export interface CrateData {
@@ -135,7 +165,7 @@ export interface ObstacleData {
 
 export interface SectionData {
   readonly length?: number;
-  readonly gates: GatePairData;
+  readonly gates: GatePairData | GlidingGateData;
   readonly crates?: readonly CrateData[];
   readonly enemies?: readonly EnemyGroupData[];
   readonly obstacles?: readonly ObstacleData[];
@@ -200,6 +230,9 @@ export function validateLevel(data: unknown): string[] {
   const finite = (path: string, v: unknown) => {
     if (!isNum(v)) fail(path, 'a number', v);
   };
+  const phase = (path: string, v: unknown) => {
+    if (!isNum(v) || v < 0 || v >= 1) fail(path, 'a number in [0, 1)', v);
+  };
   const integer = (path: string, v: unknown, min: number) => {
     if (!Number.isInteger(v) || (v as number) < min) fail(path, `an integer ≥ ${min}`, v);
   };
@@ -226,7 +259,10 @@ export function validateLevel(data: unknown): string[] {
       problems.push(`a level needs ${MIN_SECTIONS} to ${MAX_SECTIONS} sections, got ${sections.length}`);
     }
     sections.forEach((s: unknown, i) => validateSection(`sections[${i}]`, s));
-    if (problems.length === 0) validateObstacles(sections as SectionData[], halfWidth, problems);
+    if (problems.length === 0) {
+      validateObstacles(sections as SectionData[], halfWidth, problems);
+      validateGlides(sections as SectionData[], halfWidth, problems);
+    }
   }
 
   const finale = data.finale;
@@ -254,9 +290,13 @@ export function validateLevel(data: unknown): string[] {
       fail(`${path}.gates`, 'a gate pair (every section has one)', gates);
     } else {
       optional(`${path}.gates.at`, gates.at, (p, v) => inSection(p, v, false));
-      validateGate(`${path}.gates.left`, gates.left);
-      validateGate(`${path}.gates.right`, gates.right);
-      optional(`${path}.gates.splitX`, gates.splitX, onTrack);
+      if (gates.gate !== undefined) {
+        validateGlidingGate(`${path}.gates`, gates);
+      } else {
+        validateGate(`${path}.gates.left`, gates.left);
+        validateGate(`${path}.gates.right`, gates.right);
+        optional(`${path}.gates.splitX`, gates.splitX, onTrack);
+      }
     }
 
     optional(`${path}.crates`, s.crates, (p, list) => {
@@ -306,9 +346,19 @@ export function validateLevel(data: unknown): string[] {
       if (o.kind !== 'saw' && o.kind !== 'roller') fail(p, 'left out (only saw and roller move)', v);
       else if (!isNum(v) || v < 0) fail(p, 'a number ≥ 0', v);
     });
-    optional(`${path}.phase`, o.phase, (p, v) => {
-      if (!isNum(v) || v < 0 || v >= 1) fail(p, 'a number in [0, 1)', v);
-    });
+    optional(`${path}.phase`, o.phase, phase);
+  }
+
+  function validateGlidingGate(path: string, g: Obj): void {
+    validateGate(`${path}.gate`, g.gate);
+    for (const key of ['left', 'right', 'splitX']) {
+      if (g[key] !== undefined) fail(`${path}.${key}`, 'left out (a gliding gate stands alone)', g[key]);
+    }
+    optional(`${path}.x`, g.x, onTrack);
+    optional(`${path}.width`, g.width, positive);
+    optional(`${path}.amplitude`, g.amplitude, positive);
+    optional(`${path}.period`, g.period, positive);
+    optional(`${path}.phase`, g.phase, phase);
   }
 
   function validateGate(path: string, g: unknown): void {
@@ -403,6 +453,34 @@ function validateObstacles(sections: readonly SectionData[], halfWidth: number, 
   });
 }
 
+/** At every gliding gate each army must have the choice (see the top). For sections that are valid otherwise. */
+function validateGlides(sections: readonly SectionData[], halfWidth: number, problems: string[]): void {
+  const { margin, maxHalfWidth, speed } = RUNNER_CONFIG;
+  /** How far the centre of the widest army gets to each side. */
+  const reach = halfWidth - margin - maxHalfWidth - DODGE_SLACK;
+  let start = 0;
+  sections.forEach((s, i) => {
+    const length = s.length ?? DEFAULT_SECTION_LENGTH;
+    if ('gate' in s.gates) {
+      const path = `sections[${i}].gates`;
+      const row = buildGlidingGate(s.gates, start, length, halfWidth);
+      const half = row.width / 2;
+      if (Math.abs(row.x) + row.amplitude + half > halfWidth + 1e-9) problems.push(`${path} must stay on the track, movement included`);
+      const x = glideX(row, row.distance / speed);
+      const at = `as the army gets there its middle is at ${Number(x.toFixed(2))}`;
+      if (Math.abs(x) - half > reach) problems.push(`${path} must be in reach of the widest army, but ${at}`);
+      if (half - Math.abs(x) > reach) problems.push(`${path} must leave room for the widest army to go past, but ${at}`);
+    }
+    start += length;
+  });
+}
+
+function buildGlidingGate(g: GlidingGateData, start: number, length: number, halfWidth: number): GlidingGate {
+  const { x = 0, width = halfWidth, period = DEFAULT_GLIDE_PERIOD, phase = 0 } = g;
+  const { amplitude = halfWidth - width / 2 - Math.abs(x) } = g;
+  return { distance: start + (g.at ?? length / 2), gate: copyGate(g.gate), x, width, amplitude, period, phase };
+}
+
 function buildObstacle({ at, ...data }: ObstacleData, start: number): Obstacle {
   return { ...OBSTACLE_DEFAULTS[data.kind], phase: 0, ...data, z: start + at };
 }
@@ -421,12 +499,8 @@ export function loadLevel(data: LevelData, index?: number): Level {
   const sections: TrackSection[] = data.sections.map((s) => {
     const length = s.length ?? DEFAULT_SECTION_LENGTH;
     const g = s.gates;
-    const gatePair: GatePair = {
-      distance: start + (g.at ?? length / 2),
-      left: copyGate(g.left),
-      right: copyGate(g.right),
-      ...(g.splitX !== undefined ? { splitX: g.splitX } : {}),
-    };
+    const gatePair: GateRow =
+      'gate' in g ? buildGlidingGate(g, start, length, (data.width ?? DEFAULT_TRACK_WIDTH) / 2) : buildGatePair(g, start, length);
     const crates: Crate[] = (s.crates ?? []).map((c) => ({
       z: start + c.at,
       x: c.x ?? 0,
@@ -456,6 +530,15 @@ export function loadLevel(data: LevelData, index?: number): Level {
       finale: { length: data.finale.length ?? DEFAULT_FINALE_LENGTH },
     },
     boss: { ...data.finale.boss },
+  };
+}
+
+function buildGatePair(g: GatePairData, start: number, length: number): GatePair {
+  return {
+    distance: start + (g.at ?? length / 2),
+    left: copyGate(g.left),
+    right: copyGate(g.right),
+    ...(g.splitX !== undefined ? { splitX: g.splitX } : {}),
   };
 }
 

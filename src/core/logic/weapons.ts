@@ -14,7 +14,7 @@ import type { Army } from './army.ts';
 import { hitCrate, type CrateState } from './crates.ts';
 import { applyHits, groupHalfLength, type EnemyGroup } from './enemies.ts';
 import { FORMATION_SPACING } from './formation.ts';
-import { pickGateSide, type ShootingGateState } from './gate-pairs.ts';
+import { pickGateWay, type ShootingGateState } from './gate-pairs.ts';
 import { hitShootingGate } from './gates.ts';
 import { hitsToDestroy, hpLeft } from './hp.ts';
 
@@ -210,6 +210,8 @@ export interface Battlefield {
   enemies: EnemyGroup[];
   /** The shooting gates: `GateRunState.shooting`. */
   gates?: ShootingGateState[];
+  /** Now, in seconds: where gliding gates are. Default 0. */
+  time?: number;
   boss?: HpTarget;
 }
 
@@ -256,8 +258,9 @@ const best = { distance: Infinity, rank: Infinity };
  * gates, then the boss, each in array order. Returns null if nothing is in range.
  *
  * A shooting gate is only a target while it is below its maximum, the army has
- * not reached it and the army (at `armyX`) is on its side of the pair. From
- * the other side the shots pass it and go to the next target.
+ * not reached it and the army (at `armyX`) is on its side of the pair, or in
+ * front of a gliding gate right now. Otherwise the shots pass it and go to the
+ * next target.
  */
 export function selectTarget(field: Battlefield, armyDistance: number, range: number, armyX = 0): TargetRef | null {
   return nextTarget(field, armyDistance, range, armyX, -Infinity, -Infinity);
@@ -295,7 +298,7 @@ function nextTarget(
     for (let i = 0; i < gates.length; i++) {
       const { gate, pair, side } = gates[i]!;
       const ahead = pair.distance > armyDistance;
-      if (ahead && gate.value < gate.max && pickGateSide(pair, armyX ?? 0) === side) consider(pair.distance, KIND_RANK.gate + i);
+      if (ahead && gate.value < gate.max && pickGateWay(pair, armyX ?? 0, field.time ?? 0) === side) consider(pair.distance, KIND_RANK.gate + i);
     }
   }
   if (boss && boss.hp > 0) consider(boss.z, KIND_RANK.boss);

@@ -16,15 +16,15 @@
 import type { Army } from '../../../core/logic/army.ts';
 import type { Crate } from '../../../core/logic/crates.ts';
 import type { EnemyGroupInit } from '../../../core/logic/enemies.ts';
-import type { GatePair } from '../../../core/logic/gate-pairs.ts';
+import type { GateRow } from '../../../core/logic/gate-pairs.ts';
 import type { Obstacle } from '../../../core/logic/obstacles.ts';
 import { clampToTrack } from '../../../core/logic/steering.ts';
 
 export interface TrackSection {
   /** Forward length of the section; sections follow each other without gaps. */
   readonly length: number;
-  /** The gate pair of the section (GDD: one per section). */
-  readonly gatePair?: GatePair;
+  /** The gate pair of the section (GDD: one per section), or the gliding gate in its place. */
+  readonly gatePair?: GateRow;
   readonly crates?: readonly Crate[];
   /** Enemy groups as level data; turn them into runtime state with `createEnemyGroup`. */
   readonly enemies?: readonly EnemyGroupInit[];
@@ -75,8 +75,8 @@ export function sectionIndexAt(track: Track, distance: number): number {
   return track.sections.length;
 }
 
-/** All gate pairs of the track in section order, ready for `updateGatePairs`. */
-export function trackGatePairs(track: Track): GatePair[] {
+/** All gate pairs and gliding gates of the track in section order, ready for `updateGatePairs`. */
+export function trackGatePairs(track: Track): GateRow[] {
   return track.sections.flatMap((s) => (s.gatePair ? [s.gatePair] : []));
 }
 

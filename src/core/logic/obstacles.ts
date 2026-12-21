@@ -29,6 +29,7 @@
 import type { Army } from './army.ts';
 import type { TrackRect } from './collision.ts';
 import { MAX_FIGURES, type Formation } from './formation.ts';
+import { swingCycle, swingShift } from './swing.ts';
 
 export type ObstacleKind = 'saw' | 'hammer' | 'abyss' | 'roller';
 
@@ -67,16 +68,10 @@ const HAMMER_DOWN = 0.3;
 const HAMMER_UP = 0.6;
 const HAMMER_FALL = 0.9;
 
-/** Where in its cycle the obstacle is at `time`, in [0, 1). */
-function cycle(o: Obstacle, time: number): number {
-  const c = time / o.period + o.phase;
-  return c - Math.floor(c);
-}
-
 /** How high a hammer's head is at `time`: 0 = on the ground (it hurts), 1 = all the way up. 0 for other kinds. */
 export function hammerLift(o: Obstacle, time: number): number {
   if (o.kind !== 'hammer') return 0;
-  const c = cycle(o, time);
+  const c = swingCycle(o, time);
   if (c < HAMMER_DOWN) return 0;
   if (c < HAMMER_UP) return (c - HAMMER_DOWN) / (HAMMER_UP - HAMMER_DOWN);
   if (c < HAMMER_FALL) return 1;
@@ -86,7 +81,7 @@ export function hammerLift(o: Obstacle, time: number): number {
 
 /** How far a saw (sideways) or roller (forwards) is from its centre at `time`. 0 for the others. */
 export function obstacleShift(o: Obstacle, time: number): number {
-  return o.travel === 0 ? 0 : o.travel * Math.sin(2 * Math.PI * cycle(o, time));
+  return swingShift(o.travel, o, time);
 }
 
 /** The ground the obstacle covers at `time`. */

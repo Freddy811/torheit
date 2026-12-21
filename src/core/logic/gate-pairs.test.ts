@@ -3,10 +3,13 @@ import { hitShootingGate, type Gate, type ShootingGate } from './gates.ts';
 import {
   createGateRun,
   currentGate,
+  glideX,
   pickGate,
   pickGateSide,
+  pickGateWay,
   updateGatePairs,
   type GatePair,
+  type GlidingGate,
 } from './gate-pairs.ts';
 
 const add = (value: number): Gate => ({ op: 'add', value });
@@ -243,5 +246,77 @@ describe('shooting gates in a run', () => {
 
   it('need the pairs when the run is created', () => {
     expect(() => updateGatePairs(pairs, createGateRun({ count: 30 }), 0, 10, RIGHT)).toThrow(/createGateRun/);
+  });
+});
+
+describe('gliding gates (#25)', () => {
+  const gate = (extra: Partial<GlidingGate> = {}): GlidingGate => ({
+    distance: 10, gate: add(20), x: 0, width: 3.5, amplitude: 1.75, period: 6, phase: 0, ...extra, // prettier-ignore
+  });
+
+  it('is where the time says: from the middle to the right end, back and to the left end', () => {
+    const at = (t: number) => glideX(gate(), t);
+    expect([0, 1.5, 3, 4.5, 6].map(at)).toEqual([0, 1.75, 0, -1.75, 0].map((x) => expect.closeTo(x)));
+    expect(at(0.5)).toBeCloseTo(0.875); // sin 30°
+  });
+
+  it('takes 3 s from one side to the other and is slower at the ends', () => {
+    const at = (t: number) => glideX(gate(), t);
+    expect(at(4.5) - at(1.5)).toBeCloseTo(-3.5);
+    expect(Math.abs(at(1.6) - at(1.5))).toBeLessThan(0.1 * Math.abs(at(3.1) - at(3)));
+  });
+
+  it('repeats every period without drifting, and starts where phase and centre say', () => {
+    expect(glideX(gate(), 6e4 + 0.7)).toBeCloseTo(glideX(gate(), 0.7), 6);
+    expect(glideX(gate({ phase: 0.25 }), 0)).toBeCloseTo(1.75);
+    expect(glideX(gate({ phase: 0.75, x: 0.5, amplitude: 1 }), 0)).toBeCloseTo(-0.5);
+  });
+
+  it('is hit by the centre of the army only, edges included', () => {
+    const g = gate(); // at 1.5 s it covers 0 to 3.5
+    expect(pickGateWay(g, 0.01, 1.5)).toBe('through');
+    expect(pickGateWay(g, 3.4, 1.5)).toBe('through');
+    expect(pickGateWay(g, -0.01, 1.5)).toBe('past');
+    expect(pickGateWay(g, 0.01, 4.5)).toBe('past'); // now it is on the left
+    expect(pickGateWay(g, -0.01, 4.5)).toBe('through');
+  });
+
+  it('counts where it is at the moment of the crossing', () => {
+    const through = createGateRun({ count: 12 }, [gate()]);
+    expect(updateGatePairs([gate()], through, 9, 10, 1, undefined, 1.5)).toEqual([
+      { type: 'gate', pairIndex: 0, side: 'through', gate: add(20), before: 12, after: 32 },
+    ]);
+    const past = createGateRun({ count: 12 }, [gate()]);
+    expect(updateGatePairs([gate()], past, 9, 10, 1, undefined, 4.5)).toEqual([{ type: 'past', pairIndex: 0 }]);
+    expect(past.army.count).toBe(12);
+  });
+
+  it('works at most once, also when it was missed', () => {
+    const run = createGateRun({ count: 12 }, [gate()]);
+    updateGatePairs([gate()], run, 9, 10, 1, undefined, 4.5);
+    expect(updateGatePairs([gate()], run, 9, 10, 1, undefined, 1.5)).toEqual([]);
+    expect(run.army.count).toBe(12);
+  });
+
+  it('a missed one does not keep the next gate from working in the same step', () => {
+    const rows = [gate(), { distance: 11, left: add(1), right: mul(2) }];
+    const run = createGateRun({ count: 12 }, rows);
+    updateGatePairs(rows, run, 9, 12, 1, undefined, 4.5);
+    expect(run.army.count).toBe(24);
+  });
+
+  it('can take the whole army', () => {
+    const rows = [gate({ gate: sub(20) })];
+    const run = createGateRun({ count: 12 }, rows);
+    expect(updateGatePairs(rows, run, 9, 10, 1, undefined, 1.5).map((e) => e.type)).toEqual(['gate', 'defeat']);
+  });
+
+  it('a shooting gate counts with its live value', () => {
+    const rows = [gate({ gate: { op: 'shoot', value: -5, max: 5 } })];
+    const run = createGateRun({ count: 12 }, rows);
+    run.shooting[0]!.gate = hitShootingGate(run.shooting[0]!.gate, 8);
+    expect(currentGate(rows, run, 0, 'through')).toMatchObject({ value: 3 });
+    updateGatePairs(rows, run, 9, 10, 1, undefined, 1.5);
+    expect(run.army.count).toBe(15);
   });
 });
