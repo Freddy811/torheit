@@ -267,19 +267,26 @@ Münzen sind die einzige Währung. Es gibt sie für jedes geschaffte Level, mult
 Für die Münzen gilt (#35):
 
 - Münzen = Grundbetrag × Stufe der Bonus-Treppe × (1 + Münzbonus). Eine Niederlage bringt keine Münzen, kostet aber auch keine.
-- Der Grundbetrag ist 50 in Level 1 und steigt pro Level um 10 (Level 10: 140, Level 20: 240). Der Wert ist vorläufig, bis die Preise im Shop feststehen (#36).
+- Der Grundbetrag ist 50 in Level 1 und steigt pro Level um 10 (Level 10: 140, Level 20: 240).
 - Ein Level noch einmal zu schaffen bringt wieder den vollen Betrag.
 - Gutgeschrieben wird, sobald der Sieg feststeht, nicht erst nach der Treppe.
 
-| Shop-Upgrade | Wirkung pro Stufe | Max. Stufe |
-| --- | --- | --- |
-| Startarmee | +1 Soldat zu Beginn | 20 |
-| Feuerrate | +5 % | 20 |
-| Schaden | +1 auf alle Waffen | 10 |
-| Münzbonus | +10 % Münzen | 10 |
-| Startwaffe | Nächste Waffe aus der Liste als Start | 4 |
+| Shop-Upgrade | Wirkung pro Stufe | Max. Stufe | Grundpreis |
+| --- | --- | --- | --- |
+| Startarmee | +1 Soldat zu Beginn | 20 | 1000 |
+| Feuerrate | +5 % | 20 | 1000 |
+| Schaden | +10 % des Waffenschadens | 10 | 300 |
+| Münzbonus | +10 % Münzen | 10 | 300 |
+| Startwaffe | Nächste Waffe aus der Liste als Start | 4 | 2500 |
 
-- Die Kosten steigen pro Stufe um etwa 30 %, damit sich Upgrades breit verteilen.
+Für die Upgrades gilt (#36):
+
+- Preis der nächsten Stufe = Grundpreis × 1,3^(gekaufte Stufen), auf 10 gerundet. So verteilen sich Upgrades breit.
+- Startarmee und Feuerrate sind am teuersten: Schon eine Stufe lässt am Ende eines Levels im Mittel etwa das 1,5-Fache der Armee übrig, weil die Tore jeden kleinen Vorsprung vervielfachen.
+- Schaden wirkt anteilig, damit jede Waffe gleich viel davon hat. Er hilft nur gegen Kisten und Bosse, weil normale Gegner 1 HP haben.
+- Prozente zählen vom Grundwert der Waffe und addieren sich: 3 Stufen Feuerrate sind +15 %. Sie gelten im ganzen Level für jede Waffe.
+- Die Startwaffe gilt bis zum ersten Fund: Eine Waffe aus einer Kiste oder einem Waffentor ersetzt sie immer, auch wenn sie in der Liste weiter vorne steht. Die Level sind auf die Waffen ausgelegt, die sie verteilen.
+- Gekauft wird nur zwischen den Leveln. Ein Kauf gilt ab dem nächsten Levelstart und wird sofort gespeichert.
 - Skins für Soldaten und Banner sind rein optisch und werden mit Sternen freigeschaltet.
 - Fortschritt wird im Browser gespeichert (localStorage), optional später mit Export-Code.
 - Bestwerte (bestes Level, meiste Münzen in einem Lauf, größte Armee) werden nur lokal im Browser gespeichert. Es gibt keine Online-Bestenliste und keinen Server.
@@ -372,4 +379,5 @@ Zweiter Spielmodus mit fester Kanone und anstürmenden Gegnern. Beschrieben im e
 - **Gegnergruppen:** Große Horden mit spürbaren Verlusten auch auf dem besten Weg. Dafür halbe Feuerrate (Pistole 1 statt 2, Maschinengewehr 3 statt 6 Schüsse/s), damit ein Kampf nicht bei kleinen Unterschieden zwischen „kein Verlust“ und „alles verloren“ kippt (#98).
 - **Testen:** Desktop zuerst, nach jedem gemergten Feature kurzer Handy-Check über die Pages-URL; das 60-fps-Ziel gilt fürs Mittelklasse-Handy (#55).
 - **Bestenlisten:** Nur lokale Bestwerte im Browser (localStorage), keine Online-Bestenliste, kein Server (#56).
+- **Upgrades:** Hohe Preise, weil das Spiel nicht leichter werden soll. Schaden +10 % statt +1, weil +1 die Pistole verdoppelt und dem Raketenwerfer fast nichts bringt (#36).
 - **Fortschritt zurücksetzen:** Löscht immer den ganzen Speicherstand, auch Münzen und Upgrades (#101, #35).

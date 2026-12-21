@@ -9,6 +9,7 @@ import {
   type SteeringState,
 } from '../../core/logic/steering.ts';
 import type { StumblePause } from '../../core/logic/stumble.ts';
+import { upgradeEffects, type UpgradeSteps } from '../../core/logic/upgrades.ts';
 import type { WeaponId } from '../../core/logic/weapons.ts';
 import { ARMY_FORMATION, ArmyView, FORMATION_SPACING } from '../../core/render/army-view.ts';
 import { NumberLabels } from '../../core/render/number-label.ts';
@@ -29,9 +30,12 @@ const BOSS_SHRINK = 5;
 export interface RunnerOptions {
   /** The levels to play, in order. */
   readonly levels: readonly Level[];
-  /** Army size every level starts with, or null for the level's own. */
+  /** Army size every level starts with, or null for the level's own plus the upgrades. */
   readonly startArmy: number | null;
-  readonly startWeapon: WeaponId;
+  /** Weapon every level starts with, or null for the one from the upgrades. */
+  readonly startWeapon: WeaponId | null;
+  /** The upgrades bought so far; asked whenever a level is built. */
+  readonly upgrades: () => UpgradeSteps;
   /** Seconds of running between two stumbles of a soldier (#121); default: rarely. */
   readonly stumblePause?: StumblePause;
 }
@@ -172,13 +176,15 @@ export class Runner {
 
   private createLevel(index: number): LevelRun {
     const data = this.options.levels[index]!;
-    this.bestArmy = data.bestArmy;
+    this.bestArmy = data.bestArmy; // stays the measure without upgrades (#33)
+    const { extraSoldiers, startWeapon, boost } = upgradeEffects(this.options.upgrades());
     return createLevelRun(
       data.track,
-      this.options.startArmy ?? data.startArmy,
-      this.options.startWeapon,
+      this.options.startArmy ?? data.startArmy + extraSoldiers,
+      this.options.startWeapon ?? startWeapon,
       data.boss,
       RUNNER_CONFIG,
+      boost,
     );
   }
 }

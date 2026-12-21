@@ -24,7 +24,8 @@
 
 import type { Army } from '../../../core/logic/army.ts';
 import { haltTrackRun, trackLength, type TrackRun } from './track.ts';
-import { WEAPONS, hitRate, type Armament, type HitEvent, type HpTarget } from '../../../core/logic/weapons.ts';
+import { hitsToDestroy, hpLeft } from '../../../core/logic/hp.ts';
+import { boostedWeapon, hitRate, type Armament, type HitEvent, type HpTarget } from '../../../core/logic/weapons.ts';
 
 /**
  * How much of the army one boss strike wipes out.
@@ -249,7 +250,7 @@ function checkEnd(finale: Finale): FinaleResult | null {
 /** The army's shots during `seconds`; shots beyond what kills the boss are lost. */
 function fire(finale: Finale, seconds: number): FinaleHitEvent | null {
   const { army, armament, boss } = finale;
-  const weapon = WEAPONS[armament.weapon];
+  const weapon = boostedWeapon(armament);
   if (army.count <= 0 || seconds <= 0) return null;
 
   // The boss is the only target: a laser has nothing to go through, a blast nothing else to reach.
@@ -260,8 +261,8 @@ function fire(finale: Finale, seconds: number): FinaleHitEvent | null {
   armament.shotCarry = Math.max(0, armament.shotCarry - shots);
   if (shots === 0) return null;
 
-  const used = Math.min(shots, Math.ceil(boss.hp / weapon.damage));
-  boss.hp = Math.max(0, boss.hp - used * weapon.damage);
+  const used = Math.min(shots, hitsToDestroy(boss.hp, weapon.damage));
+  boss.hp = hpLeft(boss.hp, used * weapon.damage);
   const hit: HitEvent = {
     target: { kind: 'boss' },
     z: boss.z,

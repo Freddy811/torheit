@@ -4,6 +4,7 @@ import type { Gate } from '../../../core/logic/gates.ts';
 import { ARMY_MAX_HALF_WIDTH } from '../../../core/render/army-view.ts';
 import { GATES_LEVEL } from './gates-level.ts';
 import { checkLevel } from './level-check.ts';
+import { LEVELS } from './levels.ts';
 import { loadLevel, type ObstacleData, type SectionData } from './level-format.ts';
 import { RUNNER_CONFIG } from './runner-config.ts';
 
@@ -177,4 +178,20 @@ describe('checkLevel: obstacles (#31)', () => {
     const check = armies(still({ 1: [{ kind: 'abyss', at: 28, x: 2.5 }] }, 1));
     expect(Object.values(check)).toEqual(Array(8).fill(1));
   });
+});
+
+describe('checkLevel with upgrades (#36)', () => {
+  it('takes the boost into account', () => {
+    expect(checkLevel(makeLevel(305, SUMS)).beatable).toBe(false);
+    expect(checkLevel(makeLevel(305, SUMS), { boost: { damage: 10, fireRate: 0 } }).beatable).toBe(true);
+    expect(checkLevel(makeLevel(305, SUMS), { boost: { damage: 0, fireRate: 5 } }).beatable).toBe(true);
+  });
+
+  it('every start weapon can win every level with a weapon crate', () => {
+    const levels = LEVELS.slice(6); // from level 7 on; before that a better weapon is only ever a help
+    for (const startWeapon of ['machineGun', 'shotgun', 'rocket', 'laser'] as const) {
+      const lost = levels.filter((level) => !checkLevel(level, { startWeapon }).beatable);
+      expect(lost).toEqual([]);
+    }
+  }, 60_000);
 });

@@ -52,6 +52,7 @@ import {
   type TrackRun,
 } from './track.ts';
 import {
+  NO_BOOST,
   WEAPONS,
   createArmament,
   stepShooting,
@@ -59,6 +60,7 @@ import {
   type Armament,
   type Battlefield,
   type HitEvent,
+  type WeaponBoost,
   type WeaponId,
 } from '../../../core/logic/weapons.ts';
 
@@ -181,7 +183,8 @@ export interface LevelRun {
 
 /**
  * Sets up a level: army of `armySize` at the start with `weapon`, all
- * targets fresh, the boss (`bossConfig`) at the end of the track.
+ * targets fresh, the boss (`bossConfig`) at the end of the track. `boost`:
+ * what the upgrades add to every weapon in this level (#36).
  */
 export function createLevelRun(
   track: Track,
@@ -189,6 +192,7 @@ export function createLevelRun(
   weapon: WeaponId,
   bossConfig: BossConfig,
   config: LevelRunConfig,
+  boost: WeaponBoost = NO_BOOST,
 ): LevelRun {
   const army = createArmy(armySize);
   const run = createTrackRun(track, army, { speed: config.speed, margin: config.margin });
@@ -209,7 +213,7 @@ export function createLevelRun(
     },
     obstacles: trackObstacles(track).map(createObstacleState),
     immune: 0,
-    armament: createArmament(weapon),
+    armament: createArmament(weapon, boost),
     boss: createBoss(bossConfig, trackLength(track)),
     fight: null,
     config,
