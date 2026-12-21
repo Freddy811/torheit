@@ -2,13 +2,16 @@ import { frameDt } from './app/logic/frame-dt.ts';
 import {
   START_ARMY,
   askReset,
+  buyUpgrade,
   cancelReset,
+  closeShop,
   createGameFlow,
   endLevel,
   enterFinale,
   finishStairs,
   gameDt,
   nextLevel,
+  openShop,
   pause,
   resetProgress,
   resume,
@@ -25,6 +28,7 @@ import { HintText } from './app/render/hint-text.ts';
 import { Hud } from './app/render/hud.ts';
 import { MainMenu } from './app/render/main-menu.ts';
 import { ResultScreen } from './app/render/result-screen.ts';
+import { Shop } from './app/render/shop.ts';
 import { Stage } from './app/render/stage.ts';
 import { STUMBLE_PAUSE, STUMBLE_PAUSE_OFTEN } from './core/logic/stumble.ts';
 import { isWeaponId, type WeaponId } from './core/logic/weapons.ts';
@@ -114,7 +118,12 @@ function start(): void {
 function proceed(): void {
   if (flow.phase === 'menu' || flow.phase === 'start') start();
   else if (flow.phase === 'paused') resume(flow);
+  else if (flow.phase === 'shop') leaveShop();
   else if (resultScreen.ready && nextLevel(flow)) loadLevel();
+}
+/** Builds the level anew: it has to start with what was bought. */
+function leaveShop(): void {
+  if (closeShop(flow)) loadLevel();
 }
 const hud = new Hud(container, () => pause(flow)); // level number + pause button (#8)
 const hintText = new HintText(container, 'Draufschießen!');
@@ -123,15 +132,18 @@ const overlay = new FlowOverlay(container, proceed, () => {
 });
 const mainMenu = new MainMenu(container, {
   play: proceed,
+  shop: () => openShop(flow),
   askReset: () => askReset(flow),
   cancelReset: () => cancelReset(flow),
   reset: () => {
     if (resetProgress(flow)) loadLevel();
   },
 });
-const resultScreen = new ResultScreen(container, proceed);
+const resultScreen = new ResultScreen(container, proceed, () => openShop(flow));
+const shop = new Shop(container, (id) => buyUpgrade(flow, id), leaveShop);
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && cancelReset(flow)) return;
+  if (e.code === 'Escape' && !e.repeat && flow.phase === 'shop') return leaveShop();
   if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) {
     togglePause(flow);
   } else if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
@@ -182,6 +194,7 @@ function frame(now: number): void {
   overlay.sync(flow);
   mainMenu.sync(flow);
   resultScreen.sync(flow, rawDt); // real time: the tap guard is about the player, not the game clock
+  shop.sync(flow, rawDt);
 
   const t2 = performance.now();
   stage.render();
