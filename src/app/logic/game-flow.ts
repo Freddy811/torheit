@@ -14,6 +14,8 @@
  *                                   └── defeat ──▶ result ◀────────────────┘
  *
  *   result ──nextLevel──▶ start (next level after a victory, same after a defeat)
+ *   result ──openShop──▶ shop ──closeShop──▶ start (the same as with nextLevel)
+ *   menu ──openShop──▶ shop ──closeShop──▶ menu
  *   run / finale / stairs ◀──pause / resume──▶ paused ──toMenu──▶ menu
  *
  * Between `endLevel` and `stairs` or `result` the phase stays `run` or `finale`: the logic
@@ -26,8 +28,9 @@
  * coin multiplier, is known from `endLevel` on; the phase is only there to show
  * the climb, and ends when the caller says so.
  *
- * Upgrades (#36) are bought with `buyUpgrade` while no level is being played and
- * count from the next level start on.
+ * Upgrades (#36) are bought with `buyUpgrade` in the shop (#37). Every way out
+ * of it goes through `closeShop`, after which the caller builds the level anew,
+ * so they count from the next level start on.
  *
  * Progress (the level to play next, the coins, the upgrades) goes through a small
  * `ProgressStore` (save.ts), which puts it into localStorage.
@@ -40,7 +43,7 @@ import { levelCoins } from '../../core/logic/coins.ts';
 import { buyStep, upgradeEffects, type UpgradeId, type UpgradeSteps } from '../../core/logic/upgrades.ts';
 import type { ProgressStore } from './save.ts';
 
-export type Phase = 'menu' | 'confirmReset' | 'start' | 'run' | 'finale' | 'stairs' | 'paused' | 'result';
+export type Phase = 'menu' | 'confirmReset' | 'start' | 'run' | 'finale' | 'stairs' | 'paused' | 'result' | 'shop';
 export type Outcome = 'victory' | 'defeat';
 
 /** GDD: the army starts with the size from the upgrades, at first 1 soldier. */
@@ -76,6 +79,8 @@ export interface GameFlow {
   settled: number;
   /** Phase to return to from `paused`. */
   resumePhase: 'run' | 'finale' | 'stairs';
+  /** Where the shop was opened. */
+  shopFrom: 'menu' | 'result';
   readonly store: ProgressStore;
 }
 
@@ -106,6 +111,7 @@ export function createGameFlow(levelCount: number, store: ProgressStore, startAr
     coinBonus: upgradeEffects(saved.upgrades).coinBonus,
     settled: 0,
     resumePhase: 'run',
+    shopFrom: 'menu',
     store,
   };
 }
@@ -231,15 +237,33 @@ export function resetProgress(flow: GameFlow): boolean {
   return true;
 }
 
+/** menu / result → shop. The menu has it only with progress: before that there is nothing to spend. */
+export function openShop(flow: GameFlow): boolean {
+  if (flow.phase !== 'result' && !(flow.phase === 'menu' && flow.hasProgress)) return false;
+  flow.shopFrom = flow.phase;
+  flow.phase = 'shop';
+  return true;
+}
+
+/**
+ * shop → menu if it was opened there, else → start, on to the same level as
+ * without the shop. Either way the caller has to build the level (anew), or
+ * what was bought would only count one level later.
+ */
+export function closeShop(flow: GameFlow): boolean {
+  if (flow.phase !== 'shop') return false;
+  if (flow.shopFrom === 'menu') flow.phase = 'menu';
+  else leaveLevel(flow, 'start');
+  return true;
+}
+
 /**
  * Buys the next step of an upgrade and saves it together with the coins left.
- * Only between levels (menu, start, result), so nothing changes in a running
- * one. False, and nothing changed, if there are too few coins or no step left.
- * In `menu` and `start` the next level is already built: the caller has to
- * build it anew.
+ * Only in the shop. False, and nothing changed, if there are too few coins or
+ * no step left.
  */
 export function buyUpgrade(flow: GameFlow, id: UpgradeId): boolean {
-  if (flow.phase !== 'menu' && flow.phase !== 'start' && flow.phase !== 'result') return false;
+  if (flow.phase !== 'shop') return false;
   const bought = buyStep(flow.coins, flow.upgrades, id);
   if (!bought) return false;
   flow.coins = bought.coins;
@@ -271,8 +295,13 @@ export function nextLevel(flow: GameFlow): boolean {
   return true;
 }
 
+/** The level to play after the current one: the next after a victory, else the same. */
+export function levelAfter(flow: Pick<GameFlow, 'outcome' | 'level' | 'levelCount'>): number {
+  return flow.outcome === 'victory' ? (flow.level + 1) % flow.levelCount : flow.level;
+}
+
 function leaveLevel(flow: GameFlow, phase: 'start' | 'menu'): void {
-  if (flow.outcome === 'victory') flow.level = (flow.level + 1) % flow.levelCount;
+  flow.level = levelAfter(flow);
   flow.phase = phase;
   flow.outcome = null;
   flow.multiplier = 0;

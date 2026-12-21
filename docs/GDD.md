@@ -287,6 +287,17 @@ Für die Upgrades gilt (#36):
 - Prozente zählen vom Grundwert der Waffe und addieren sich: 3 Stufen Feuerrate sind +15 %. Sie gelten im ganzen Level für jede Waffe.
 - Die Startwaffe gilt bis zum ersten Fund: Eine Waffe aus einer Kiste oder einem Waffentor ersetzt sie immer, auch wenn sie in der Liste weiter vorne steht. Die Level sind auf die Waffen ausgelegt, die sie verteilen.
 - Gekauft wird nur zwischen den Leveln. Ein Kauf gilt ab dem nächsten Levelstart und wird sofort gespeichert.
+
+Für den Shop gilt (#37):
+
+- Der Knopf „Shop“ steht auf dem Ergebnis, nach Sieg und nach Niederlage, und im Hauptmenü, dort nur, wenn es Fortschritt gibt. „Weiter“ bzw. „Nochmal“ bleibt der große Knopf: Wer den Shop ignoriert, braucht keinen Tipp mehr.
+- Vom Ergebnis führt der Shop direkt zum nächsten Level (nach einer Niederlage zum selben), vom Hauptmenü zurück ins Menü.
+- Jede Zeile zeigt Stufe, Wirkung jetzt und nach dem Kauf, einen Satz Erklärung und den Preis. Ist der Preis zu hoch, ist der Knopf grau und darunter steht, wie viel fehlt. Ein voll ausgebautes Upgrade hat statt des Knopfes „Voll ausgebaut“ in Gold.
+- Der Shop sagt, dass Schaden nur bei Kisten und Bossen zählt und dass eine gefundene Waffe die Startwaffe ersetzt.
+- Kaufen geht erst eine halbe Sekunde nach dem Öffnen, damit ein Doppeltipp nichts kauft.
+
+Außerdem:
+
 - Skins für Soldaten und Banner sind rein optisch und werden mit Sternen freigeschaltet.
 - Fortschritt wird im Browser gespeichert (localStorage), optional später mit Export-Code.
 - Bestwerte (bestes Level, meiste Münzen in einem Lauf, größte Armee) werden nur lokal im Browser gespeichert. Es gibt keine Online-Bestenliste und keinen Server.
@@ -302,7 +313,7 @@ Torheit sieht aus wie ein Ad: klare Farben, riesige Zahlen und ständig passiert
 - **Schussbilder:** Jede Waffe ist an ihren Schüssen zu erkennen (#28). Pistole: einzelne gelbe Kugeln. Maschinengewehr: dichter Strom dünner orangeroter Striche. Schrotflinte: kurze rote Kugeln, fünf pro Schuss, die sich zum Fächer öffnen. Raketenwerfer: sichtbare Raketen, deren Explosion so groß ist wie ihr echter Radius. Laser: grüner Strahl, sofort in voller Länge, der durch seine Ziele hindurchleuchtet und an jedem Treffer aufblitzt. Bei großen Armeen wird nur ein Teil der Schüsse gezeichnet. Explosionen und Strahlen verdecken nie eine Zahl.
 - **Sound:** Sattes „Pling“ je nach Torwert höher, Schussgeräusche pro Waffe, Jubel bei Sieg. Leiser Grundbeat, der im Finale lauter wird.
 - **UI:** Level-Nummer oben, Pause oben rechts, sonst nichts während des Laufs. Einzige Ausnahme ist der einmalige Hinweis beim ersten Schießtor (#129).
-- **Hauptmenü:** Titel und ein großer Knopf („Spielen“ bzw. „Weiter: Level N“), der das Level direkt startet. Klein darunter „Fortschritt zurücksetzen“ mit Rückfrage, nur wenn es Fortschritt gibt. Erreichbar beim Öffnen und aus der Pause, zwischen den Leveln kommt es nicht vor. Platz für Shop und Modusauswahl ist frei gehalten.
+- **Hauptmenü:** Titel und ein großer Knopf („Spielen“ bzw. „Weiter: Level N“), der das Level direkt startet. Klein darunter „Fortschritt zurücksetzen“ mit Rückfrage, nur wenn es Fortschritt gibt. Erreichbar beim Öffnen und aus der Pause, zwischen den Leveln kommt es nicht vor. Unter dem großen Knopf steht der Shop, auch er nur mit Fortschritt (#37). Platz für die Modusauswahl ist frei gehalten.
 
 ## Technik und Umsetzung
 
@@ -381,4 +392,5 @@ Zweiter Spielmodus mit fester Kanone und anstürmenden Gegnern. Beschrieben im e
 - **Testen:** Desktop zuerst, nach jedem gemergten Feature kurzer Handy-Check über die Pages-URL; das 60-fps-Ziel gilt fürs Mittelklasse-Handy (#55).
 - **Bestenlisten:** Nur lokale Bestwerte im Browser (localStorage), keine Online-Bestenliste, kein Server (#56).
 - **Upgrades:** Hohe Preise, weil das Spiel nicht leichter werden soll. Schaden +10 % statt +1, weil +1 die Pistole verdoppelt und dem Raketenwerfer fast nichts bringt (#36).
+- **Shop:** Auch nach einer Niederlage und im Hauptmenü, nicht nur nach einem Sieg. Wer festhängt, braucht ein Upgrade am ehesten (#37).
 - **Fortschritt zurücksetzen:** Löscht immer den ganzen Speicherstand, auch Münzen und Upgrades (#101, #35).

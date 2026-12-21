@@ -4,6 +4,7 @@ import { tapButton } from './tap-button.ts';
 
 export interface MainMenuActions {
   play(): void;
+  shop(): void;
   askReset(): void;
   cancelReset(): void;
   reset(): void;
@@ -14,14 +15,15 @@ export interface MainMenuActions {
  * overlay over the 9:16 frame. What shows when comes from `menuContent`; the
  * DOM is only touched when that changes.
  *
- * Empty slots keep room for the choice of mode (#90) and the shop button
- * (#37), so adding them later does not move the rest.
+ * An empty slot keeps room for the choice of mode (#90), so adding it later
+ * does not move the rest. The shop button (#37) keeps its place while hidden.
  */
 export class MainMenu {
   private readonly el = div('main-menu');
   private readonly home = div('menu-home');
   private readonly dialog = div('menu-dialog');
   private readonly playButton: HTMLButtonElement;
+  private readonly shopButton: HTMLButtonElement;
   private readonly resetButton: HTMLButtonElement;
   private readonly cancelButton: HTMLButtonElement;
   private shown: string | undefined;
@@ -31,6 +33,9 @@ export class MainMenu {
     title.className = 'menu-title';
     title.textContent = 'Torheit';
     this.playButton = tapButton('menu-play', '', actions.play);
+    this.shopButton = tapButton('menu-shop-button', 'Shop', actions.shop);
+    const shop = div('menu-slot menu-shop');
+    shop.append(this.shopButton);
     this.resetButton = tapButton('menu-reset', 'Fortschritt zurücksetzen', actions.askReset);
     const footer = div('menu-footer');
     footer.append(this.resetButton);
@@ -39,7 +44,7 @@ export class MainMenu {
       div('menu-tagline', 'Das Spiel, das dir die Werbung versprochen hat.'),
       div('menu-slot menu-modes'),
       this.playButton,
-      div('menu-slot menu-shop'),
+      shop,
       footer,
     );
 
@@ -76,6 +81,7 @@ export class MainMenu {
     this.home.hidden = content.confirming;
     this.dialog.hidden = !content.confirming;
     this.playButton.textContent = content.play;
+    this.shopButton.hidden = !content.shop;
     this.resetButton.hidden = !content.canReset;
     if (content.confirming) this.cancelButton.focus(); // Enter takes the harmless answer
   }

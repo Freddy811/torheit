@@ -5,8 +5,8 @@ import type { GameFlow, Outcome } from './game-flow.ts';
  * after a level, and when it may be left. Pure logic: no DOM, no Three.js.
  *
  * Victory: level number, the army left, the coins won and "Weiter". Defeat: the
- * level and "Nochmal". Stars and the shop button come later; the view keeps
- * room for them.
+ * level and "Nochmal". Both have a button to the shop (#37). Stars come later;
+ * the view keeps room for them.
  *
  * Tone (GDD "Entscheidungen"): a fair game meant seriously, with a wink. The
  * wink lives in one short line under the numbers.
