@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { createGateRun, updateGatePairs, type GatePair } from '../logic/gate-pairs.ts';
+import { createGateRun, glideX, updateGatePairs, type GatePair, type GlidingGate } from '../logic/gate-pairs.ts';
 import { hitShootingGate, isGoodGate } from '../logic/gates.ts';
 import { stubCanvas } from './canvas-stub.ts';
 import { GatesView, barShare, gateColor } from './gates-view.ts';
-import { CROSSHAIR, NumberLabels } from './number-label.ts';
+import { CROSSHAIR, GLIDE_ARROWS, GLIDE_CROSSHAIR, NumberLabels } from './number-label.ts';
 import { WEAPON_ICONS } from './weapon-icons.ts';
 
 stubCanvas();
@@ -318,5 +318,70 @@ describe('gateColor (#26)', () => {
     expect(weapon.equals(good)).toBe(false);
     expect(weapon.equals(bad)).toBe(false);
     expect(gateColor({ op: 'weapon', weapon: 'rocket' }).equals(weapon)).toBe(true);
+  });
+});
+
+describe('GatesView: gliding gates (#25)', () => {
+  const row = (extra: Partial<GlidingGate> = {}): GlidingGate => ({
+    distance: 20, gate: { op: 'mul', value: 3 }, x: 0, width: 3.5, amplitude: 1.75, period: 6, phase: 0, ...extra, // prettier-ignore
+  });
+  const added: { text: string; x: number }[] = [];
+  const labels = { add: (text: string, x: number) => added.push({ text, x }) } as unknown as NumberLabels;
+  function viewOf(gate: GlidingGate) {
+    const run = createGateRun({ count: 10 }, [gate]);
+    const view = new GatesView([gate], run.shooting, 7, labels);
+    const [panels, frames] = view.group.children as [THREE.InstancedMesh, THREE.InstancedMesh];
+    return {
+      run,
+      view,
+      panels,
+      frames,
+      draw(levelTime: number, army = 0, time = levelTime) {
+        added.length = 0;
+        view.update(DT, army, time, levelTime);
+        return { panel: boxes(panels)[0], boxes: boxes(frames), texts: added.map((l) => l.text) };
+      },
+    };
+  }
+
+  it('draws panel, posts and number exactly where the logic has the gate', () => {
+    const { draw } = viewOf(row());
+    for (const time of [0, 0.7, 1.5, 4.1]) {
+      const x = glideX(row(), time);
+      const { panel, boxes: frame } = draw(time);
+      expect((panel!.x0 + panel!.x1) / 2).toBeCloseTo(x);
+      const posts = frame.filter((b) => b.x1 - b.x0 < 0.3).map((b) => (b.x0 + b.x1) / 2);
+      expect(posts).toEqual([expect.closeTo(x - 1.75), expect.closeTo(x + 1.75)]);
+      for (const label of added) expect(label.x).toBeCloseTo(x);
+    }
+  });
+
+  it('stands on a rail that spans its way and does not move', () => {
+    const { draw } = viewOf(row({ x: 0.5, width: 2, amplitude: 1 }));
+    for (const time of [0, 1.5]) {
+      const rail = draw(time).boxes.filter((b) => b.depth > 0.4);
+      expect(rail).toHaveLength(1);
+      expect([rail[0]!.x0, rail[0]!.x1]).toEqual([expect.closeTo(-1.5), expect.closeTo(2.5)]);
+    }
+  });
+
+  it('is marked with arrows, a shooting gate with the crosshair between them', () => {
+    expect(viewOf(row()).draw(0).texts).toEqual(['×3', GLIDE_ARROWS]);
+    expect(viewOf(row({ gate: { op: 'shoot', value: -5, max: 9 } })).draw(0).texts).toEqual(['−5', GLIDE_CROSSHAIR]);
+  });
+
+  it('sinks when the army goes through it, and stays when it goes past', () => {
+    for (const [x, left] of [[1, 0], [-1, 1]] as const) {
+      const { view, run, panels, draw } = viewOf(row());
+      view.handle(updateGatePairs([row()], run, 19.9, 20, x, undefined, 1.5), 1.5);
+      draw(2.5, 21);
+      expect(panels.count).toBe(left);
+    }
+  });
+
+  it('has room for every box', () => {
+    const { frames, draw } = viewOf(row({ gate: { op: 'shoot', value: -5, max: 9 } }));
+    draw(0);
+    expect(frames.count).toBeLessThanOrEqual(frames.instanceMatrix.count);
   });
 });

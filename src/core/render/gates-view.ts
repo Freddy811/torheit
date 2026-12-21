@@ -1,9 +1,18 @@
 import * as THREE from 'three';
-import type { GateEvent, GatePair, GateSide, ShootingGateState } from '../logic/gate-pairs.ts';
+import {
+  gateOf,
+  glideX,
+  isGliding,
+  type GateEvent,
+  type GatePlace,
+  type GateRow,
+  type GlidingGate,
+  type ShootingGateState,
+} from '../logic/gate-pairs.ts';
 import { gateLabel, isGoodGate, type Gate, type ShootingGate } from '../logic/gates.ts';
 import { WEAPONS, type WeaponId } from '../logic/weapons.ts';
 import { ImpactDelay } from './impact-delay.ts';
-import { CROSSHAIR, type NumberLabels } from './number-label.ts';
+import { CROSSHAIR, GLIDE_ARROWS, GLIDE_CROSSHAIR, type NumberLabels } from './number-label.ts';
 import { WEAPON_ICONS } from './weapon-icons.ts';
 
 const GATE_HEIGHT = 2.6;
@@ -37,6 +46,13 @@ const MARK_OUT = 0.07;
 /** The crosshair over a shooting gate: line height, and its centre above the gate. */
 const CROSSHAIR_SIZE = 1.5;
 const CROSSHAIR_Y = 0.75;
+/** The arrows over a gliding gate: line height, and their centre above the gate. */
+const ARROWS_SIZE = 1.4;
+const ARROWS_Y = 0.62;
+/** The rail a gliding gate runs on, across all of its way: seen from afar, and the free part looks free on purpose. */
+const RAIL = new THREE.Color('#3a4356');
+const RAIL_HEIGHT = 0.07;
+const RAIL_DEPTH = 0.5;
 /** While shots land, the panel is this much brighter … */
 const HIT_GLOW = 0.14;
 /** … and its number jumps by this share of its size. */
@@ -58,7 +74,7 @@ const DRAW_BEHIND = 12;
 const DRAW_AHEAD = 85;
 
 interface Passed {
-  readonly side: GateSide;
+  readonly side: GatePlace;
   /** The gate as it was applied. */
   readonly gate: Gate;
   readonly time: number;
@@ -89,6 +105,10 @@ interface ShownShooting {
  * fills up with the shown value: a mark shows where the gate turns blue, at the
  * maximum it is all golden. Passing it always shows the value that counted.
  *
+ * A gliding gate (#25) stands alone on a dark rail that spans its way, with two
+ * arrows above it. It is drawn where the logic has it at `levelTime`. If the
+ * army goes past it, it stays as it is and keeps gliding.
+ *
  * Two draw calls for all gates (panels, frames) plus the shared label batch.
  * Logic coordinates as in `gate-pairs.ts`; the scene runs along −z.
  */
@@ -113,7 +133,7 @@ export class GatesView {
 
   /** `shooting`: the live shooting gates of the pairs (`GateRunState.shooting`). */
   constructor(
-    private readonly pairs: readonly GatePair[],
+    private readonly pairs: readonly GateRow[],
     private readonly shooting: readonly ShootingGateState[],
     private readonly trackWidth: number,
     private readonly labels: NumberLabels,
@@ -171,14 +191,18 @@ export class GatesView {
   }
 
   /** The gate as it is on screen (as of the last `update`). */
-  shownGate(pairIndex: number, side: GateSide): Gate {
+  shownGate(pairIndex: number, side: GatePlace): Gate {
     const pass = this.passed.get(pairIndex);
     if (pass?.side === side) return pass.gate;
-    return this.shownShooting(pairIndex, side)?.gate ?? this.pairs[pairIndex]![side];
+    return this.shownShooting(pairIndex, side)?.gate ?? gateOf(this.pairs[pairIndex]!, side);
   }
 
-  /** Advances the effects, positions gates around the army and adds their labels to the batch. */
-  update(dt: number, armyDistance: number, time: number): void {
+  /**
+   * Advances the effects, positions gates around the army and adds their
+   * labels to the batch. `time` is the clock of the effects (as in `handle`),
+   * `levelTime` the logic's: where gliding gates are.
+   */
+  update(dt: number, armyDistance: number, time: number, levelTime = 0): void {
     this.updateShooting(dt);
     let panels = 0;
     this.boxes = 0;
@@ -196,6 +220,10 @@ export class GatesView {
       const sy = 1 - k * k;
       const h = GATE_HEIGHT * sy;
       const z = -pair.distance;
+      if (isGliding(pair)) {
+        this.gliding(pair, i, glideX(pair, levelTime), panels++, k, sy);
+        return;
+      }
       const split = pair.splitX ?? 0;
 
       const left = pair.left.op === 'shoot';
@@ -210,27 +238,8 @@ export class GatesView {
       }
       this.post(half, z, h, POST_SIZE, right);
 
-      for (const side of ['left', 'right'] as const) {
-        const gate = this.shownGate(i, side);
-        const shot = this.shownShooting(i, side);
-        const x0 = side === 'left' ? -half : split;
-        const x1 = side === 'left' ? split : half;
-        const cx = (x0 + x1) / 2;
-        const w = x1 - x0 - POST_SIZE;
-        const color = gateColor(gate);
-
-        this.place(this.panels, panels, cx, 0, z, w, h, 1);
-        this.panels.setColorAt(panels++, shot ? this.color.copy(color).lerp(FRAME, shot.glow * HIT_GLOW) : color);
-        const start = pair[side];
-        if (gate.op === 'shoot' && start.op === 'shoot') this.bar(gate, start.value, cx - w / 2, w, h, z, sy, color);
-        else this.box(cx, h - BEAM_HEIGHT * sy, z, w, BEAM_HEIGHT * sy, POST_SIZE, color);
-
-        const jump = 1 + (shot?.jump ?? 0) * HIT_JUMP;
-        const chosen = pass?.side === side;
-        this.label(gate, chosen, cx, z, k, sy, jump, shot?.chars, w * LABEL_SHARE);
-        // Sinks with the gate, but makes way at once for the number that pops up.
-        if (shot && !chosen) this.labels.add(CROSSHAIR, cx, h + CROSSHAIR_Y * sy, z, CROSSHAIR_SIZE * sy, 0, Infinity, LABEL_FRONT);
-      }
+      this.gate(pair, i, 'left', -half, split, panels++, k, sy);
+      this.gate(pair, i, 'right', split, half, panels++, k, sy);
     });
 
     for (const [mesh, n] of [
@@ -241,6 +250,47 @@ export class GatesView {
       mesh.visible = n > 0;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  /** A gliding gate with its posts and rail; its centre is at `x` now. */
+  private gliding(row: GlidingGate, i: number, x: number, panel: number, k: number, sy: number): void {
+    const z = -row.distance;
+    const x0 = x - row.width / 2;
+    const x1 = x + row.width / 2;
+    const striped = row.gate.op === 'shoot';
+    this.box(row.x, 0, z, row.width + 2 * row.amplitude, RAIL_HEIGHT * sy, RAIL_DEPTH, RAIL);
+    this.post(x0, z, GATE_HEIGHT * sy, POST_SIZE, striped);
+    this.post(x1, z, GATE_HEIGHT * sy, POST_SIZE, striped);
+    this.gate(row, i, 'through', x0, x1, panel, k, sy);
+  }
+
+  /** Panel, beam or bar, number and symbol of one gate between the posts at `x0` and `x1`. */
+  private gate(row: GateRow, i: number, side: GatePlace, x0: number, x1: number, panel: number, k: number, sy: number): void {
+    const gate = this.shownGate(i, side);
+    const shot = this.shownShooting(i, side);
+    const z = -row.distance;
+    const h = GATE_HEIGHT * sy;
+    const cx = (x0 + x1) / 2;
+    const w = x1 - x0 - POST_SIZE;
+    const color = gateColor(gate);
+
+    this.place(this.panels, panel, cx, 0, z, w, h, 1);
+    this.panels.setColorAt(panel, shot ? this.color.copy(color).lerp(FRAME, shot.glow * HIT_GLOW) : color);
+    const start = gateOf(row, side);
+    if (gate.op === 'shoot' && start.op === 'shoot') this.bar(gate, start.value, cx - w / 2, w, h, z, sy, color);
+    else this.box(cx, h - BEAM_HEIGHT * sy, z, w, BEAM_HEIGHT * sy, POST_SIZE, color);
+
+    const jump = 1 + (shot?.jump ?? 0) * HIT_JUMP;
+    const chosen = this.passed.get(i)?.side === side;
+    this.label(gate, chosen, cx, z, k, sy, jump, shot?.chars, w * LABEL_SHARE);
+    // Sinks with the gate, but makes way at once for the number that pops up.
+    if (chosen) return;
+    if (shot) {
+      const symbol = side === 'through' ? GLIDE_CROSSHAIR : CROSSHAIR;
+      this.labels.add(symbol, cx, h + CROSSHAIR_Y * sy, z, CROSSHAIR_SIZE * sy, 0, Infinity, LABEL_FRONT);
+    } else if (side === 'through') {
+      this.labels.add(GLIDE_ARROWS, cx, h + ARROWS_Y * sy, z, ARROWS_SIZE * sy, 0, Infinity, LABEL_FRONT);
     }
   }
 
@@ -259,7 +309,7 @@ export class GatesView {
     });
   }
 
-  private shownShooting(pairIndex: number, side: GateSide): ShownShooting | undefined {
+  private shownShooting(pairIndex: number, side: GatePlace): ShownShooting | undefined {
     for (let i = 0; i < this.shooting.length; i++) {
       const s = this.shooting[i]!;
       if (s.pairIndex === pairIndex && s.side === side) return this.shown[i];

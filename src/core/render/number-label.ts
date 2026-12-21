@@ -34,8 +34,11 @@ export function fitHeight(height: number, width: number, visibleWidth: number): 
 
 /** The crosshair over shooting gates (#129): drawn like a character, so it needs no draw call of its own. */
 export const CROSSHAIR = '⌖';
+/** Two arrows pointing outwards, over gliding gates (#25), and with the crosshair in between if it is a shooting gate, too. */
+export const GLIDE_ARROWS = '◀▶';
+export const GLIDE_CROSSHAIR = `◀${CROSSHAIR}▶`;
 /** Characters the atlas can draw; anything else becomes a gap. Capitals for weapon names on gates and crates (#26). */
-const CHARS = `0123456789+−×÷-${CROSSHAIR}ABCDEFGHIJKLMNOPQRSTUVWXYZ`;
+const CHARS = `0123456789+−×÷-${GLIDE_ARROWS}${CROSSHAIR}ABCDEFGHIJKLMNOPQRSTUVWXYZ`;
 const COLS = 8;
 const CELL = 128; // px per atlas cell (square)
 const FONT_PX = 100;
@@ -93,6 +96,11 @@ function getAtlas(): Atlas {
       glyphs.set(ch, glyphAt(cx, cy, CELL, canvas));
       return;
     }
+    if (GLIDE_ARROWS.includes(ch)) {
+      drawArrow(ctx, cx, cy, ch === GLIDE_ARROWS[0] ? -1 : 1);
+      glyphs.set(ch, glyphAt(cx, cy, CELL * 0.75, canvas));
+      return;
+    }
     // Digits ascend higher than they descend; nudge them to the cell centre.
     ctx.strokeText(ch, cx, cy + FONT_PX * 0.04);
     ctx.fillText(ch, cx, cy + FONT_PX * 0.04);
@@ -122,6 +130,18 @@ function glyphAt(cx: number, cy: number, px: number, canvas: HTMLCanvasElement):
   // Canvas textures are flipped: v = 0 is the bottom row of the canvas.
   const v0 = 1 - (cy + CELL / 2) / canvas.height;
   return { width: px / CELL, uv: [u0, v0, px / canvas.width, CELL / canvas.height] };
+}
+
+/** A triangle pointing left (`dir` −1) or right (1), in the colours of the numbers. */
+function drawArrow(ctx: CanvasRenderingContext2D, cx: number, cy: number, dir: number): void {
+  const reach = CELL * 0.22;
+  ctx.beginPath();
+  ctx.moveTo(cx + dir * reach, cy);
+  ctx.lineTo(cx - dir * reach, cy - CELL * 0.3);
+  ctx.lineTo(cx - dir * reach, cy + CELL * 0.3);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.fill();
 }
 
 /** Ring, four ticks and a dot that fill the cell; white with a dark outline like the numbers. */

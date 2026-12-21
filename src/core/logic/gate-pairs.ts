@@ -5,6 +5,11 @@
  * one of them. When the army crosses the gate line, the gate on its side is
  * applied to the whole army at once. Each pair works at most once.
  *
+ * A gliding gate ("Wandertor", #25) stands alone instead of a pair and slides
+ * from side to side. Only the centre of the army counts, as with a pair: if
+ * it goes through the gate, the gate is applied, beside it nothing happens.
+ * Where the gate is depends on the time alone (`glideX`).
+ *
  * Pure logic: no DOM, no Three.js. Positions are plain numbers:
  * - `distance` runs forward along the track (grows while the army runs).
  * - `x` is the lateral position; negative is left, positive is right
@@ -12,6 +17,7 @@
  */
 
 import { applyGate, type Gate, type ShootingGate } from './gates.ts';
+import { swingShift, type Swing } from './swing.ts';
 
 export type GateSide = 'left' | 'right';
 
@@ -26,12 +32,32 @@ export interface GatePair {
   readonly splitX?: number;
 }
 
-/** Result of passing one gate pair. */
+/** A single gate that slides from side to side; beside it the track is free. */
+export interface GlidingGate extends Swing {
+  /** Where the gate line crosses the track, measured forward. */
+  readonly distance: number;
+  readonly gate: Gate;
+  /** The middle of its way. */
+  readonly x: number;
+  readonly width: number;
+  /** How far its centre moves to each side of `x`. */
+  readonly amplitude: number;
+}
+
+/** What stands on one gate line: two gates side by side or a gliding one. */
+export type GateRow = GatePair | GlidingGate;
+
+/** How the army passes a gate line: by one side of a pair, or through or past a gliding gate. */
+export type GateWay = GateSide | 'through' | 'past';
+/** The ways that lead through a gate. */
+export type GatePlace = Exclude<GateWay, 'past'>;
+
+/** Result of going through a gate. */
 export interface GatePassedEvent {
   readonly type: 'gate';
-  /** Index of the pair in the list given to `updateGatePairs`. */
+  /** Index of the pair or gliding gate in the list given to `updateGatePairs`. */
   readonly pairIndex: number;
-  readonly side: GateSide;
+  readonly side: GatePlace;
   /** The gate as it was applied; a shooting gate has its value at that moment. */
   readonly gate: Gate;
   readonly before: number;
@@ -44,13 +70,19 @@ export interface DefeatEvent {
   readonly pairIndex: number;
 }
 
-export type GateEvent = GatePassedEvent | DefeatEvent;
+/** The army went past a gliding gate: nothing changed. */
+export interface GateMissedEvent {
+  readonly type: 'past';
+  readonly pairIndex: number;
+}
+
+export type GateEvent = GatePassedEvent | GateMissedEvent | DefeatEvent;
 
 /** A shooting gate during a run: a target for the army's shots (weapons.ts). */
 export interface ShootingGateState {
   readonly pairIndex: number;
-  readonly side: GateSide;
-  readonly pair: GatePair;
+  readonly side: GatePlace;
+  readonly pair: GateRow;
   /** The gate with its live value; replaced on every hit. */
   gate: ShootingGate;
 }
@@ -68,20 +100,49 @@ export interface GateRunState {
 }
 
 /** Starts a run. `pairs` is the list later given to `updateGatePairs`; needed if it has shooting gates. */
-export function createGateRun(army: { count: number }, pairs: readonly GatePair[] = []): GateRunState {
+export function createGateRun(army: { count: number }, pairs: readonly GateRow[] = []): GateRunState {
   const shooting: ShootingGateState[] = [];
   pairs.forEach((pair, pairIndex) => {
-    for (const side of ['left', 'right'] as const) {
-      const gate = pair[side];
+    for (const side of gatePlaces(pair)) {
+      const gate = gateOf(pair, side);
       if (gate.op === 'shoot') shooting.push({ pairIndex, side, pair, gate });
     }
   });
   return { army, defeated: false, usedPairs: new Set(), shooting };
 }
 
+export function isGliding(row: GateRow): row is GlidingGate {
+  return 'gate' in row;
+}
+
+const PAIR_PLACES = ['left', 'right'] as const;
+const GLIDING_PLACES = ['through'] as const;
+const GLIDING_WAYS = ['through', 'past'] as const;
+
+/** The gates of a row, named by the way that leads through them. */
+export function gatePlaces(row: GateRow): readonly GatePlace[] {
+  return isGliding(row) ? GLIDING_PLACES : PAIR_PLACES;
+}
+
+/** All ways to pass a row. */
+export function gateWays(row: GateRow): readonly GateWay[] {
+  return isGliding(row) ? GLIDING_WAYS : PAIR_PLACES;
+}
+
+/** The gate at `place` as the level has it (a shooting gate with its start value). */
+export function gateOf(row: GateRow, place: GatePlace): Gate {
+  if (isGliding(row)) return row.gate;
+  return place === 'right' ? row.right : row.left;
+}
+
+/** Lateral centre of a gliding gate at `time`. */
+export function glideX(gate: GlidingGate, time: number): number {
+  return gate.x + swingShift(gate.amplitude, gate, time);
+}
+
 /** The gate as it stands in this run: a shooting gate with its live value, any other gate as it is. */
-export function currentGate(pairs: readonly GatePair[], run: GateRunState, pairIndex: number, side: GateSide): Gate {
-  const gate = pairs[pairIndex]![side];
+export function currentGate(pairs: readonly GateRow[], run: GateRunState, pairIndex: number, side: GatePlace): Gate {
+  const gate = gateOf(pairs[pairIndex]!, side);
   if (gate.op !== 'shoot') return gate;
   for (const s of run.shooting) if (s.pairIndex === pairIndex && s.side === side) return s.gate;
   throw new Error(`no state for the shooting gate of pair ${pairIndex}: pass the pairs to createGateRun`);
@@ -92,6 +153,12 @@ export function pickGateSide(pair: GatePair, x: number): GateSide {
   return x < (pair.splitX ?? 0) ? 'left' : 'right';
 }
 
+/** The way the army at lateral position `x` takes if it reaches the gate line at `time`. */
+export function pickGateWay(row: GateRow, x: number, time: number): GateWay {
+  if (!isGliding(row)) return pickGateSide(row, x);
+  return Math.abs(x - glideX(row, time)) <= row.width / 2 ? 'through' : 'past';
+}
+
 /** The gate of the pair the army at lateral position `x` goes through. */
 export function pickGate(pair: GatePair, x: number): Gate {
   return pair[pickGateSide(pair, x)];
@@ -99,7 +166,8 @@ export function pickGate(pair: GatePair, x: number): Gate {
 
 /**
  * Advances the army from `fromDistance` to `toDistance` at lateral position
- * `x` and applies every gate pair whose line it crosses on the way.
+ * `x` and applies every gate pair whose line it crosses on the way. Gliding
+ * gates are where they belong at `time`, the end of the step.
  *
  * A line counts as crossed when `fromDistance < pair.distance <= toDistance`.
  * Pairs are applied in the order the army reaches them. Each pair fires at
@@ -111,12 +179,13 @@ export function pickGate(pair: GatePair, x: number): Gate {
  * array (it is cleared first): no allocation on frames without a crossing.
  */
 export function updateGatePairs(
-  pairs: readonly GatePair[],
+  pairs: readonly GateRow[],
   run: GateRunState,
   fromDistance: number,
   toDistance: number,
   x: number,
   out: GateEvent[] = [],
+  time = 0,
 ): GateEvent[] {
   out.length = 0;
   if (run.defeated || !(toDistance > fromDistance)) return out;
@@ -132,12 +201,16 @@ export function updateGatePairs(
     if (next < 0) break;
 
     const pair = pairs[next]!;
-    const side = pickGateSide(pair, x);
+    run.usedPairs.add(next);
+    const side = pickGateWay(pair, x, time);
+    if (side === 'past') {
+      out.push({ type: 'past', pairIndex: next });
+      continue;
+    }
     const gate = currentGate(pairs, run, next, side);
     const before = run.army.count;
     const after = applyGate(before, gate);
 
-    run.usedPairs.add(next);
     run.army.count = after;
     out.push({ type: 'gate', pairIndex: next, side, gate, before, after });
 

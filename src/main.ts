@@ -30,6 +30,7 @@ import { STUMBLE_PAUSE, STUMBLE_PAUSE_OFTEN } from './core/logic/stumble.ts';
 import { isWeaponId, type WeaponId } from './core/logic/weapons.ts';
 import { GATES_LEVEL } from './modes/runner/logic/gates-level.ts';
 import { LEVELS } from './modes/runner/logic/levels.ts';
+import { MOVING_LEVEL } from './modes/runner/logic/moving-level.ts';
 import { shootingGateInRange } from './modes/runner/logic/shoot-hint.ts';
 import { OBSTACLES_LEVEL } from './modes/runner/logic/obstacles-level.ts';
 import { STRESS_LEVEL } from './modes/runner/logic/stress-level.ts';
@@ -43,6 +44,7 @@ const MAX_DT = 1 / 20; // avoid huge jumps after a stalled tab
 // ?stress measure the frame rate in a scene with full load (#22),
 // ?gates try out shooting gates in a small test level (#24),
 // ?obstacles the same for obstacles (#32),
+// ?moving the same for gliding gates (#25),
 // ?stumble a soldier stumbles every other second (#121),
 // ?weapons all weapons from weapon gates and crates in a test level (#26),
 // ?weapon=laser start with that weapon (pistol, machineGun, shotgun, rocket, laser).
@@ -58,7 +60,9 @@ const TEST_LEVEL = STRESS
       ? OBSTACLES_LEVEL
       : params.has('weapons')
         ? WEAPONS_LEVEL
-        : null;
+        : params.has('moving')
+          ? MOVING_LEVEL
+          : null;
 const weaponParam = params.get('weapon');
 /** Null: the weapon from the upgrades, at first the pistol. */
 const START_WEAPON: WeaponId | null = isWeaponId(weaponParam)

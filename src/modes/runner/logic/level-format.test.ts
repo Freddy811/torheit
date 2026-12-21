@@ -85,7 +85,7 @@ describe('validateLevel', () => {
 
   it('loads weapon gates as they are', () => {
     const level = loadLevel(valid({ sections: [section({ gates: { left: { op: 'weapon', weapon: 'rocket' }, right: { op: 'mul', value: 2 } } }), section(), section()] }));
-    expect(level.track.sections[0]!.gatePair?.left).toEqual({ op: 'weapon', weapon: 'rocket' });
+    expect(level.track.sections[0]!.gatePair).toMatchObject({ left: { op: 'weapon', weapon: 'rocket' } });
   });
 
   it('checks shooting gates: negative start, positive maximum', () => {
@@ -287,5 +287,48 @@ describe('obstacles (#31)', () => {
   it('must not reach the army at the start or in the boss fight', () => {
     expect(problems([{ kind: 'abyss', at: 5, x: 2.5 }])[0]).toMatch(/behind the start/);
     expect(problems([], [], [{ kind: 'abyss', at: 55, x: 2.5 }])[0]).toMatch(/before the finale/);
+  });
+});
+
+describe('gliding gates (#25)', () => {
+  const add = { op: 'add', value: 10 } as const;
+  /** At `at` the army is there after `at / 10` seconds. */
+  const level = (gates: object, extra: Partial<LevelData> = {}) => valid({ ...extra, sections: [section({ gates: gates as never }), section(), section()] });
+
+  it('fills in the defaults: half the bridge wide, from edge to edge, 3 s for one way', () => {
+    const { track } = loadLevel(level({ gate: add, phase: 0.75 }));
+    expect(track.sections[0]!.gatePair).toEqual({ distance: 30, gate: add, x: 0, width: 3.5, amplitude: 1.75, period: 6, phase: 0.75 });
+  });
+
+  it('takes its own movement', () => {
+    const { track } = loadLevel(level({ at: 25, gate: add, x: -1, width: 2, amplitude: 1, period: 4, phase: 0.5 }));
+    expect(track.sections[0]!.gatePair).toEqual({ distance: 25, gate: add, x: -1, width: 2, amplitude: 1, period: 4, phase: 0.5 });
+  });
+
+  it('names wrong values', () => {
+    const problems = problemsOf(level({ gate: { op: 'add', value: 0 }, left: add, period: 0, amplitude: -1, phase: 1 }));
+    expect(problems).toEqual([
+      'sections[0].gates.gate.value must be an integer ≥ 1, got 0',
+      'sections[0].gates.left must be left out (a gliding gate stands alone), got {"op":"add","value":10}',
+      'sections[0].gates.amplitude must be a number > 0, got -1',
+      'sections[0].gates.period must be a number > 0, got 0',
+      'sections[0].gates.phase must be a number in [0, 1), got 1',
+    ]);
+  });
+
+  it('must stay on the track', () => {
+    expect(problemsOf(level({ gate: add, phase: 0.75, amplitude: 2 }))).toEqual(['sections[0].gates must stay on the track, movement included']);
+  });
+
+  it('must leave every army the choice when it gets there', () => {
+    // 3 s after the start it is where it was at the start plus half a period.
+    expect(problemsOf(level({ gate: add, phase: 0 }))).toEqual([
+      'sections[0].gates must leave room for the widest army to go past, but as the army gets there its middle is at 0',
+    ]);
+    expect(problemsOf(level({ gate: add, phase: 0.06 }))).toHaveLength(1);
+    expect(problemsOf(level({ gate: add, phase: 0.08 }))).toEqual([]);
+    expect(problemsOf(level({ gate: add, width: 1, phase: 0.25 }))).toEqual([
+      'sections[0].gates must be in reach of the widest army, but as the army gets there its middle is at -3',
+    ]);
   });
 });

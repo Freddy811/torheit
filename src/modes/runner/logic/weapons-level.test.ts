@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { GateSide } from '../../../core/logic/gate-pairs.ts';
+import { gateOf, gatePlaces, type GateSide } from '../../../core/logic/gate-pairs.ts';
 import { WEAPON_IDS, type WeaponId } from '../../../core/logic/weapons.ts';
 import { checkLevel } from './level-check.ts';
 import { createLevelRun, stepLevel } from './level-run.ts';
@@ -30,7 +30,7 @@ describe('the test level for weapons', () => {
     const fromGates = new Set<string>();
     const fromCrates = new Set<string>();
     for (const { gatePair, crates } of WEAPONS_LEVEL.track.sections) {
-      for (const gate of gatePair ? [gatePair.left, gatePair.right] : []) if (gate.op === 'weapon') fromGates.add(gate.weapon);
+      for (const gate of gatePair ? gatePlaces(gatePair).map((place) => gateOf(gatePair, place)) : []) if (gate.op === 'weapon') fromGates.add(gate.weapon);
       for (const { content } of crates ?? []) if (content.kind === 'weapon') fromCrates.add(content.weapon);
     }
     for (const weapon of WEAPON_IDS.filter((w) => w !== 'pistol')) {

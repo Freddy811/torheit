@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Crate } from '../../../core/logic/crates.ts';
 import type { EnemyGroupInit } from '../../../core/logic/enemies.ts';
-import { currentGate } from '../../../core/logic/gate-pairs.ts';
+import { currentGate, glideX, isGliding } from '../../../core/logic/gate-pairs.ts';
 import type { Gate } from '../../../core/logic/gates.ts';
 import { MAX_FALL_TIME } from '../../../core/logic/falling.ts';
 import { OBSTACLE_DEFAULTS, type Obstacle } from '../../../core/logic/obstacles.ts';
@@ -12,6 +12,7 @@ import { GATES_LEVEL } from '../logic/gates-level.ts';
 import { createLevelRun, stepLevel } from '../logic/level-run.ts';
 import { RUN_SPEED } from '../logic/level-plan.ts';
 import { LEVELS } from '../logic/levels.ts';
+import { MOVING_LEVEL } from '../logic/moving-level.ts';
 import { trackLength, type Track } from '../logic/track.ts';
 import { ARMY_MAX_HALF_WIDTH, FORMATION_SPACING } from '../../../core/render/army-view.ts';
 import type { NumberLabels } from '../../../core/render/number-label.ts';
@@ -397,5 +398,23 @@ describe('LevelScene: the result waits for the screen', () => {
     });
     scene.dispose();
     expect(disposed).toBeGreaterThan(3);
+  });
+});
+
+describe('LevelScene: gliding gates (#25)', () => {
+  it('are drawn at the same moment as the army, whatever the frame rate', () => {
+    const level = createLevelRun(MOVING_LEVEL.track, 10, 'pistol', MOVING_LEVEL.boss, { ...CONFIG, speed: RUN_SPEED });
+    const scene = new LevelScene(level, labels);
+    const panels = scene.gateView.group.children[0] as THREE.InstancedMesh;
+    const row = level.gatePairs[0]!;
+    if (!isGliding(row)) throw new Error('expected a gliding gate');
+    const matrix = new THREE.Matrix4();
+    for (let f = 0; level.army.distance < row.distance - 1; f++) {
+      stepLevel(level, [1 / 60, 1 / 144, 1 / 47][f % 3]!, 0);
+      scene.update(1 / 60, f);
+      panels.getMatrixAt(0, matrix);
+      // The army has run for `distance / speed` seconds: that is the moment on screen.
+      expect(matrix.elements[12]).toBeCloseTo(glideX(row, level.shown.army.distance / RUN_SPEED), 5);
+    }
   });
 });
