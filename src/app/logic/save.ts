@@ -14,11 +14,13 @@
  * - A save from a newer version of the game (an old page still open or cached)
  *   is neither read nor overwritten: the game plays on without saving.
  *
+ * - Upgrades are only checked for being whole numbers. Unknown ids stay in the
+ *   save; which ones count and up to what step, upgrades.ts decides.
+ *
  * Pure logic: no DOM, no Three.js.
  */
 
-/** Steps bought per upgrade; an upgrade that is missing has not been bought. */
-export type UpgradeSteps = Readonly<Record<string, number>>;
+import type { UpgradeSteps } from '../../core/logic/upgrades.ts';
 
 export interface Progress {
   /**

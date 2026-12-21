@@ -16,6 +16,7 @@ import { applyHits, groupHalfLength, type EnemyGroup } from './enemies.ts';
 import { FORMATION_SPACING } from './formation.ts';
 import { pickGateSide, type ShootingGateState } from './gate-pairs.ts';
 import { hitShootingGate } from './gates.ts';
+import { hitsToDestroy, hpLeft } from './hp.ts';
 
 export type WeaponId = 'pistol' | 'machineGun' | 'shotgun' | 'rocket' | 'laser';
 
@@ -145,19 +146,42 @@ export function groupLine(count: number): number {
   return Math.max(1, Math.round((2 * groupHalfLength(count, FORMATION_SPACING)) / FORMATION_SPACING));
 }
 
+/** What the permanent upgrades (#36) add to every weapon, in percent of the weapon's own value: 10 for +10 %. */
+export interface WeaponBoost {
+  readonly damage: number;
+  readonly fireRate: number;
+}
+
+export const NO_BOOST: WeaponBoost = { damage: 0, fireRate: 0 };
+
 /** The army's weapon and the part of a shot not yet fired. */
 export interface Armament {
   weapon: WeaponId;
+  /** Holds for every weapon the army carries, also after `switchWeapon`. */
+  readonly boost: WeaponBoost;
   /** Fractional shots carried over between steps, in [0, 1). */
   shotCarry: number;
 }
 
-export function createArmament(weapon: WeaponId = STARTING_WEAPON): Armament {
-  return { weapon, shotCarry: 0 };
+export function createArmament(weapon: WeaponId = STARTING_WEAPON, boost: WeaponBoost = NO_BOOST): Armament {
+  return { weapon, boost, shotCarry: 0 };
+}
+
+/** The weapon the army shoots with: the table's values with the boost on top. */
+export function boostedWeapon({ weapon: id, boost }: Armament): Weapon {
+  const weapon = WEAPONS[id];
+  if (boost.damage === 0 && boost.fireRate === 0) return weapon;
+  return {
+    ...weapon,
+    damage: (weapon.damage * (100 + boost.damage)) / 100,
+    fireRate: (weapon.fireRate * (100 + boost.fireRate)) / 100,
+  };
 }
 
 /**
- * Switches the weapon at runtime (crate content, weapon gate). Takes effect
+ * Switches the weapon at runtime (crate content, weapon gate), always to the
+ * one found, even if the start weapon from the shop is further down the table:
+ * the levels are built for what they hand out (#36). Takes effect
  * from the next step; the carried fraction of a shot is kept.
  */
 export function switchWeapon(armament: Armament, weapon: WeaponId): void {
@@ -347,7 +371,7 @@ export function stepShooting(
   dt: number,
 ): HitEvent[] {
   if (!(dt >= 0)) throw new RangeError(`dt must be non-negative, got ${dt}`);
-  const weapon = WEAPONS[armament.weapon];
+  const weapon = boostedWeapon(armament);
   if (army.count <= 0 || dt === 0) return [];
   const first = selectTarget(field, army.distance, weapon.range, army.x);
   if (!first) return [];
@@ -413,7 +437,7 @@ function fireAt(
   switch (target.kind) {
     case 'crate': {
       const { crate, hp } = field.crates[target.index]!;
-      used = Math.min(shots, Math.ceil(hp / damage));
+      used = Math.min(shots, hitsToDestroy(hp, damage));
       z = crate.z;
       const burst = damageCrate(target.index, used * damage, armament, army, field);
       events.push(hit(target, z, crate.x, used, damage, 0, burst));
@@ -441,9 +465,9 @@ function fireAt(
     }
     case 'boss': {
       const boss = field.boss!;
-      used = Math.min(shots, Math.ceil(boss.hp / damage));
+      used = Math.min(shots, hitsToDestroy(boss.hp, damage));
       z = boss.z;
-      boss.hp = Math.max(0, boss.hp - used * damage);
+      boss.hp = hpLeft(boss.hp, used * damage);
       events.push(hit(target, z, boss.x, used, damage, 0, boss.hp === 0));
       break;
     }
@@ -480,7 +504,7 @@ function blast(
     events.push(hit({ kind: 'enemy', index: i }, group.z, group.x, rockets, damage, killed, group.count === 0));
   }
   if (boss && boss.hp > 0 && except.kind !== 'boss' && near(boss.z)) {
-    boss.hp = Math.max(0, boss.hp - rockets * damage);
+    boss.hp = hpLeft(boss.hp, rockets * damage);
     events.push(hit({ kind: 'boss' }, boss.z, boss.x, rockets, damage, 0, boss.hp === 0));
   }
 }

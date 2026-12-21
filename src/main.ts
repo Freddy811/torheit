@@ -27,7 +27,7 @@ import { MainMenu } from './app/render/main-menu.ts';
 import { ResultScreen } from './app/render/result-screen.ts';
 import { Stage } from './app/render/stage.ts';
 import { STUMBLE_PAUSE, STUMBLE_PAUSE_OFTEN } from './core/logic/stumble.ts';
-import { STARTING_WEAPON, isWeaponId, type WeaponId } from './core/logic/weapons.ts';
+import { isWeaponId, type WeaponId } from './core/logic/weapons.ts';
 import { GATES_LEVEL } from './modes/runner/logic/gates-level.ts';
 import { LEVELS } from './modes/runner/logic/levels.ts';
 import { shootingGateInRange } from './modes/runner/logic/shoot-hint.ts';
@@ -60,11 +60,12 @@ const TEST_LEVEL = STRESS
         ? WEAPONS_LEVEL
         : null;
 const weaponParam = params.get('weapon');
-const START_WEAPON: WeaponId = isWeaponId(weaponParam)
+/** Null: the weapon from the upgrades, at first the pistol. */
+const START_WEAPON: WeaponId | null = isWeaponId(weaponParam)
   ? weaponParam
   : params.has('mg') || STRESS
     ? 'machineGun'
-    : STARTING_WEAPON;
+    : null;
 
 const container = document.getElementById('game');
 if (!container) throw new Error('#game container missing');
@@ -89,6 +90,7 @@ const runner = new Runner(container, stage, flow.level, {
   levels,
   startArmy: params.has('army') ? START_SIZE : null, // ?army=N overrides the level's start army
   startWeapon: START_WEAPON,
+  upgrades: () => flow.upgrades,
   stumblePause: params.has('stumble') ? STUMBLE_PAUSE_OFTEN : STUMBLE_PAUSE,
 });
 flow.startArmy = runner.level.army.count;

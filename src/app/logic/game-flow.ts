@@ -26,7 +26,10 @@
  * coin multiplier, is known from `endLevel` on; the phase is only there to show
  * the climb, and ends when the caller says so.
  *
- * Progress (the level to play next, the coins) goes through a small
+ * Upgrades (#36) are bought with `buyUpgrade` while no level is being played and
+ * count from the next level start on.
+ *
+ * Progress (the level to play next, the coins, the upgrades) goes through a small
  * `ProgressStore` (save.ts), which puts it into localStorage.
  *
  * Pure logic: no DOM, no Three.js. Transitions that do not apply in the
@@ -34,6 +37,7 @@
  */
 
 import { levelCoins } from '../../core/logic/coins.ts';
+import { buyStep, upgradeEffects, type UpgradeId, type UpgradeSteps } from '../../core/logic/upgrades.ts';
 import type { ProgressStore } from './save.ts';
 
 export type Phase = 'menu' | 'confirmReset' | 'start' | 'run' | 'finale' | 'stairs' | 'paused' | 'result';
@@ -52,7 +56,7 @@ export interface GameFlow {
   readonly levelCount: number;
   /** Whether there is anything to continue or to reset. */
   hasProgress: boolean;
-  /** Army size a level starts with (later from the upgrades). */
+  /** Army size a level starts with, upgrades included; the caller sets it with every level it builds. */
   startArmy: number;
   /** Set by `endLevel`; kept through the result. Null while the level is open. */
   outcome: Outcome | null;
@@ -64,7 +68,9 @@ export interface GameFlow {
   coins: number;
   /** Coins won in this level; set by a victory, 0 after a defeat and while the level is open. */
   coinsWon: number;
-  /** Coin bonus in percent (later from the upgrades, #36). */
+  /** Steps bought per upgrade, as saved; read them with upgrades.ts. */
+  upgrades: UpgradeSteps;
+  /** Coin bonus in percent, from the upgrades. */
   coinBonus: number;
   /** Seconds the ended level has been settled on screen. */
   settled: number;
@@ -96,7 +102,8 @@ export function createGameFlow(levelCount: number, store: ProgressStore, startAr
     multiplier: 0,
     coins: saved.coins,
     coinsWon: 0,
-    coinBonus: 0,
+    upgrades: saved.upgrades,
+    coinBonus: upgradeEffects(saved.upgrades).coinBonus,
     settled: 0,
     resumePhase: 'run',
     store,
@@ -218,8 +225,28 @@ export function resetProgress(flow: GameFlow): boolean {
   flow.hasProgress = false;
   flow.level = 0;
   flow.coins = 0;
+  flow.upgrades = {};
   flow.coinBonus = 0;
   flow.phase = 'menu';
+  return true;
+}
+
+/**
+ * Buys the next step of an upgrade and saves it together with the coins left.
+ * Only between levels (menu, start, result), so nothing changes in a running
+ * one. False, and nothing changed, if there are too few coins or no step left.
+ * In `menu` and `start` the next level is already built: the caller has to
+ * build it anew.
+ */
+export function buyUpgrade(flow: GameFlow, id: UpgradeId): boolean {
+  if (flow.phase !== 'menu' && flow.phase !== 'start' && flow.phase !== 'result') return false;
+  const bought = buyStep(flow.coins, flow.upgrades, id);
+  if (!bought) return false;
+  flow.coins = bought.coins;
+  flow.upgrades = bought.upgrades;
+  flow.coinBonus = upgradeEffects(bought.upgrades).coinBonus;
+  flow.store.save(bought);
+  flow.hasProgress = true;
   return true;
 }
 
