@@ -1,0 +1,152 @@
+/**
+ * What is kept between visits (GDD "Technik": Speicherstand): the level to play
+ * next, coins, upgrades and the hints already shown.
+ *
+ * `storageProgressStore` keeps it as JSON in localStorage:
+ *
+ *   {"version":1,"level":2,"coins":170,"upgrades":{"coinBonus":1},"hints":["shootingGate"]}
+ *
+ * - Version 0 (before #35) had no `version`, only `level` and `hints`. It is
+ *   understood when read and rewritten as version 1 by the next save.
+ * - Each part is checked on its own: a broken one counts as missing, the
+ *   others stay. New optional parts need no new version, only a changed
+ *   meaning does.
+ * - A save from a newer version of the game (an old page still open or cached)
+ *   is neither read nor overwritten: the game plays on without saving.
+ *
+ * Pure logic: no DOM, no Three.js.
+ */
+
+/** Steps bought per upgrade; an upgrade that is missing has not been bought. */
+export type UpgradeSteps = Readonly<Record<string, number>>;
+
+export interface Progress {
+  /**
+   * Index of the level to play next, or null if none was won yet. May lie past
+   * the last level: then all levels are done.
+   */
+  readonly level: number | null;
+  /** Coins in hand, a whole number. */
+  readonly coins: number;
+  readonly upgrades: UpgradeSteps;
+}
+
+export const NO_PROGRESS: Progress = { level: null, coins: 0, upgrades: {} };
+
+/** Where the progress is kept between visits. */
+export interface ProgressStore {
+  load(): Progress;
+  /** Saves these parts in one go and leaves the others alone. */
+  save(part: Partial<Progress>): void;
+  /** Whether the one-time hint `id` was shown before (hint.ts). */
+  hintSeen(id: string): boolean;
+  saveHintSeen(id: string): void;
+  /** Deletes everything that is saved. */
+  clear(): void;
+}
+
+/** The part of the Web Storage API the progress store needs. */
+export type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+export const PROGRESS_KEY = 'torheit.progress';
+export const SAVE_VERSION = 1;
+
+/**
+ * The game had 10 levels at first and saved level 0 after the last one (#39).
+ * Nothing else ever saved a 0, so in version 0 it means "all 10 done": go on
+ * with the 11th.
+ */
+const LEVELS_BEFORE_39 = 10;
+
+type Json = Readonly<Record<string, unknown>>;
+type SaveData = Progress & { readonly hints: readonly string[] };
+
+const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
+const isNewer = (raw: Json): boolean => typeof raw.version === 'number' && raw.version > SAVE_VERSION;
+
+/** Reads a save of any known version; whatever is missing or broken counts as not there. */
+function parse(raw: Json): SaveData {
+  const level = raw.version === undefined && raw.level === 0 ? LEVELS_BEFORE_39 : raw.level;
+  const upgrades = isObject(raw.upgrades) ? Object.entries(raw.upgrades) : [];
+  return {
+    level: isCount(level) && level > 0 ? level : null,
+    coins: isCount(raw.coins) ? raw.coins : 0,
+    upgrades: Object.fromEntries(upgrades.filter((entry): entry is [string, number] => isCount(entry[1]))),
+    hints: Array.isArray(raw.hints) ? raw.hints.filter((id) => typeof id === 'string') : [],
+  };
+}
+
+/**
+ * Keeps the progress under `key`. Never throws: without storage (private mode,
+ * blocked cookies) or with an unreadable value it behaves as "no progress".
+ */
+export function storageProgressStore(storage: KeyValueStorage | null, key = PROGRESS_KEY): ProgressStore {
+  const readRaw = (): Json => {
+    try {
+      const saved: unknown = JSON.parse(storage?.getItem(key) ?? 'null');
+      return isObject(saved) ? saved : {};
+    } catch {
+      return {};
+    }
+  };
+  const read = (): SaveData => {
+    const raw = readRaw();
+    return parse(isNewer(raw) ? {} : raw);
+  };
+  const write = (part: Partial<SaveData>): void => {
+    const raw = readRaw();
+    if (isNewer(raw)) return;
+    try {
+      // `raw` first: keeps parts this version does not know.
+      storage?.setItem(key, JSON.stringify({ ...raw, version: SAVE_VERSION, ...parse(raw), ...part }));
+    } catch {
+      // Storage full or blocked: the game goes on, only the progress is not kept.
+    }
+  };
+  return {
+    load() {
+      const { level, coins, upgrades } = read();
+      return { level, coins, upgrades };
+    },
+    save: write,
+    hintSeen(id) {
+      return read().hints.includes(id);
+    },
+    saveHintSeen(id) {
+      const { hints } = read();
+      if (!hints.includes(id)) write({ hints: [...hints, id] });
+    },
+    clear() {
+      try {
+        storage?.removeItem(key);
+      } catch {
+        // Blocked storage: there is nothing saved to delete either.
+      }
+    },
+  };
+}
+
+/** In-memory store, for tests and for test levels that must not touch the real progress. */
+export function memoryProgressStore(progress: Partial<Progress> = {}): ProgressStore & { saved: Progress } {
+  const hints = new Set<string>();
+  return {
+    saved: { ...NO_PROGRESS, ...progress },
+    load() {
+      return this.saved;
+    },
+    save(part) {
+      this.saved = { ...this.saved, ...part };
+    },
+    hintSeen(id) {
+      return hints.has(id);
+    },
+    saveHintSeen(id) {
+      hints.add(id);
+    },
+    clear() {
+      this.saved = NO_PROGRESS;
+      hints.clear();
+    },
+  };
+}

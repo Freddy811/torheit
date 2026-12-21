@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest';
+import { createGameFlow } from './game-flow.ts';
+import { NO_PROGRESS, memoryProgressStore, storageProgressStore, type KeyValueStorage, type ProgressStore } from './save.ts';
+import { fakeStorage } from './storage-stub.ts';
+
+/** A store on a storage that holds `raw`. */
+const storeWith = (raw: string): ProgressStore => storageProgressStore(fakeStorage({ k: raw }), 'k');
+
+describe('storageProgressStore', () => {
+  it('saves and loads level, coins and upgrades with the schema version', () => {
+    const storage = fakeStorage();
+    const store = storageProgressStore(storage, 'k');
+    expect(store.load()).toEqual(NO_PROGRESS);
+    store.save({ level: 4, coins: 170, upgrades: { damage: 2 } });
+    expect(JSON.parse(storage.data['k']!)).toEqual({ version: 1, level: 4, coins: 170, upgrades: { damage: 2 }, hints: [] });
+    expect(storageProgressStore(storage, 'k').load()).toEqual({ level: 4, coins: 170, upgrades: { damage: 2 } });
+  });
+
+  it('leaves the other parts alone when saving one', () => {
+    const store = storageProgressStore(fakeStorage(), 'k');
+    store.save({ level: 4, coins: 170 });
+    store.saveHintSeen('a');
+    store.save({ coins: 20, upgrades: { damage: 1 } });
+    store.save({ level: 5 });
+    expect(store.load()).toEqual({ level: 5, coins: 20, upgrades: { damage: 1 } });
+    expect(store.hintSeen('a')).toBe(true);
+  });
+
+  it('keeps parts it does not know', () => {
+    const storage = fakeStorage({ k: '{"version":1,"level":3,"stars":[1,2]}' });
+    storageProgressStore(storage, 'k').save({ coins: 5 });
+    expect(JSON.parse(storage.data['k']!)).toMatchObject({ level: 3, coins: 5, stars: [1, 2] });
+  });
+
+  it('clears everything', () => {
+    const storage = fakeStorage({ k: '{"version":1,"level":3,"coins":9,"upgrades":{"damage":1},"hints":["a"]}', other: 'x' });
+    const store = storageProgressStore(storage, 'k');
+    store.clear();
+    expect(storage.data).toEqual({ other: 'x' });
+    expect(store.load()).toEqual(NO_PROGRESS);
+    expect(store.hintSeen('a')).toBe(false);
+  });
+
+  it('remembers hints, without any progress as well', () => {
+    const store = storageProgressStore(fakeStorage(), 'k');
+    expect(store.hintSeen('a')).toBe(false);
+    store.saveHintSeen('a');
+    store.saveHintSeen('a');
+    expect([store.hintSeen('a'), store.hintSeen('b')]).toEqual([true, false]);
+    expect(store.load()).toEqual(NO_PROGRESS);
+  });
+});
+
+describe('saves from before there was a version', () => {
+  it('keep level and hints and begin without coins', () => {
+    const storage = fakeStorage({ k: '{"level":7,"hints":["a"]}' });
+    const store = storageProgressStore(storage, 'k');
+    expect(store.load()).toEqual({ level: 7, coins: 0, upgrades: {} });
+    expect(store.hintSeen('a')).toBe(true);
+    store.save({ level: 8, coins: 120 });
+    expect(JSON.parse(storage.data['k']!)).toEqual({ version: 1, level: 8, coins: 120, upgrades: {}, hints: ['a'] });
+  });
+
+  it('take someone who finished the first 10 levels, when there were no more, to level 11', () => {
+    const store = storeWith('{"level":0}');
+    expect(createGameFlow(20, store).level).toBe(10);
+    store.saveHintSeen('a'); // rewrites the save as the current version
+    expect(createGameFlow(20, store).level).toBe(10);
+  });
+});
+
+describe('unusable saves', () => {
+  it.each(['nope', '', '[1]', '7', 'null', '{}', '{"level":"2"}', '{"level":-3}', '{"version":"x"}', '{"version":1,"level":0}'])(
+    'count as no progress and are replaced by the next save: %s',
+    (raw) => {
+      const store = storeWith(raw);
+      expect(store.load()).toEqual(NO_PROGRESS);
+      store.save({ level: 1, coins: 50 });
+      expect(store.load()).toEqual({ level: 1, coins: 50, upgrades: {} });
+    },
+  );
+
+  it('lose only their broken parts', () => {
+    expect(storeWith('{"version":1,"level":3,"coins":-5,"upgrades":[1],"hints":"a"}').load()).toEqual({ ...NO_PROGRESS, level: 3 });
+    expect(storeWith('{"version":1,"level":3,"coins":1.5}').load().coins).toBe(0);
+    expect(storeWith('{"version":1,"level":null,"coins":5,"upgrades":{"a":2,"b":"3","c":-1}}').load()).toEqual({
+      level: null,
+      coins: 5,
+      upgrades: { a: 2 },
+    });
+    expect(storeWith('{"level":3,"hints":"a"}').hintSeen('a')).toBe(false);
+  });
+
+  it('from a newer version are neither read nor overwritten', () => {
+    const raw = '{"version":2,"level":{"runner":5},"coins":900,"hints":["a"]}';
+    const storage = fakeStorage({ k: raw });
+    const store = storageProgressStore(storage, 'k');
+    expect(store.load()).toEqual(NO_PROGRESS);
+    expect(store.hintSeen('a')).toBe(false);
+    store.save({ level: 1, coins: 50 });
+    store.saveHintSeen('b');
+    expect(storage.data['k']).toBe(raw);
+  });
+
+  it('never throw when the storage is missing or blocked', () => {
+    const fail = (): never => {
+      throw new Error('SecurityError');
+    };
+    const blocked: KeyValueStorage = { getItem: fail, setItem: fail, removeItem: fail };
+    for (const storage of [blocked, null]) {
+      const store = storageProgressStore(storage);
+      expect(store.load()).toEqual(NO_PROGRESS);
+      expect(store.hintSeen('a')).toBe(false);
+      expect(() => store.save({ level: 1, coins: 1 })).not.toThrow();
+      expect(() => store.saveHintSeen('a')).not.toThrow();
+      expect(() => store.clear()).not.toThrow();
+    }
+  });
+});
+
+describe('memoryProgressStore', () => {
+  it('behaves the same within a visit', () => {
+    const store = memoryProgressStore({ level: 2 });
+    store.save({ coins: 30 });
+    store.saveHintSeen('a');
+    expect(store.load()).toEqual({ level: 2, coins: 30, upgrades: {} });
+    store.clear();
+    expect(store.load()).toEqual(NO_PROGRESS);
+    expect(store.hintSeen('a')).toBe(false);
+  });
+});

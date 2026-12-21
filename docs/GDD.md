@@ -245,6 +245,13 @@ Nach drei Niederlagen im selben Level senkt das Spiel die Boss-HP leicht, damit 
 
 Münzen sind die einzige Währung. Es gibt sie für jedes geschaffte Level, multipliziert mit der erreichten Stufe der Bonus-Treppe.
 
+Für die Münzen gilt (#35):
+
+- Münzen = Grundbetrag × Stufe der Bonus-Treppe × (1 + Münzbonus). Eine Niederlage bringt keine Münzen, kostet aber auch keine.
+- Der Grundbetrag ist 50 in Level 1 und steigt pro Level um 10 (Level 10: 140, Level 20: 240). Der Wert ist vorläufig, bis die Preise im Shop feststehen (#36).
+- Ein Level noch einmal zu schaffen bringt wieder den vollen Betrag.
+- Gutgeschrieben wird, sobald der Sieg feststeht, nicht erst nach der Treppe.
+
 | Shop-Upgrade | Wirkung pro Stufe | Max. Stufe |
 | --- | --- | --- |
 | Startarmee | +1 Soldat zu Beginn | 20 |
@@ -346,4 +353,4 @@ Zweiter Spielmodus mit fester Kanone und anstürmenden Gegnern. Beschrieben im e
 - **Gegnergruppen:** Große Horden mit spürbaren Verlusten auch auf dem besten Weg. Dafür halbe Feuerrate (Pistole 1 statt 2, Maschinengewehr 3 statt 6 Schüsse/s), damit ein Kampf nicht bei kleinen Unterschieden zwischen „kein Verlust“ und „alles verloren“ kippt (#98).
 - **Testen:** Desktop zuerst, nach jedem gemergten Feature kurzer Handy-Check über die Pages-URL; das 60-fps-Ziel gilt fürs Mittelklasse-Handy (#55).
 - **Bestenlisten:** Nur lokale Bestwerte im Browser (localStorage), keine Online-Bestenliste, kein Server (#56).
-- **Fortschritt zurücksetzen:** Löscht immer den ganzen Speicherstand, später auch Münzen und Upgrades (#101).
+- **Fortschritt zurücksetzen:** Löscht immer den ganzen Speicherstand, auch Münzen und Upgrades (#101, #35).

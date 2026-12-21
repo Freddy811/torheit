@@ -13,8 +13,8 @@ import {
  * A tap or click anywhere on it, or the space bar (handled by the caller),
  * continues once `ready` is true.
  *
- * Empty slots keep room for the stars (phase 3), the coins and the shop
- * button (phase 2), so adding them later does not move the rest.
+ * Empty slots keep room for the stars (phase 3) and the shop button (phase 2),
+ * so adding them later does not move the rest.
  */
 export class ResultScreen {
   private readonly el = document.createElement('div');
@@ -22,6 +22,9 @@ export class ResultScreen {
   private readonly title = document.createElement('div');
   private readonly armyCount = document.createElement('div');
   private readonly armyLabel = document.createElement('div');
+  private readonly coins = document.createElement('div');
+  private readonly coinsWon = document.createElement('span');
+  private readonly coinsLine = document.createElement('div');
   private readonly quip = document.createElement('div');
   private readonly button = document.createElement('button');
   private readonly hint = document.createElement('div');
@@ -48,13 +51,24 @@ export class ResultScreen {
     this.hint.className = 'result-hint';
     this.hint.textContent = continueHint(matchMedia('(pointer: coarse)').matches);
 
-    // Slots for later phases: stars (1–3 by army left), coins, shop button.
+    // Keeps its room after a defeat, so both results have the same layout.
+    this.coins.className = 'result-coins';
+    const won = div('result-coins-won');
+    const icon = document.createElement('span');
+    icon.className = 'result-coin-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    const unit = document.createElement('span');
+    unit.textContent = 'Münzen';
+    won.append(icon, this.coinsWon, unit);
+    this.coinsLine.className = 'result-coins-line';
+    this.coins.append(won, this.coinsLine);
+
+    // Slots for later phases: stars (1–3 by army left), shop button.
     const stars = slot('result-stars');
-    const rewards = slot('result-rewards');
     const actions = div('result-actions');
     actions.append(this.button, slot('result-shop'));
 
-    card.append(this.level, this.title, stars, army, this.quip, rewards, actions, this.hint);
+    card.append(this.level, this.title, stars, army, this.quip, this.coins, actions, this.hint);
     this.el.append(card);
     parent.append(this.el);
 
@@ -89,6 +103,9 @@ export class ResultScreen {
     this.armyCount.textContent = content.army ?? '';
     this.armyLabel.textContent = content.armyLabel;
     this.armyCount.parentElement!.hidden = content.army === null;
+    this.coins.classList.toggle('none', content.coins === null);
+    this.coinsWon.textContent = content.coins ?? '';
+    this.coinsLine.textContent = content.coinsLine;
     this.quip.textContent = content.quip;
     this.button.textContent = content.action;
     this.el.setAttribute('aria-label', `${content.title} – ${content.levelLine}`);
@@ -110,5 +127,12 @@ function slot(className: string): HTMLDivElement {
 
 function same(a: ResultContent | null, b: ResultContent | null): boolean {
   if (a === null || b === null) return a === b;
-  return a.outcome === b.outcome && a.levelLine === b.levelLine && a.army === b.army && a.quip === b.quip;
+  return (
+    a.outcome === b.outcome &&
+    a.levelLine === b.levelLine &&
+    a.army === b.army &&
+    a.coins === b.coins &&
+    a.coinsLine === b.coinsLine &&
+    a.quip === b.quip
+  );
 }

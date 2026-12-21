@@ -4,9 +4,9 @@ import type { GameFlow, Outcome } from './game-flow.ts';
  * What the result screen (GDD "Core Loop und Level-Ablauf", step 6) shows
  * after a level, and when it may be left. Pure logic: no DOM, no Three.js.
  *
- * Victory: level number, the army left and "Weiter". Defeat: the level and
- * "Nochmal". Coins, stars and the shop button come in phase 2/3; the view
- * keeps room for them.
+ * Victory: level number, the army left, the coins won and "Weiter". Defeat: the
+ * level and "Nochmal". Stars and the shop button come later; the view keeps
+ * room for them.
  *
  * Tone (GDD "Entscheidungen"): a fair game meant seriously, with a wink. The
  * wink lives in one short line under the numbers.
@@ -27,6 +27,10 @@ export interface ResultContent {
   army: string | null;
   /** Label under the army number ("Soldat übrig" / "Soldaten übrig"). */
   armyLabel: string;
+  /** Coins won, "+180"; null after a defeat. */
+  coins: string | null;
+  /** The multiplier and what is in hand now: "Treppe ×3 · Gesamt 1.240". */
+  coinsLine: string;
   /** The wink: one short line. */
   quip: string;
   /** Label of the continue button. */
@@ -34,7 +38,9 @@ export interface ResultContent {
 }
 
 /** The result screen's content, or null when the flow is not in the result phase. */
-export function resultContent(flow: Pick<GameFlow, 'phase' | 'outcome' | 'level' | 'armyLeft'>): ResultContent | null {
+export function resultContent(
+  flow: Pick<GameFlow, 'phase' | 'outcome' | 'level' | 'armyLeft' | 'multiplier' | 'coins' | 'coinsWon'>,
+): ResultContent | null {
   if (flow.phase !== 'result' || flow.outcome === null) return null;
   const level = `Level ${flow.level + 1}`;
   if (flow.outcome === 'victory') {
@@ -44,6 +50,8 @@ export function resultContent(flow: Pick<GameFlow, 'phase' | 'outcome' | 'level'
       levelLine: `${level} geschafft`,
       army: formatCount(flow.armyLeft),
       armyLabel: flow.armyLeft === 1 ? 'Soldat übrig' : 'Soldaten übrig',
+      coins: `+${formatCount(flow.coinsWon)}`,
+      coinsLine: `Treppe ×${flow.multiplier} · Gesamt ${formatCount(flow.coins)}`,
       quip: victoryQuip(flow.armyLeft),
       action: 'Weiter',
     };
@@ -54,6 +62,8 @@ export function resultContent(flow: Pick<GameFlow, 'phase' | 'outcome' | 'level'
     levelLine: level,
     army: null,
     armyLabel: '',
+    coins: null,
+    coinsLine: '',
     quip: defeatQuip(flow.level),
     action: 'Nochmal',
   };
