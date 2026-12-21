@@ -86,14 +86,14 @@ Tore stehen meist paarweise nebeneinander, die Armee passt nur durch eins. Der E
 | ÷N (rot) | Teilt, abgerundet | 12 durch ÷4 → 3 |
 | Schießtor | Startet negativ, jeder Treffer erhöht den Wert um 1, bis zum Maximum des Tors | Startet bei −30, nach 45 Treffern +15 |
 | Wandertor | Gleitet seitlich hin und her | Wie +N oder ×N, nur schwerer zu treffen |
-| Waffentor | Wechselt die Waffe statt der Anzahl | Schrotflinte, Raketenwerfer |
+| Waffentor | Wechselt die Waffe statt der Anzahl, violett mit dem Namen der Waffe | „SCHROT“, „RAKETE“ |
 
 Schießtore sind das Markenzeichen der Ads: Wer genügend Feuerkraft hat, macht ein schlechtes Tor zum guten. Die Farbe wechselt live von Rot zu Blau, sobald der Wert positiv wird. Für sie gilt (#23):
 
 - Jedes Schießtor hat ein eigenes Maximum, das im Level steht. Ist es erreicht, gehen weitere Schüsse aufs nächste Ziel. Ohne Maximum würde eine große Armee jedes Tor um Tausende hochzählen.
 - Die Armee beschießt nur das Tor des Paars, vor dem sie gerade läuft. Von der anderen Seite gehen die Schüsse am Schießtor vorbei auf das nächste Ziel.
 - Sonst gilt wie überall: Das nächste Ziel kommt zuerst. Kisten und Horden vor dem Tor fangen die Schüsse ab.
-- Ein Treffer zählt immer 1, egal wie viel Schaden die Waffe macht.
+- Ein Treffer zählt immer 1, egal wie viel Schaden die Waffe macht. Bei der Schrotflinte zählt jede Kugel, die trifft, als eigener Treffer. Eine Rakete zählt 1, ihre Explosion zählt am Tor nicht. Ein Laserstrahl zählt 1 und geht durch das Tor hindurch auf das Ziel dahinter (#26).
 - Die Zahl am Tor steigt, wenn die Schüsse sichtbar einschlagen. Bei Treffern leuchtet das Tor auf und die Zahl hüpft (#24).
 - Schießtore sind von Weitem zu erkennen: ein großes Fadenkreuz über dem Tor und gelb-schwarz gestreifte Pfosten statt weißer. Steht ein normales Tor daneben, ist der mittlere Pfosten halb gestreift, halb weiß (#129).
 - Ihr Balken oben füllt sich mit den Einschlägen vom Startwert bis zum Maximum. Eine weiße Markierung zeigt, wo das Tor blau wird, der leere Teil dahinter ist dunkelblau. Ist das Maximum erreicht, ist der ganze Balken golden (#129).
@@ -101,11 +101,14 @@ Schießtore sind das Markenzeichen der Ads: Wer genügend Feuerkraft hat, macht 
 
 Die Zahl eines Tors ist nie breiter als das Tor (#129).
 
+Ein Waffentor (#26) ändert die Armee nicht, sondern gibt allen Soldaten ab sofort seine Waffe. Es ist violett, weil es weder gut noch schlecht ist, und trägt statt einer Zahl den Kurznamen der Waffe: PISTOLE, MG, SCHROT, RAKETE oder LASER. Meist steht es neben einem anderen Waffentor oder einem normalen Tor: Der Spieler wählt dann zwischen zwei Waffen oder zwischen Waffe und Soldaten.
+
 ### Waffenkisten
 
 - Kisten stehen auf der Strecke und tragen eine HP-Zahl (z. B. 150).
 - Die Armee schießt automatisch auf alles vor ihr. Jeder Schuss zieht HP ab.
 - Bei 0 HP platzt die Kiste und gibt ihren Inhalt frei: neue Waffe, höhere Feuerrate, Fahrzeug oder Soldaten-Bonus.
+- Eine Waffenkiste kann jede der 5 Waffen enthalten. Vorne auf der Kiste steht ihr Kurzname, wie auf dem Waffentor (#26).
 - Erreicht die Armee eine Kiste mit HP übrig, prallt sie ab und verliert Soldaten in Höhe der Rest-HP geteilt durch 10.
 
 ### Gegnerhorden
@@ -161,15 +164,31 @@ Die Armee hat immer genau eine Waffe für alle Soldaten. Fahrzeuge kommen als So
 
 ### Waffen
 
-| Waffe | Schaden | Feuerrate | Stärke |
-| --- | --- | --- | --- |
-| Pistole | 1 | niedrig (1 Schuss/s) | Startwaffe |
-| Maschinengewehr | 1 | hoch (3 Schüsse/s) | Schießtore schnell hochzählen |
-| Schrotflinte | 3 pro Kugel, 5 Kugeln | niedrig | Nahe Gegnergruppen |
-| Raketenwerfer | 20, Flächenschaden | sehr niedrig | Kisten und Bosse |
-| Laser | 2, durchdringend | mittel | Lange Gegnerreihen |
+| Waffe | Schaden | Feuerrate | Reichweite | Besonderheit | Stärke |
+| --- | --- | --- | --- | --- | --- |
+| Pistole | 1 | niedrig (1 Schuss/s) | 30 | – | Startwaffe |
+| Maschinengewehr | 1 | hoch (3 Schüsse/s) | 30 | – | Schießtore schnell hochzählen |
+| Schrotflinte | 3 pro Kugel, 5 Kugeln | niedrig (1 Schuss/s) | 24 | Streuung | Nahe Gegnergruppen |
+| Raketenwerfer | 20 | sehr niedrig (0,4 Schüsse/s) | 30 | Explosion, Radius 1 | Kisten und Bosse |
+| Laser | 2 | niedrig (1 Schuss/s) | 30 | durchdringt 4 Ziele | Lange Gegnerreihen |
 
-Die Werte sind Startpunkte fürs Balancing, keine festen Zahlen.
+Die Werte sind Startpunkte fürs Balancing, keine festen Zahlen. Für die Besonderheiten gilt (#26):
+
+- **Streuung:** Bis 8 Einheiten Abstand trifft jede Kugel der Schrotflinte, und zwar jede einen anderen Gegner. Weiter weg trifft nur der Anteil (8 ÷ Abstand)², bei 16 also ein Viertel.
+- **Explosion:** Eine Rakete tötet in einer Horde alle Gegner im Halbkreis ihres Radius hinter der Front, beim Radius 1 sind das 5. Gezählt wird nach Plätzen in der Formation, nicht danach, für wie viele Gegner eine gezeichnete Figur einer großen Horde steht. Sonst würden wenige Raketen eine Horde von Tausenden auslöschen. Andere Kisten, Horden und der Boss im Radius bekommen den vollen Schaden mit.
+- **Durchdringung:** Ein Laserstrahl trifft bis zu 4 Ziele hintereinander: jeden Gegner, durch den er geht, höchstens so viele, wie in der Horde hintereinander stehen, außerdem Kisten, Schießtore und den Boss. Bei einer Horde ab etwa 15 Gegnern reicht ein Strahl für 4.
+
+Leistung pro Soldat im Vergleich: Jede Waffe ist in ihrem Feld die beste, keine in allen (Tests in `weapon-traits.test.ts`).
+
+| Waffe | Schaden/s, ein Ziel nah | Schaden/s auf den Boss (20 entfernt) | Tote/s, Gruppe nah (6 entfernt) | Tote/s, lange Horde (20 entfernt) | Schießtor-Treffer/s (20 entfernt) |
+| --- | --- | --- | --- | --- | --- |
+| Pistole | 1 | 1 | 1 | 1 | 1 |
+| Maschinengewehr | 3 | 3 | 3 | 3 | **3** |
+| Schrotflinte | 15 | 2,4 | **5** | 0,8 | 0,8 |
+| Raketenwerfer | 8 | **8** | 2 | 2 | 0,4 |
+| Laser | 2 | 2 | bis 4 | **4** | 1 |
+
+Die Schrotflinte macht aus der Nähe den meisten Schaden, die Armee ist aber nur kurz so nah an einer Kiste. Über die ganze Anfahrt bis zum Aufprall bekommt eine Kiste pro Soldat von der Rakete etwa 22 ab, von der Schrotflinte 16 bis 18, vom Maschinengewehr 8, vom Laser 5 und von der Pistole 3.
 
 ### Upgrades im Lauf
 

@@ -12,46 +12,137 @@
 
 import type { Army } from './army.ts';
 import { hitCrate, type CrateState } from './crates.ts';
-import { applyHits, type EnemyGroup } from './enemies.ts';
+import { applyHits, groupHalfLength, type EnemyGroup } from './enemies.ts';
+import { FORMATION_SPACING } from './formation.ts';
 import { pickGateSide, type ShootingGateState } from './gate-pairs.ts';
 import { hitShootingGate } from './gates.ts';
 
-export type WeaponId = 'pistol' | 'machineGun';
+export type WeaponId = 'pistol' | 'machineGun' | 'shotgun' | 'rocket' | 'laser';
+
+/** Every weapon, in the order of the GDD table. */
+export const WEAPON_IDS: readonly WeaponId[] = ['pistol', 'machineGun', 'shotgun', 'rocket', 'laser'];
 
 export interface Weapon {
   readonly id: WeaponId;
   /** Display name. */
   readonly name: string;
-  /** Damage per shot. */
+  /** Short name in capitals for weapon gates and crates: big enough to read on a gate. */
+  readonly label: string;
+  /** Damage per hit (per pellet of a shotgun). */
   readonly damage: number;
-  /** Shots per second per soldier ("niedrig" / "hoch" in the GDD). */
+  /** Shots per second per soldier ("niedrig" / "hoch" in the GDD); a shotgun shot is a volley of `pellets`. */
   readonly fireRate: number;
   /** Forward distance from the army centre within which targets are hit. */
   readonly range: number;
+  /** Pellets per shot, each one a hit of its own (shotgun); 1 for all others. */
+  readonly pellets: number;
+  /**
+   * Up to this distance every pellet hits. Further away they spread wider
+   * than a target and only the share (spreadFrom ÷ distance)² hits.
+   * Infinity: no spread.
+   */
+  readonly spreadFrom: number;
+  /**
+   * Radius of the blast around the point of impact (rocket); 0: no blast. It
+   * kills `blastEnemies` of the group it hits and hits every other crate,
+   * group or boss within the radius as well.
+   */
+  readonly blastRadius: number;
+  /**
+   * Hits one shot makes on its way through enemies and targets one behind the
+   * other (laser). 1: the shot stops at its first hit.
+   */
+  readonly pierce: number;
 }
+
+/** The traits of a weapon without any. */
+const PLAIN = { pellets: 1, spreadFrom: Infinity, blastRadius: 0, pierce: 1 } as const;
 
 /**
  * The weapon table. "niedrig" fire rate = 1 shot/s, "hoch" = 3 shots/s. Every
  * shot kills an enemy, so at twice these rates an army shot down hordes
  * several times its size and contact fights were all or nothing (#98).
- * The range is the same for both: about 3 s of running in the
- * runner mode.
+ * Most weapons reach about 3 s of running in the runner mode.
+ *
+ * Each of the other three leads in a field of its own (#26), per soldier:
+ *
+ * - Shotgun: volleys of 5 pellets of 3. Up close every pellet hits an enemy
+ *   of its own: 5 kills per second, more than any other weapon. Further away
+ *   the pellets spread and fewer hit, and it reaches only 24.
+ * - Rocket launcher: one shot of 20 every 2.5 s, 8 damage per second on a
+ *   single target (crates, boss), and its blast takes 5 enemies at once.
+ * - Laser: 1 beam of 2 per second that goes through up to 4 enemies or
+ *   targets one behind the other: 4 kills per second in a long horde, but
+ *   only 2 damage per second on a single target.
  *
  * `damage`, `fireRate` and `range` match the fields of `EncounterConfig`
  * (enemies.ts), so `{ ...WEAPONS[id], armyZ, contactDistance }` is a complete
- * encounter config.
+ * encounter config for the weapons without a trait.
  */
 export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = {
-  pistol: { id: 'pistol', name: 'Pistole', damage: 1, fireRate: 1, range: 30 },
-  machineGun: { id: 'machineGun', name: 'Maschinengewehr', damage: 1, fireRate: 3, range: 30 },
+  pistol: { id: 'pistol', name: 'Pistole', label: 'PISTOLE', damage: 1, fireRate: 1, range: 30, ...PLAIN },
+  machineGun: { id: 'machineGun', name: 'Maschinengewehr', label: 'MG', damage: 1, fireRate: 3, range: 30, ...PLAIN },
+  shotgun: {
+    id: 'shotgun',
+    name: 'Schrotflinte',
+    label: 'SCHROT',
+    damage: 3,
+    fireRate: 1,
+    range: 24,
+    ...PLAIN,
+    pellets: 5,
+    spreadFrom: 8,
+  },
+  rocket: { id: 'rocket', name: 'Raketenwerfer', label: 'RAKETE', damage: 20, fireRate: 0.4, range: 30, ...PLAIN, blastRadius: 1 },
+  laser: { id: 'laser', name: 'Laser', label: 'LASER', damage: 2, fireRate: 1, range: 30, ...PLAIN, pierce: 4 },
 };
+
+/** True for the id of a weapon in the table, e.g. to check level data or a URL switch. */
+export function isWeaponId(id: unknown): id is WeaponId {
+  return typeof id === 'string' && (WEAPON_IDS as readonly string[]).includes(id);
+}
 
 /** Every army starts a level with this weapon. */
 export const STARTING_WEAPON: WeaponId = 'pistol';
 
-/** GDD: damage per second = soldiers × weapon damage × fire rate. */
-export function damagePerSecond(soldiers: number, weapon: Weapon): number {
-  return soldiers * weapon.damage * weapon.fireRate;
+/**
+ * Hits per second of one soldier on a target `distance` ahead: the fire rate
+ * times the pellets that reach it. Only the shotgun loses pellets with distance.
+ */
+export function hitRate(weapon: Weapon, distance = 0): number {
+  if (weapon.pellets === 1) return weapon.fireRate;
+  const share = distance <= weapon.spreadFrom ? 1 : (weapon.spreadFrom / distance) ** 2;
+  return weapon.fireRate * weapon.pellets * share;
+}
+
+/**
+ * GDD: damage per second = soldiers × weapon damage × fire rate, on a single
+ * target `distance` ahead (of a shotgun only the pellets that hit count).
+ */
+export function damagePerSecond(soldiers: number, weapon: Weapon, distance = 0): number {
+  return soldiers * weapon.damage * hitRate(weapon, distance);
+}
+
+/**
+ * Enemies one blast of `weapon` takes out of the group it hits: one per place
+ * of the formation (`FORMATION_SPACING` apart) in the half circle of its
+ * radius behind the front. Counted by places, not by how many enemies a drawn
+ * figure of a big horde stands for, so a few rockets do not wipe out a horde
+ * of thousands. 0 for a weapon without a blast.
+ */
+export function blastEnemies(weapon: Weapon): number {
+  if (weapon.blastRadius <= 0) return 0;
+  return Math.max(1, Math.round((Math.PI * weapon.blastRadius ** 2) / 2 / FORMATION_SPACING ** 2));
+}
+
+/**
+ * Enemies of a group of `count` one behind the other along its length, one
+ * per `FORMATION_SPACING`: as many as a piercing shot can go through. 1 for a
+ * lone enemy, more the longer the horde.
+ */
+export function groupLine(count: number): number {
+  if (count <= 0) return 0;
+  return Math.max(1, Math.round((2 * groupHalfLength(count, FORMATION_SPACING)) / FORMATION_SPACING));
 }
 
 /** The army's weapon and the part of a shot not yet fired. */
@@ -66,8 +157,8 @@ export function createArmament(weapon: WeaponId = STARTING_WEAPON): Armament {
 }
 
 /**
- * Switches the weapon at runtime (crate content, later weapon gates). Takes
- * effect from the next step; the carried fraction of a shot is kept.
+ * Switches the weapon at runtime (crate content, weapon gate). Takes effect
+ * from the next step; the carried fraction of a shot is kept.
  */
 export function switchWeapon(armament: Armament, weapon: WeaponId): void {
   armament.weapon = weapon;
@@ -110,7 +201,11 @@ export interface HitEvent {
   /** Target position at the moment of the hits; on a gate, straight ahead of the army. */
   readonly z: number;
   readonly x: number;
-  /** Shots that hit this target in this step (≥ 1). Each raises a shooting gate by 1. */
+  /**
+   * Hits on this target in this step (≥ 1): shots, pellets of a shotgun,
+   * rockets whose blast reached it, enemies a laser beam went through. Each
+   * raises a shooting gate by 1.
+   */
   readonly shots: number;
   /** Total damage dealt: shots × weapon damage (means nothing to a shooting gate). */
   readonly damage: number;
@@ -119,6 +214,13 @@ export interface HitEvent {
   /** True if these shots destroyed the target (crate burst, group wiped out, boss at 0) or raised a gate to its maximum. */
   readonly destroyed: boolean;
 }
+
+/** Order of the kinds on equal distance, times `RANK`, plus the index. */
+const RANK = 1e6;
+const KIND_RANK = { crate: 0, enemy: RANK, gate: 2 * RANK, boss: 3 * RANK } as const;
+
+/** The best candidate of the running `nextTarget` (no allocation per candidate). */
+const best = { distance: Infinity, rank: Infinity };
 
 /**
  * Target selection: the army shoots at the nearest target in front of it
@@ -134,29 +236,75 @@ export interface HitEvent {
  * the other side the shots pass it and go to the next target.
  */
 export function selectTarget(field: Battlefield, armyDistance: number, range: number, armyX = 0): TargetRef | null {
-  let best: TargetRef | null = null;
-  let bestDistance = Infinity;
-  const consider = (z: number, ref: TargetRef): void => {
+  return nextTarget(field, armyDistance, range, armyX, -Infinity, -Infinity);
+}
+
+/** Like `selectTarget`, but only targets that come after the one at forward distance `afterDistance` with `afterRank`. */
+function nextTarget(
+  field: Battlefield,
+  armyDistance: number,
+  range: number,
+  armyX: number | undefined,
+  afterDistance: number,
+  afterRank: number,
+): TargetRef | null {
+  best.distance = best.rank = Infinity;
+  const consider = (z: number, rank: number): void => {
     const d = z - armyDistance;
-    if (d >= 0 && d <= range && d < bestDistance) {
-      best = ref;
-      bestDistance = d;
+    if (d < 0 || d > range) return;
+    if (d < afterDistance || (d === afterDistance && rank <= afterRank)) return;
+    if (d < best.distance || (d === best.distance && rank < best.rank)) {
+      best.distance = d;
+      best.rank = rank;
     }
   };
-  field.crates.forEach((c, index) => {
-    if (c.status === 'standing') consider(c.crate.z, { kind: 'crate', index });
-  });
-  field.enemies.forEach((g, index) => {
-    if (g.count > 0) consider(g.z, { kind: 'enemy', index });
-  });
-  field.gates?.forEach(({ gate, pair, side }, index) => {
-    const ahead = pair.distance > armyDistance;
-    if (ahead && gate.value < gate.max && pickGateSide(pair, armyX) === side) {
-      consider(pair.distance, { kind: 'gate', index });
+  const { crates, enemies, gates, boss } = field;
+  for (let i = 0; i < crates.length; i++) {
+    const c = crates[i]!;
+    if (c.status === 'standing') consider(c.crate.z, KIND_RANK.crate + i);
+  }
+  for (let i = 0; i < enemies.length; i++) {
+    const g = enemies[i]!;
+    if (g.count > 0) consider(g.z, KIND_RANK.enemy + i);
+  }
+  if (gates) {
+    for (let i = 0; i < gates.length; i++) {
+      const { gate, pair, side } = gates[i]!;
+      const ahead = pair.distance > armyDistance;
+      if (ahead && gate.value < gate.max && pickGateSide(pair, armyX ?? 0) === side) consider(pair.distance, KIND_RANK.gate + i);
     }
-  });
-  if (field.boss && field.boss.hp > 0) consider(field.boss.z, { kind: 'boss' });
-  return best;
+  }
+  if (boss && boss.hp > 0) consider(boss.z, KIND_RANK.boss);
+  if (best.rank === Infinity) return null;
+  const index = best.rank % RANK;
+  switch (Math.floor(best.rank / RANK)) {
+    case 0:
+      return { kind: 'crate', index };
+    case 1:
+      return { kind: 'enemy', index };
+    case 2:
+      return { kind: 'gate', index };
+    default:
+      return { kind: 'boss' };
+  }
+}
+
+function rankOf(target: TargetRef): number {
+  return KIND_RANK[target.kind] + (target.kind === 'boss' ? 0 : target.index);
+}
+
+/** Forward position of a target, as `selectTarget` measures it. */
+function targetZ(field: Battlefield, target: TargetRef): number {
+  switch (target.kind) {
+    case 'crate':
+      return field.crates[target.index]!.crate.z;
+    case 'enemy':
+      return field.enemies[target.index]!.z;
+    case 'gate':
+      return field.gates![target.index]!.pair.distance;
+    case 'boss':
+      return field.boss!.z;
+  }
 }
 
 /** What shooting needs to know about the army. */
@@ -166,15 +314,27 @@ export type ShootingArmy = Pick<Army, 'count' | 'distance'> & Partial<Pick<Army,
  * Advances auto-shooting by `dt` seconds.
  *
  * Damage per second is soldiers × damage × fire rate: each step adds
- * `count · fireRate · dt` shots to the carry, whole shots are fired, each
- * dealing the weapon's damage. With a fixed `dt` the result is fully
- * deterministic. Shots only build up while a target is in range.
+ * `count · hitRate · dt` hits to the carry (`hitRate` = fire rate, for a
+ * shotgun the pellets that reach the nearest target), whole hits are fired,
+ * each dealing the weapon's damage. With a fixed `dt` the result is fully
+ * deterministic. Shots only build up while a target is in range. The work
+ * per step depends on the number of targets, not on soldiers or shots.
  *
  * Shots go to the selected target (see `selectTarget`). Shots beyond what
  * destroys it spill over to the next target in range in the same step; if
  * none is left they are lost. A crate that bursts applies its content right
  * away: a soldier bonus raises `army.count`, a weapon switches `armament`
  * (both count from the next step; this step's shots were already fired).
+ *
+ * The traits (see `Weapon`):
+ * - Shotgun: every pellet is a hit of its own, on a crate as on a shooting
+ *   gate (+1 each) or an enemy (one each).
+ * - Rocket: kills `blastEnemies` of a group per rocket; its blast hits every
+ *   other crate, group and the boss within `blastRadius` of the target as
+ *   well. A shooting gate counts a rocket as 1 hit; blasts do not raise gates.
+ * - Laser: every beam hits the targets in a row up to `pierce` hits: one per
+ *   enemy it goes through (at most `groupLine` per group), one per crate, one
+ *   per shooting gate (+1, then on to what is behind it) or the boss.
  *
  * `army.x` decides which shooting gates can be hit; default 0 (track centre).
  *
@@ -189,25 +349,55 @@ export function stepShooting(
   if (!(dt >= 0)) throw new RangeError(`dt must be non-negative, got ${dt}`);
   const weapon = WEAPONS[armament.weapon];
   if (army.count <= 0 || dt === 0) return [];
-  if (!selectTarget(field, army.distance, weapon.range, army.x)) return [];
+  const first = selectTarget(field, army.distance, weapon.range, army.x);
+  if (!first) return [];
 
-  armament.shotCarry += army.count * weapon.fireRate * dt;
+  armament.shotCarry += army.count * hitRate(weapon, targetZ(field, first) - army.distance) * dt;
   // The epsilon keeps sums like 60 × (1/3) from losing a shot to rounding.
   let shots = Math.floor(armament.shotCarry + 1e-9);
   armament.shotCarry = Math.max(0, armament.shotCarry - shots);
 
   const events: HitEvent[] = [];
-  while (shots > 0) {
-    const target = selectTarget(field, army.distance, weapon.range, army.x);
-    if (!target) break;
-    const event = fireAt(target, shots, weapon, armament, army, field);
-    events.push(event);
-    shots -= event.shots;
+  if (shots === 0) return events;
+  if (weapon.pierce > 1) {
+    pierce(first, shots, weapon, armament, army, field, events);
+    return events;
+  }
+  let target: TargetRef | null = first;
+  while (shots > 0 && target) {
+    shots -= fireAt(target, shots, weapon, armament, army, field, events);
+    if (shots > 0) target = selectTarget(field, army.distance, weapon.range, army.x);
   }
   return events;
 }
 
-/** Fires up to `shots` shots at one target; uses only as many as it takes to destroy it. */
+/** Laser: `beams` beams go through the targets from `first` on, each up to `weapon.pierce` hits. */
+function pierce(
+  first: TargetRef,
+  beams: number,
+  weapon: Weapon,
+  armament: Armament,
+  army: ShootingArmy,
+  field: Battlefield,
+  events: HitEvent[],
+): void {
+  let left = weapon.pierce;
+  let target: TargetRef | null = first;
+  while (target && left > 0) {
+    const distance = targetZ(field, target) - army.distance;
+    const rank = rankOf(target);
+    const perBeam = target.kind === 'enemy' ? Math.min(left, groupLine(field.enemies[target.index]!.count)) : 1;
+    fireAt(target, beams * perBeam, weapon, armament, army, field, events);
+    left -= perBeam;
+    target = nextTarget(field, army.distance, weapon.range, army.x, distance, rank);
+  }
+}
+
+/**
+ * Fires up to `shots` shots at one target and adds the hit events (also of a
+ * blast) to `events`. Uses only as many shots as it takes to destroy the
+ * target and returns that number.
+ */
 function fireAt(
   target: TargetRef,
   shots: number,
@@ -215,40 +405,95 @@ function fireAt(
   armament: Armament,
   army: ShootingArmy,
   field: Battlefield,
-): HitEvent {
+  events: HitEvent[],
+): number {
   const { damage } = weapon;
+  let used: number;
+  let z: number;
   switch (target.kind) {
     case 'crate': {
-      const state = field.crates[target.index]!;
-      const used = Math.min(shots, Math.ceil(state.hp / damage));
-      const result = hitCrate(state, used * damage, { count: army.count, weapon: armament.weapon });
-      field.crates[target.index] = result.state;
-      if (result.burst) {
-        army.count = result.army.count;
-        if (result.army.weapon !== armament.weapon) switchWeapon(armament, result.army.weapon);
-      }
-      return hit(target, state.crate.z, state.crate.x, used, damage, 0, result.burst);
+      const { crate, hp } = field.crates[target.index]!;
+      used = Math.min(shots, Math.ceil(hp / damage));
+      z = crate.z;
+      const burst = damageCrate(target.index, used * damage, armament, army, field);
+      events.push(hit(target, z, crate.x, used, damage, 0, burst));
+      break;
     }
     case 'enemy': {
       const group = field.enemies[target.index]!;
-      const used = Math.min(shots, shotsToWipeOut(group, damage));
-      const killed = applyHits(group, used, damage);
-      return hit(target, group.z, group.x, used, damage, killed, group.count === 0);
+      // A rocket kills several (enemies have less HP than its damage), any other shot one.
+      const perShot = Math.max(1, blastEnemies(weapon));
+      const wipe = shotsToWipeOut(group, damage);
+      used = Math.min(shots, Math.ceil(wipe / perShot));
+      z = group.z;
+      const killed = applyHits(group, Math.min(used * perShot, wipe), damage);
+      events.push(hit(target, z, group.x, used, damage, killed, group.count === 0));
+      break;
     }
     case 'gate': {
       const state = field.gates![target.index]!;
       const { value, max } = state.gate;
-      const used = Math.min(shots, max - value);
+      used = Math.min(shots, max - value);
+      z = state.pair.distance;
       state.gate = hitShootingGate(state.gate, used);
-      return hit(target, state.pair.distance, army.x ?? 0, used, damage, 0, state.gate.value === max);
+      events.push(hit(target, z, army.x ?? 0, used, damage, 0, state.gate.value === max));
+      break;
     }
     case 'boss': {
       const boss = field.boss!;
-      const used = Math.min(shots, Math.ceil(boss.hp / damage));
+      used = Math.min(shots, Math.ceil(boss.hp / damage));
+      z = boss.z;
       boss.hp = Math.max(0, boss.hp - used * damage);
-      return hit(target, boss.z, boss.x, used, damage, 0, boss.hp === 0);
+      events.push(hit(target, z, boss.x, used, damage, 0, boss.hp === 0));
+      break;
     }
   }
+  if (weapon.blastRadius > 0 && used > 0) blast(target, z, used, weapon, armament, army, field, events);
+  return used;
+}
+
+/** The blasts of `rockets` rockets at forward position `z` reach every other target within the radius. */
+function blast(
+  except: TargetRef,
+  z: number,
+  rockets: number,
+  weapon: Weapon,
+  armament: Armament,
+  army: ShootingArmy,
+  field: Battlefield,
+  events: HitEvent[],
+): void {
+  const { damage, blastRadius } = weapon;
+  const near = (at: number) => Math.abs(at - z) <= blastRadius;
+  const { crates, enemies, boss } = field;
+  for (let i = 0; i < crates.length; i++) {
+    const { crate, status } = crates[i]!;
+    if (status !== 'standing' || (except.kind === 'crate' && except.index === i) || !near(crate.z)) continue;
+    const burst = damageCrate(i, rockets * damage, armament, army, field);
+    events.push(hit({ kind: 'crate', index: i }, crate.z, crate.x, rockets, damage, 0, burst));
+  }
+  const perRocket = blastEnemies(weapon);
+  for (let i = 0; i < enemies.length; i++) {
+    const group = enemies[i]!;
+    if (group.count === 0 || (except.kind === 'enemy' && except.index === i) || !near(group.z)) continue;
+    const killed = applyHits(group, Math.min(rockets * perRocket, shotsToWipeOut(group, damage)), damage);
+    events.push(hit({ kind: 'enemy', index: i }, group.z, group.x, rockets, damage, killed, group.count === 0));
+  }
+  if (boss && boss.hp > 0 && except.kind !== 'boss' && near(boss.z)) {
+    boss.hp = Math.max(0, boss.hp - rockets * damage);
+    events.push(hit({ kind: 'boss' }, boss.z, boss.x, rockets, damage, 0, boss.hp === 0));
+  }
+}
+
+/** Deals `damage` to crate `index`; if it bursts, its content goes to the army. Returns whether it burst. */
+function damageCrate(index: number, damage: number, armament: Armament, army: ShootingArmy, field: Battlefield): boolean {
+  const result = hitCrate(field.crates[index]!, damage, { count: army.count, weapon: armament.weapon });
+  field.crates[index] = result.state;
+  if (result.burst) {
+    army.count = result.army.count;
+    if (result.army.weapon !== armament.weapon) switchWeapon(armament, result.army.weapon);
+  }
+  return result.burst;
 }
 
 /** Shots needed to kill every enemy in the group (damage does not spill between enemies). */

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bounceLoss, type Crate, type CrateState } from '../logic/crates.ts';
+import { WEAPONS } from '../logic/weapons.ts';
 import { ImpactDelay } from './impact-delay.ts';
 import type { NumberLabels } from './number-label.ts';
 
@@ -263,7 +264,7 @@ export class CratesView {
         else this.soldiers.setMatrixAt(soldiers++, this.dummy.matrix);
       }
 
-      // Numbers: HP above, "+N" on the front, "−N" rising after a bounce.
+      // Numbers: HP above, "+N" or the weapon's name on the front, "−N" rising after a bounce.
       if (shown === BOUNCED && since < LOSS_LABEL_TIME && this.lost[i]! > 0) {
         // The loss is the army's: it rises above the army's own number.
         this.labels.add(`−${this.lost[i]}`, crate.x, (2.6 + since * 1.2) * ls, -armyDistance, 0.8 * ls);
@@ -273,6 +274,9 @@ export class CratesView {
         this.labels.add(String(this.shownHp(i)), crate.x, w + 0.8 + 0.45 * ls, z, (0.85 + 0.15 * this.punch[i]!) * ls);
         if (crate.content.kind === 'soldiers') {
           this.labels.add(`+${crate.content.amount}`, crate.x, w * 0.5, z + w / 2 + 0.3, w * 0.36);
+        } else {
+          // Which weapon: the gun on top looks the same for all of them (#26; own symbols with #28).
+          this.labels.add(WEAPONS[crate.content.weapon].label, crate.x, w * 0.5, z + w / 2 + 0.3, w * 0.36, 0, w);
         }
       }
     }

@@ -23,9 +23,16 @@ interface TracerStyle {
 }
 
 /** Pistol: fat, slower yellow bolts, loosely spaced. Machine gun: a dense stream of thin, fast orange streaks. */
+const PISTOL: TracerStyle = { peakPerSecond: 170, thickness: 0.15, length: 0.6, speed: 36, color: new THREE.Color('#ffe14d') };
+const MACHINE_GUN: TracerStyle = { peakPerSecond: 600, thickness: 0.07, length: 1.1, speed: 55, color: new THREE.Color('#ff7a1a') };
+
+/** Shotgun, rocket launcher and laser shoot like these two until they get looks of their own (#28). */
 const STYLES: Readonly<Record<WeaponId, TracerStyle>> = {
-  pistol: { peakPerSecond: 170, thickness: 0.15, length: 0.6, speed: 36, color: new THREE.Color('#ffe14d') },
-  machineGun: { peakPerSecond: 600, thickness: 0.07, length: 1.1, speed: 55, color: new THREE.Color('#ff7a1a') },
+  pistol: PISTOL,
+  machineGun: MACHINE_GUN,
+  shotgun: PISTOL,
+  rocket: PISTOL,
+  laser: MACHINE_GUN,
 };
 
 /**

@@ -27,12 +27,13 @@ import { MainMenu } from './app/render/main-menu.ts';
 import { ResultScreen } from './app/render/result-screen.ts';
 import { Stage } from './app/render/stage.ts';
 import { STUMBLE_PAUSE, STUMBLE_PAUSE_OFTEN } from './core/logic/stumble.ts';
-import { STARTING_WEAPON, type WeaponId } from './core/logic/weapons.ts';
+import { STARTING_WEAPON, isWeaponId, type WeaponId } from './core/logic/weapons.ts';
 import { GATES_LEVEL } from './modes/runner/logic/gates-level.ts';
 import { LEVELS } from './modes/runner/logic/levels.ts';
 import { shootingGateInRange } from './modes/runner/logic/shoot-hint.ts';
 import { OBSTACLES_LEVEL } from './modes/runner/logic/obstacles-level.ts';
 import { STRESS_LEVEL } from './modes/runner/logic/stress-level.ts';
+import { WEAPONS_LEVEL } from './modes/runner/logic/weapons-level.ts';
 import { Runner } from './modes/runner/runner.ts';
 
 const MAX_DT = 1 / 20; // avoid huge jumps after a stalled tab
@@ -42,13 +43,28 @@ const MAX_DT = 1 / 20; // avoid huge jumps after a stalled tab
 // ?stress measure the frame rate in a scene with full load (#22),
 // ?gates try out shooting gates in a small test level (#24),
 // ?obstacles the same for obstacles (#32),
-// ?stumble a soldier stumbles every other second (#121).
+// ?stumble a soldier stumbles every other second (#121),
+// ?weapons all weapons from weapon gates and crates in a test level (#26),
+// ?weapon=laser start with that weapon (pistol, machineGun, shotgun, rocket, laser).
 const params = new URLSearchParams(location.search);
 const START_SIZE = Math.max(0, Math.floor(Number(params.get('army')))) || START_ARMY;
 const STRESS = params.has('stress');
 /** A level outside of LEVELS to play instead of them. */
-const TEST_LEVEL = STRESS ? STRESS_LEVEL : params.has('gates') ? GATES_LEVEL : params.has('obstacles') ? OBSTACLES_LEVEL : null;
-const START_WEAPON: WeaponId = params.has('mg') || STRESS ? 'machineGun' : STARTING_WEAPON;
+const TEST_LEVEL = STRESS
+  ? STRESS_LEVEL
+  : params.has('gates')
+    ? GATES_LEVEL
+    : params.has('obstacles')
+      ? OBSTACLES_LEVEL
+      : params.has('weapons')
+        ? WEAPONS_LEVEL
+        : null;
+const weaponParam = params.get('weapon');
+const START_WEAPON: WeaponId = isWeaponId(weaponParam)
+  ? weaponParam
+  : params.has('mg') || STRESS
+    ? 'machineGun'
+    : STARTING_WEAPON;
 
 const container = document.getElementById('game');
 if (!container) throw new Error('#game container missing');

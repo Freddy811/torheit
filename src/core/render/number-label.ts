@@ -31,9 +31,9 @@ export function fitHeight(height: number, width: number, visibleWidth: number): 
 
 /** The crosshair over shooting gates (#129): drawn like a character, so it needs no draw call of its own. */
 export const CROSSHAIR = '⌖';
-/** Characters the atlas can draw; anything else becomes a gap. */
-const CHARS = `0123456789+−×÷-${CROSSHAIR}`;
-const COLS = 4;
+/** Characters the atlas can draw; anything else becomes a gap. Capitals for weapon names on gates and crates (#26). */
+const CHARS = `0123456789+−×÷-${CROSSHAIR}ABCDEFGHIJKLMNOPQRSTUVWXYZ`;
+const COLS = 8;
 const CELL = 128; // px per atlas cell (square)
 const FONT_PX = 100;
 const OUTLINE_PX = 16;
