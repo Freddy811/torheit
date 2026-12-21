@@ -1,0 +1,82 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { ArmyView } from '../../../core/render/army-view.ts';
+import type { NumberLabels } from '../../../core/render/number-label.ts';
+import { STAIRS_AHEAD, STEP_DEPTH, STEP_HEIGHT, climbDone, climbPose, createClimb, createClimbPose, stepClimb, stepMiddle } from '../logic/climb.ts';
+import { STAIRS } from '../logic/stairs.ts';
+import { StairsView } from './stairs-view.ts';
+
+const m = new THREE.Matrix4();
+const positions = (mesh: THREE.InstancedMesh): THREE.Vector3[] =>
+  Array.from({ length: mesh.count }, (_, i) => {
+    mesh.getMatrixAt(i, m);
+    return new THREE.Vector3().setFromMatrixPosition(m);
+  });
+
+/** Plays a whole climb the way runner.ts does. */
+function climbUp(armyLeft: number, bestArmy: number | undefined, each?: (army: ArmyView, view: StairsView) => void) {
+  const shown = new Map<string, number>();
+  const labels = { add: (text: string, _x: number, _y: number, _z: number, height: number) => shown.set(text, height) } as unknown as NumberLabels;
+  const army = new ArmyView();
+  const view = new StairsView();
+  let time = 0;
+  for (; time < 2; time += 1 / 60) army.update(armyLeft, 0, -300, time);
+  const climb = createClimb(armyLeft, bestArmy, 0, 300);
+  view.start(climb);
+  const pose = createClimbPose();
+  while (!climbDone(climb)) {
+    time += 1 / 60;
+    stepClimb(climb, 1 / 60);
+    climbPose(climb, pose);
+    view.update(labels);
+    army.update(pose.count, pose.x, -pose.distance, time, 1 / 60, undefined, undefined, Infinity, undefined, undefined, view);
+    view.updateStaying(time);
+    each?.(army, view);
+  }
+  return { army, view, climb, shown };
+}
+
+const color = (view: StairsView, i: number): string => {
+  const c = new THREE.Color();
+  view.steps.getColorAt(i, c);
+  return c.getHexString();
+};
+
+describe('StairsView', () => {
+  it('leaves nobody out: whoever does not climb on stands on a step below', () => {
+    climbUp(200, 200, (army, view) => expect(army.figures + view.staying.count).toBe(200));
+    const { army, view, climb } = climbUp(200, 200);
+    expect(army.figures).toBe(40);
+    const onStep = STAIRS.map((_, i) => positions(view.staying).filter((p) => Math.abs(-p.z - stepMiddle(climb, i)) < STEP_DEPTH / 2).length);
+    expect(onStep).toEqual([20, 20, 40, 80, 0]);
+  });
+
+  it.each([1, 100, 300, 6085])('has the whole army on the step reached at the end (%i soldiers)', (size) => {
+    const { army, climb } = climbUp(size, size);
+    const step = climb.counts.length - 1;
+    for (const p of positions(army.mesh)) {
+      expect(Math.abs(-p.z - stepMiddle(climb, step))).toBeLessThan(STEP_DEPTH / 2);
+      expect(p.y).toBeGreaterThan((step + 1) * STEP_HEIGHT - 0.01);
+      expect(p.x).toBeGreaterThan(-2.2); // clear of the multipliers
+    }
+  });
+
+  it('shows all multipliers and lights up the step reached', () => {
+    const { view, shown } = climbUp(250, 1000);
+    expect([...shown.keys()]).toEqual(['×1', '×2', '×3', '×4', '×5']);
+    expect(Math.max(...shown.values())).toBe(shown.get('×3'));
+    expect(shown.get('×3')).toBeGreaterThan(shown.get('×4')! * 1.3);
+    const [first, second, third, fourth] = [0, 1, 2, 3].map((i) => color(view, i));
+    expect(first).toBe(second);
+    expect(new Set([second, third, fourth]).size).toBe(3);
+  });
+
+  it('is hidden and empty after a reset and starts afresh', () => {
+    const { view } = climbUp(200, 200);
+    expect(view.group.visible).toBe(true);
+    view.reset();
+    expect(view.group.visible).toBe(false);
+    expect(view.staying.count).toBe(0);
+    expect(view.heightAt(-300 - STAIRS_AHEAD - STEP_DEPTH / 2)).toBe(0);
+  });
+});
