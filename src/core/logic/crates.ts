@@ -11,6 +11,7 @@
 
 import type { Army } from './army.ts';
 import { armyHits, type TrackRect } from './collision.ts';
+import { hpLeft } from './hp.ts';
 import type { WeaponId } from './weapons.ts';
 
 /** What a crate releases when it bursts. MVP: machine gun or soldier bonus. */
@@ -90,7 +91,7 @@ export function hitCrate(state: CrateState, damage: number, army: CrateArmy): Cr
     return { state, army, burst: false };
   }
 
-  const hp = Math.max(0, state.hp - damage);
+  const hp = hpLeft(state.hp, damage);
   if (hp > 0) {
     return { state: { ...state, hp }, army, burst: false };
   }

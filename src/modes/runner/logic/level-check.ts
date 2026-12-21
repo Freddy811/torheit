@@ -37,7 +37,7 @@
 import type { GatePair, GateSide } from '../../../core/logic/gate-pairs.ts';
 import { formationFor } from '../../../core/logic/formation.ts';
 import { STEER_RESPONSIVENESS, stepSteering, type SteeringState } from '../../../core/logic/steering.ts';
-import { STARTING_WEAPON, type WeaponId } from '../../../core/logic/weapons.ts';
+import { NO_BOOST, STARTING_WEAPON, type WeaponBoost, type WeaponId } from '../../../core/logic/weapons.ts';
 import { FIGURE_RADIUS } from '../../../core/logic/obstacles.ts';
 import type { Level } from './level-format.ts';
 import { LOGIC_STEP, createLevelRun, stepLevel, type LevelRun } from './level-run.ts';
@@ -49,6 +49,8 @@ export interface CheckOptions {
   readonly startArmy?: number;
   /** Default: the pistol. */
   readonly startWeapon?: WeaponId;
+  /** What upgrades add to every weapon (#36). Default: nothing. */
+  readonly boost?: WeaponBoost;
   /**
    * The player changes sides this many seconds before a gate, but never
    * before the previous one. Default `Infinity`: right after the previous gate.
@@ -100,10 +102,10 @@ interface Play {
 
 /** Plays every gate route of `level` (2^gate pairs) and returns all results with the best one. */
 export function checkLevel(level: Level, options: CheckOptions = {}): LevelCheck {
-  const { startArmy = level.startArmy, startWeapon = STARTING_WEAPON, switchLead = Infinity } = options;
+  const { startArmy = level.startArmy, startWeapon = STARTING_WEAPON, boost = NO_BOOST, switchLead = Infinity } = options;
   if (!(switchLead >= 0)) throw new RangeError(`switchLead must be non-negative, got ${switchLead}`);
 
-  const run = createLevelRun(level.track, startArmy, startWeapon, level.boss, RUNNER_CONFIG);
+  const run = createLevelRun(level.track, startArmy, startWeapon, level.boss, RUNNER_CONFIG, boost);
   const pairs = run.gatePairs;
   const routes: RouteResult[] = [];
 

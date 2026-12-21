@@ -3,6 +3,7 @@ import {
   RESULT_DELAY,
   START_ARMY,
   askReset,
+  buyUpgrade,
   cancelReset,
   createGameFlow,
   endLevel,
@@ -515,5 +516,84 @@ describe('gameDt', () => {
     startLevel(flow);
     expect(gameDt(flow, -0.01, 1 / 20)).toBe(0);
     expect(gameDt(flow, Number.NaN, 1 / 20)).toBe(0);
+  });
+});
+
+describe('buyUpgrade', () => {
+  it('pays, counts at once and is saved together with the coins', () => {
+    const storage = fakeStorage();
+    storageProgressStore(storage).save({ level: 2, coins: 1000, upgrades: { skins: 1 } });
+    const flow = createGameFlow(3, storageProgressStore(storage));
+    expect(buyUpgrade(flow, 'coinBonus')).toBe(true);
+    expect(flow).toMatchObject({ coins: 700, coinBonus: 10, upgrades: { skins: 1, coinBonus: 1 } });
+    expect(createGameFlow(3, storageProgressStore(storage))).toMatchObject({
+      level: 2,
+      coins: 700,
+      coinBonus: 10,
+      upgrades: { skins: 1, coinBonus: 1 },
+    });
+  });
+
+  it('saves with a single call', () => {
+    const store = memoryProgressStore({ coins: 1000 });
+    const flow = createGameFlow(3, store);
+    const saves: unknown[] = [];
+    store.save = (part) => saves.push(part);
+    buyUpgrade(flow, 'startArmy');
+    expect(saves).toEqual([{ coins: 0, upgrades: { startArmy: 1 } }]);
+  });
+
+  it('changes nothing with too few coins or at the maximum', () => {
+    const store = memoryProgressStore({ coins: 2400, upgrades: { damage: 10 } });
+    const flow = createGameFlow(3, store);
+    const before = store.saved;
+    expect(buyUpgrade(flow, 'startWeapon')).toBe(false);
+    expect(buyUpgrade(flow, 'damage')).toBe(false);
+    expect(flow.coins).toBe(2400);
+    expect(store.saved).toBe(before);
+  });
+
+  it('works between levels only', () => {
+    const flow = createGameFlow(3, memoryProgressStore({ coins: 1e6 }));
+    const tryBuy = () => buyUpgrade(flow, 'damage');
+    expect(tryBuy()).toBe(true); // menu
+    startLevel(flow);
+    expect(tryBuy()).toBe(false);
+    pause(flow);
+    expect(tryBuy()).toBe(false);
+    resume(flow);
+    endLevel(flow, 'victory', 5);
+    expect(tryBuy()).toBe(false);
+    updateFlow(flow, RESULT_DELAY, true);
+    expect(flow.phase).toBe('stairs');
+    expect(tryBuy()).toBe(false);
+    finishStairs(flow);
+    expect(tryBuy()).toBe(true); // result
+    nextLevel(flow);
+    expect(tryBuy()).toBe(true); // start
+  });
+
+  it('raises the coins of the next victory and keeps them through it', () => {
+    const store = memoryProgressStore({ coins: 300 });
+    const flow = createGameFlow(3, store);
+    buyUpgrade(flow, 'coinBonus');
+    startLevel(flow);
+    endLevel(flow, 'victory', 5, 2);
+    expect(flow.coinsWon).toBe(110);
+    expect(store.saved).toMatchObject({ coins: 110, upgrades: { coinBonus: 1 } });
+  });
+
+  it('is undone by a reset', () => {
+    const store = memoryProgressStore({ coins: 300 });
+    const flow = createGameFlow(3, store);
+    buyUpgrade(flow, 'coinBonus');
+    askReset(flow);
+    resetProgress(flow);
+    expect(flow).toMatchObject({ coins: 0, coinBonus: 0, upgrades: {} });
+    expect(store.saved.upgrades).toEqual({});
+  });
+
+  it('counts a saved step above the maximum as the maximum', () => {
+    expect(createGameFlow(3, memoryProgressStore({ upgrades: { coinBonus: 99 } })).coinBonus).toBe(100);
   });
 });
