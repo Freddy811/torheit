@@ -5,6 +5,7 @@ import { hitShootingGate, isGoodGate } from '../logic/gates.ts';
 import { stubCanvas } from './canvas-stub.ts';
 import { GatesView, barShare, gateColor } from './gates-view.ts';
 import { CROSSHAIR, NumberLabels } from './number-label.ts';
+import { WEAPON_ICONS } from './weapon-icons.ts';
 
 stubCanvas();
 
@@ -289,6 +290,23 @@ describe('barShare', () => {
   it('runs from 0 at the start value to 1 at the maximum', () => {
     expect([-30, 5, 40].map((v) => barShare(v, -30, 40))).toEqual([0, 0.5, 1]);
     expect(barShare(5, 5, 5)).toBe(1);
+  });
+});
+
+describe('weapon gate (#28)', () => {
+  it('shows the symbol of its weapon above the name, both inside the gate', () => {
+    const pair: GatePair = { distance: 20, left: { op: 'weapon', weapon: 'laser' }, right: { op: 'add', value: 5 } };
+    const added = new Map<string, { y: number; maxWidth: number }>();
+    const labels = {
+      add: (text: string, _x: number, y: number, _z: number, _height: number, _digits: number, maxWidth: number) =>
+        added.set(text, { y, maxWidth }),
+    } as unknown as NumberLabels;
+    new GatesView([pair], [], 7, labels).update(DT, 0, 0);
+    const icon = added.get(WEAPON_ICONS.laser)!;
+    const name = added.get('LASER')!;
+    expect(icon.y).toBeGreaterThan(name.y);
+    for (const label of [icon, name]) expect(label.maxWidth).toBeLessThan(3.5);
+    expect(added.size).toBe(3);
   });
 });
 

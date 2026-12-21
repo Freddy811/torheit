@@ -33,7 +33,7 @@ Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Star
 | 4 | groß | Abgrund links | Walze rechts |
 | 5 | groß | Abgrund rechts, direkt vor dem besseren Tor (×2) | |
 
-`?weapons` spielt ein Testlevel, in dem jede Waffe einmal vorkommt, über Waffentore (violett, mit dem Namen der Waffe) und Kisten, etwa 35 Sekunden lang: <https://freddy811.github.io/torheit/?weapons>. Jeder Weg gewinnt. Mit `?weapons&weapon=rocket` beginnt es mit dem Raketenwerfer statt der Pistole. Der Spielstand bleibt unberührt.
+`?weapons` spielt ein Testlevel, in dem jede Waffe einmal vorkommt, über Waffentore (violett, mit Symbol und Name der Waffe) und Kisten, etwa 35 Sekunden lang: <https://freddy811.github.io/torheit/?weapons>. Jeder Weg gewinnt. Mit `?weapons&weapon=rocket` beginnt es mit dem Raketenwerfer statt der Pistole. Der Spielstand bleibt unberührt.
 
 | Abschnitt | Waffe | Linkes Tor | Rechtes Tor | Danach |
 | --- | --- | --- | --- | --- |

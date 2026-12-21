@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import type { GateEvent, GatePair, GateSide, ShootingGateState } from '../logic/gate-pairs.ts';
 import { gateLabel, isGoodGate, type Gate, type ShootingGate } from '../logic/gates.ts';
+import { WEAPONS, type WeaponId } from '../logic/weapons.ts';
 import { ImpactDelay } from './impact-delay.ts';
 import { CROSSHAIR, type NumberLabels } from './number-label.ts';
+import { WEAPON_ICONS } from './weapon-icons.ts';
 
 const GATE_HEIGHT = 2.6;
 const POST_SIZE = 0.22;
@@ -14,6 +16,11 @@ const BAD = new THREE.Color('#ff3344');
 /** A weapon gate is neither good nor bad: violet, with the weapon's name instead of a number (#26). */
 const WEAPON_GATE = new THREE.Color('#a24dff');
 const FRAME = new THREE.Color('#ffffff');
+/** Its symbol (#28) and the name below it: heights of their centres and line heights. Both keep to the gate's width. */
+const ICON_Y = 1.6;
+const ICON_HEIGHT = 1.35;
+const NAME_Y = 0.55;
+const NAME_HEIGHT = 0.8;
 /** Posts of a shooting gate: stripes of these two, yellow at the bottom and the top. */
 const STRIPES = [new THREE.Color('#ffd60a'), new THREE.Color('#14161c')] as const;
 const STRIPE_COUNT = 7;
@@ -74,7 +81,7 @@ interface ShownShooting {
  * panels in white frames, with the gate's value as a big number label.
  * A passed pair sinks into the bridge while the chosen gate's number pops up.
  *
- * A weapon gate is violet and shows the name of its weapon ("SCHROT").
+ * A weapon gate is violet and shows its weapon as a symbol above its name ("SCHROT").
  *
  * A shooting gate has a crosshair above it and posts with yellow and black
  * stripes (#129). It counts up as the shots land (`hit`, see `ImpactDelay`)
@@ -261,16 +268,27 @@ export class GatesView {
   }
 
   private label(gate: Gate, chosen: boolean, x: number, z: number, k: number, sy: number, jump: number, chars = 0, maxWidth: number): void {
+    if (gate.op === 'weapon') {
+      this.weaponLabel(gate.weapon, chosen, x, z, k, sy, maxWidth);
+      return;
+    }
     if (chosen) {
       // The chosen value pops up and grows while the gate sinks.
       const size = (1 + k * 0.6) * jump;
-      // A weapon's name is wide already: it keeps to its gate's width, or it would run off the screen.
-      const width = gate.op === 'weapon' ? maxWidth : maxWidth * size;
-      this.labels.add(gateLabel(gate), x, LABEL_Y + k * 2.2, z, LABEL_HEIGHT * size, chars, width, LABEL_FRONT);
+      this.labels.add(gateLabel(gate), x, LABEL_Y + k * 2.2, z, LABEL_HEIGHT * size, chars, maxWidth * size, LABEL_FRONT);
     } else if (sy > 0.35) {
       const size = sy * jump;
       this.labels.add(gateLabel(gate), x, LABEL_Y * sy, z, LABEL_HEIGHT * size, chars, maxWidth * size, LABEL_FRONT);
     }
+  }
+
+  /** Symbol and name of a weapon gate. Chosen, both rise while the gate sinks; they stay as wide as the gate, or they would run off the screen. */
+  private weaponLabel(weapon: WeaponId, chosen: boolean, x: number, z: number, k: number, sy: number, maxWidth: number): void {
+    if (!chosen && sy <= 0.35) return;
+    const size = chosen ? 1 : sy;
+    const rise = chosen ? k * 2.2 : 0;
+    this.labels.add(WEAPON_ICONS[weapon], x, ICON_Y * size + rise, z, ICON_HEIGHT * size, 0, maxWidth * size, LABEL_FRONT);
+    this.labels.add(WEAPONS[weapon].label, x, NAME_Y * size + rise, z, NAME_HEIGHT * size, 0, maxWidth * size, LABEL_FRONT);
   }
 
   private post(x: number, z: number, h: number, w: number, striped: boolean): void {

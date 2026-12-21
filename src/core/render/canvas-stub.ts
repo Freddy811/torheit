@@ -10,6 +10,7 @@ export function stubCanvas(): void {
     arc: () => {},
     moveTo: () => {},
     lineTo: () => {},
+    closePath: () => {},
     stroke: () => {},
     fill: () => {},
     measureText: (ch: string) => ({ width: ch === '1' ? 52 : ch === '-' ? 40 : 66 }),
