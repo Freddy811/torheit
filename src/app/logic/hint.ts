@@ -7,7 +7,7 @@
  * explain is there (`due`); render/hint-text.ts shows it.
  */
 
-import type { ProgressStore } from './game-flow.ts';
+import type { ProgressStore } from './save.ts';
 
 /** Seconds a hint stays up. */
 export const HINT_TIME = 2.2;

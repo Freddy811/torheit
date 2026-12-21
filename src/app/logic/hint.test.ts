@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { memoryProgressStore } from './game-flow.ts';
+import { memoryProgressStore } from './save.ts';
 import { HINT_TIME, createHint, resetHint, updateHint } from './hint.ts';
 
 describe('one-time hint', () => {

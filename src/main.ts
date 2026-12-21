@@ -8,18 +8,17 @@ import {
   enterFinale,
   finishStairs,
   gameDt,
-  memoryProgressStore,
   nextLevel,
   pause,
   resetProgress,
   resume,
   startLevel,
-  storageProgressStore,
   toMenu,
   togglePause,
   updateFlow,
 } from './app/logic/game-flow.ts';
 import { createHint, resetHint, updateHint } from './app/logic/hint.ts';
+import { memoryProgressStore, storageProgressStore } from './app/logic/save.ts';
 import { FlowOverlay } from './app/render/flow-overlay.ts';
 import { FpsMeter } from './app/render/fps-meter.ts';
 import { HintText } from './app/render/hint-text.ts';

@@ -9,19 +9,18 @@ import {
   enterFinale,
   finishStairs,
   gameDt,
-  memoryProgressStore,
   nextLevel,
   pause,
   resetProgress,
   resume,
   startLevel,
-  storageProgressStore,
   toMenu,
   togglePause,
   updateFlow,
   type GameFlow,
-  type KeyValueStorage,
 } from './game-flow.ts';
+import { memoryProgressStore, storageProgressStore } from './save.ts';
+import { fakeStorage } from './storage-stub.ts';
 
 const DT = 1 / 60;
 
@@ -31,20 +30,6 @@ function settle(flow: GameFlow, seconds = RESULT_DELAY + 0.1): void {
     updateFlow(flow, DT, true);
     finishStairs(flow);
   }
-}
-
-function fakeStorage(initial: Record<string, string> = {}): KeyValueStorage & { data: Record<string, string> } {
-  const data = { ...initial };
-  return {
-    data,
-    getItem: (k) => data[k] ?? null,
-    setItem: (k, v) => {
-      data[k] = v;
-    },
-    removeItem: (k) => {
-      delete data[k];
-    },
-  };
 }
 
 describe('createGameFlow', () => {
@@ -58,16 +43,16 @@ describe('createGameFlow', () => {
   });
 
   it('continues at the saved level', () => {
-    const flow = createGameFlow(3, memoryProgressStore(2));
+    const flow = createGameFlow(3, memoryProgressStore({ level: 2 }));
     expect(flow.level).toBe(2);
     expect(flow.hasProgress).toBe(true);
   });
 
   it('starts over when all levels are done, and ignores broken values', () => {
-    expect(createGameFlow(3, memoryProgressStore(3))).toMatchObject({ level: 0, hasProgress: true });
-    expect(createGameFlow(3, memoryProgressStore(7)).level).toBe(0);
-    expect(createGameFlow(3, memoryProgressStore(-1)).level).toBe(0);
-    expect(createGameFlow(3, memoryProgressStore(1.5)).level).toBe(0);
+    expect(createGameFlow(3, memoryProgressStore({ level: 3 }))).toMatchObject({ level: 0, hasProgress: true });
+    expect(createGameFlow(3, memoryProgressStore({ level: 7 })).level).toBe(0);
+    expect(createGameFlow(3, memoryProgressStore({ level: -1 })).level).toBe(0);
+    expect(createGameFlow(3, memoryProgressStore({ level: 1.5 })).level).toBe(0);
   });
 
   it('needs at least one level', () => {
@@ -205,6 +190,70 @@ describe('bonus stairs (#33)', () => {
   });
 });
 
+describe('coins (#35)', () => {
+  const win = (flow: GameFlow, multiplier = 1): void => {
+    startLevel(flow);
+    enterFinale(flow);
+    endLevel(flow, 'victory', 5, multiplier);
+  };
+
+  it('are paid and saved together with the next level as soon as the level is won', () => {
+    const store = memoryProgressStore({ level: 1, coins: 100 });
+    const flow = createGameFlow(3, store);
+    expect(flow.coins).toBe(100);
+    win(flow, 3);
+    expect(flow).toMatchObject({ phase: 'finale', coinsWon: 180, coins: 280 }); // level 2: 60 × 3
+    expect(store.saved).toMatchObject({ level: 2, coins: 280 });
+  });
+
+  it('are paid once per run, however the level is left', () => {
+    const store = memoryProgressStore();
+    const flow = createGameFlow(3, store);
+    win(flow, 2);
+    expect(endLevel(flow, 'victory', 5, 2)).toBe(false);
+    pause(flow);
+    toMenu(flow);
+    expect(flow).toMatchObject({ coins: 100, coinsWon: 0 });
+    win(flow, 1);
+    settle(flow);
+    expect(flow).toMatchObject({ phase: 'result', coins: 160, coinsWon: 60 });
+    nextLevel(flow);
+    expect(flow).toMatchObject({ coins: 160, coinsWon: 0 });
+    expect(store.saved.coins).toBe(160);
+  });
+
+  it('are not paid for a defeat, and none are lost', () => {
+    const store = memoryProgressStore({ level: 1, coins: 70 });
+    const flow = createGameFlow(3, store);
+    startLevel(flow);
+    endLevel(flow, 'defeat', 0, 5);
+    settle(flow);
+    expect(flow).toMatchObject({ coins: 70, coinsWon: 0 });
+    expect(store.saved).toMatchObject({ level: 1, coins: 70 });
+  });
+
+  it('grow with the coin bonus', () => {
+    const flow = createGameFlow(3, memoryProgressStore());
+    flow.coinBonus = 30;
+    win(flow, 2);
+    expect(flow.coinsWon).toBe(130);
+  });
+
+  it('survive a reload on the stairs', () => {
+    const storage = fakeStorage();
+    const flow = createGameFlow(3, storageProgressStore(storage));
+    win(flow, 4);
+    updateFlow(flow, RESULT_DELAY, true);
+    expect(flow.phase).toBe('stairs');
+    expect(createGameFlow(3, storageProgressStore(storage))).toMatchObject({ phase: 'menu', level: 1, coins: 200 });
+  });
+
+  it('can be reset even if the level next to them is broken', () => {
+    expect(createGameFlow(3, memoryProgressStore({ coins: 5 })).hasProgress).toBe(true);
+    expect(createGameFlow(3, memoryProgressStore({ upgrades: { damage: 1 } })).hasProgress).toBe(true);
+  });
+});
+
 describe('result → next level or restart', () => {
   it('after a victory goes on to the next level and saves it', () => {
     const store = memoryProgressStore();
@@ -212,7 +261,7 @@ describe('result → next level or restart', () => {
     startLevel(flow);
     enterFinale(flow);
     endLevel(flow, 'victory', 3);
-    expect(store.saved).toBe(1); // saved as soon as it is won
+    expect(store.saved.level).toBe(1); // saved as soon as it is won
     settle(flow);
     expect(nextLevel(flow)).toBe(true);
     expect(flow.phase).toBe('start');
@@ -221,7 +270,7 @@ describe('result → next level or restart', () => {
   });
 
   it('after a defeat restarts the same level and saves nothing', () => {
-    const store = memoryProgressStore(1);
+    const store = memoryProgressStore({ level: 1 });
     const flow = createGameFlow(3, store);
     startLevel(flow);
     endLevel(flow, 'defeat', 0);
@@ -229,11 +278,11 @@ describe('result → next level or restart', () => {
     nextLevel(flow);
     expect(flow.phase).toBe('start');
     expect(flow.level).toBe(1);
-    expect(store.saved).toBe(1);
+    expect(store.saved.level).toBe(1);
   });
 
   it('after the last level starts over at the first', () => {
-    const store = memoryProgressStore(2);
+    const store = memoryProgressStore({ level: 2 });
     const flow = createGameFlow(3, store);
     startLevel(flow);
     endLevel(flow, 'victory', 1);
@@ -241,7 +290,7 @@ describe('result → next level or restart', () => {
     nextLevel(flow);
     expect(flow.level).toBe(0);
     // Saved is that all are done: a version with more levels goes on with the first new one.
-    expect(store.saved).toBe(3);
+    expect(store.saved.level).toBe(3);
     expect(createGameFlow(3, store).level).toBe(0);
     expect(createGameFlow(5, store).level).toBe(3);
   });
@@ -345,14 +394,14 @@ describe('togglePause', () => {
 
 describe('main menu', () => {
   it('starts the level directly, without the start screen', () => {
-    const flow = createGameFlow(3, memoryProgressStore(1));
+    const flow = createGameFlow(3, memoryProgressStore({ level: 1 }));
     expect(startLevel(flow)).toBe(true);
     expect(flow.phase).toBe('run');
     expect(flow.level).toBe(1);
   });
 
   it('is reached from the pause only and gives up the run', () => {
-    const store = memoryProgressStore(1);
+    const store = memoryProgressStore({ level: 1 });
     const flow = createGameFlow(3, store);
     expect(toMenu(flow)).toBe(false);
     startLevel(flow);
@@ -362,7 +411,7 @@ describe('main menu', () => {
     expect(toMenu(flow)).toBe(true);
     expect(flow.phase).toBe('menu');
     expect(flow.level).toBe(1);
-    expect(store.saved).toBe(1);
+    expect(store.saved.level).toBe(1);
     startLevel(flow);
     expect(flow.phase).toBe('run'); // from the top, not back in the finale
   });
@@ -403,7 +452,7 @@ describe('main menu', () => {
 
 describe('reset progress', () => {
   it('asks first, then deletes everything saved and goes back to level 1', () => {
-    const storage = fakeStorage({ k: '{"level":2,"coins":500}', other: 'x' });
+    const storage = fakeStorage({ k: '{"version":1,"level":2,"coins":500,"upgrades":{"damage":2}}', other: 'x' });
     const flow = createGameFlow(3, storageProgressStore(storage, 'k'));
     expect(resetProgress(flow)).toBe(false); // not without asking
     expect(askReset(flow)).toBe(true);
@@ -413,22 +462,23 @@ describe('reset progress', () => {
     expect(flow.level).toBe(0);
     expect(flow.hasProgress).toBe(false);
     expect(storage.data).toEqual({ other: 'x' });
-    expect(createGameFlow(3, storageProgressStore(storage, 'k')).level).toBe(0);
+    expect(flow.coins).toBe(0);
+    expect(createGameFlow(3, storageProgressStore(storage, 'k'))).toMatchObject({ level: 0, coins: 0, hasProgress: false });
   });
 
   it('keeps everything when cancelled', () => {
-    const store = memoryProgressStore(2);
+    const store = memoryProgressStore({ level: 2 });
     const flow = createGameFlow(3, store);
     expect(cancelReset(flow)).toBe(false);
     askReset(flow);
     expect(cancelReset(flow)).toBe(true);
     expect(flow.phase).toBe('menu');
     expect(flow.level).toBe(2);
-    expect(store.saved).toBe(2);
+    expect(store.saved.level).toBe(2);
   });
 
   it('does not start a level while asking', () => {
-    const flow = createGameFlow(3, memoryProgressStore(2));
+    const flow = createGameFlow(3, memoryProgressStore({ level: 2 }));
     askReset(flow);
     expect(startLevel(flow)).toBe(false);
     expect(togglePause(flow)).toBe(false);
@@ -436,7 +486,7 @@ describe('reset progress', () => {
 
   it('is only offered in the menu and with progress', () => {
     expect(askReset(createGameFlow(3, memoryProgressStore()))).toBe(false);
-    const flow = createGameFlow(3, memoryProgressStore(1));
+    const flow = createGameFlow(3, memoryProgressStore({ level: 1 }));
     startLevel(flow);
     expect(askReset(flow)).toBe(false);
   });
@@ -465,70 +515,5 @@ describe('gameDt', () => {
     startLevel(flow);
     expect(gameDt(flow, -0.01, 1 / 20)).toBe(0);
     expect(gameDt(flow, Number.NaN, 1 / 20)).toBe(0);
-  });
-});
-
-describe('storageProgressStore', () => {
-  it('saves and loads the level as JSON', () => {
-    const storage = fakeStorage();
-    const store = storageProgressStore(storage, 'k');
-    expect(store.load()).toBeNull();
-    store.save(4);
-    expect(storage.data['k']).toBe('{"level":4}');
-    expect(store.load()).toBe(4);
-  });
-
-  it('takes someone who finished the first 10 levels, when there were no more, to level 11', () => {
-    const store = storageProgressStore(fakeStorage({ k: '{"level":0}' }), 'k');
-    expect(createGameFlow(20, store).level).toBe(10);
-  });
-
-  it('remembers hints next to the level, in either order, until everything is cleared', () => {
-    const storage = fakeStorage({ k: '{"level":10}' }); // saved before there were hints
-    const store = storageProgressStore(storage, 'k');
-    expect(store.hintSeen('a')).toBe(false);
-    store.saveHintSeen('a');
-    store.saveHintSeen('a');
-    expect(store.load()).toBe(10);
-    store.save(11);
-    expect(storage.data['k']).toBe('{"level":11,"hints":["a"]}');
-    expect([store.hintSeen('a'), store.hintSeen('b')]).toEqual([true, false]);
-    store.clear();
-    expect(store.hintSeen('a')).toBe(false);
-  });
-
-  it('keeps a hint without any progress, and is not confused by broken hints', () => {
-    const storage = fakeStorage();
-    storageProgressStore(storage, 'k').saveHintSeen('a');
-    expect(storageProgressStore(storage, 'k').load()).toBeNull();
-    expect(storageProgressStore(fakeStorage({ k: '{"level":3,"hints":"a"}' }), 'k').hintSeen('a')).toBe(false);
-  });
-
-  it('treats broken or foreign values as no progress', () => {
-    for (const raw of ['nope', '{"level":"2"}', '{"level":-3}', 'null', '{}']) {
-      expect(storageProgressStore(fakeStorage({ k: raw }), 'k').load()).toBeNull();
-    }
-  });
-
-  it('never throws when the storage is missing or blocked', () => {
-    const blocked: KeyValueStorage = {
-      getItem: () => {
-        throw new Error('SecurityError');
-      },
-      setItem: () => {
-        throw new Error('QuotaExceededError');
-      },
-      removeItem: () => {
-        throw new Error('SecurityError');
-      },
-    };
-    expect(storageProgressStore(blocked).load()).toBeNull();
-    expect(() => storageProgressStore(blocked).save(1)).not.toThrow();
-    expect(storageProgressStore(null).load()).toBeNull();
-    expect(() => storageProgressStore(null).save(1)).not.toThrow();
-    expect(storageProgressStore(blocked).hintSeen('a')).toBe(false);
-    expect(() => storageProgressStore(blocked).saveHintSeen('a')).not.toThrow();
-    expect(() => storageProgressStore(blocked).clear()).not.toThrow();
-    expect(() => storageProgressStore(null).clear()).not.toThrow();
   });
 });

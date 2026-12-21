@@ -3,7 +3,6 @@ import {
   createGameFlow,
   endLevel,
   finishStairs,
-  memoryProgressStore,
   startLevel,
   updateFlow,
   type GameFlow,
@@ -21,6 +20,7 @@ import {
   stepContinueGate,
   victoryQuip,
 } from './result-screen.ts';
+import { memoryProgressStore } from './save.ts';
 
 /** A flow that played `level` (0-based) to the result with this outcome. */
 function ended(outcome: Outcome, armyLeft: number, level = 0): GameFlow {
@@ -55,6 +55,15 @@ describe('resultContent', () => {
     expect(c.quip).toBe(victoryQuip(42));
   });
 
+  it('shows the coins won, the multiplier and all coins in hand after a victory', () => {
+    const flow = createGameFlow(10, memoryProgressStore({ level: 2, coins: 1030 }));
+    startLevel(flow);
+    endLevel(flow, 'victory', 42, 3);
+    updateFlow(flow, 1, true);
+    finishStairs(flow);
+    expect(resultContent(flow)).toMatchObject({ coins: '+210', coinsLine: 'Treppe ×3 · Gesamt 1.240' });
+  });
+
   it('uses the singular for one soldier', () => {
     const c = resultContent(ended('victory', 1))!;
     expect(c.army).toBe('1');
@@ -67,6 +76,7 @@ describe('resultContent', () => {
     expect(c.title).toBe('Niederlage');
     expect(c.levelLine).toBe('Level 5');
     expect(c.army).toBeNull();
+    expect(c.coins).toBeNull();
     expect(c.action).toBe('Nochmal');
     expect(c.quip).toBe(defeatQuip(4));
   });
