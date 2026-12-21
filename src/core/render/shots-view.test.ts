@@ -12,7 +12,7 @@ function simulate(view: ShotsView, weapon: 'pistol' | 'machineGun', shotsPerFram
   for (let f = 0; f < Math.round(seconds / DT); f++) {
     if (shotsPerFrame > 0) view.fire(shotsPerFrame, 0, -WEAPONS[weapon].range, 1);
     view.update(DT, weapon, army, 0, 0);
-    maxVisible = Math.max(maxVisible, view.mesh.count);
+    maxVisible = Math.max(maxVisible, view.tracers.mesh.count);
   }
   return maxVisible;
 }
@@ -23,7 +23,7 @@ describe('ShotsView', () => {
     const max = simulate(view, 'machineGun', 30, 3);
     expect(max).toBeGreaterThan(0);
     expect(max).toBeLessThanOrEqual(SHOT_POOL_SIZE);
-    expect(view.mesh.instanceMatrix.count).toBe(SHOT_POOL_SIZE);
+    expect(view.tracers.mesh.instanceMatrix.count).toBe(SHOT_POOL_SIZE);
   });
 
   it('shows only a representative number of shots: the machine gun more than the pistol', () => {
@@ -37,14 +37,14 @@ describe('ShotsView', () => {
     const view = new ShotsView();
     view.fire(1, 0, -20, 1);
     view.update(DT, 'pistol', 1, 0, 0);
-    expect(view.mesh.count).toBe(1);
+    expect(view.tracers.mesh.count).toBe(1);
   });
 
   it('lets tracers land and frees their slots when no more shots come', () => {
     const view = new ShotsView();
     simulate(view, 'machineGun', 30, 1);
     simulate(view, 'machineGun', 0, 2);
-    expect(view.mesh.count).toBe(0);
+    expect(view.tracers.mesh.count).toBe(0);
   });
 
   it('clear() removes all tracers', () => {
@@ -52,7 +52,7 @@ describe('ShotsView', () => {
     simulate(view, 'pistol', 5, 0.5);
     view.clear();
     view.update(DT, 'pistol', 10, 0, 0);
-    expect(view.mesh.count).toBe(0);
+    expect(view.tracers.mesh.count).toBe(0);
   });
 });
 
@@ -61,16 +61,16 @@ describe('ShotsView final shot', () => {
     const view = new ShotsView();
     view.fire(1, 0, -20, 1); // uses the cooldown slot
     view.update(DT, 'pistol', 12, 0, 0);
-    expect(view.mesh.count).toBe(1);
+    expect(view.tracers.mesh.count).toBe(1);
     view.fire(5, 0, -20, 1, true);
     view.update(DT, 'pistol', 12, 0, 0);
-    expect(view.mesh.count).toBe(2); // despite the pistol's rate cap
+    expect(view.tracers.mesh.count).toBe(2); // despite the pistol's rate cap
     const frames = Math.ceil(shotFlightTime('pistol', 20) / DT);
     for (let f = 1; f < frames - 1; f++) view.update(DT, 'pistol', 12, 0, 0);
-    expect(view.mesh.count).toBeGreaterThan(0);
+    expect(view.tracers.mesh.count).toBeGreaterThan(0);
     view.update(DT, 'pistol', 12, 0, 0);
     view.update(DT, 'pistol', 12, 0, 0);
-    expect(view.mesh.count).toBe(0); // no more tracers after the final one
+    expect(view.tracers.mesh.count).toBe(0); // no more tracers after the final one
   });
 });
 
@@ -94,7 +94,7 @@ describe('ShotsView density', () => {
       view.fire(90, 0, -WEAPONS.machineGun.range, 1);
       view.update(1 / 20, 'machineGun', 300, 0, 0);
     }
-    expect(view.mesh.count).toBeGreaterThan(230);
+    expect(view.tracers.mesh.count).toBeGreaterThan(230);
   });
 
   it('lands every tracer, also from the rear, no later than the final one', () => {
@@ -104,10 +104,10 @@ describe('ShotsView density', () => {
       const { range } = WEAPONS[weapon];
       view.fire(30, 0, -range, 1, true);
       view.update(DT, weapon, 300, 0, 0);
-      expect(view.mesh.count).toBeGreaterThan(1);
+      expect(view.tracers.mesh.count).toBeGreaterThan(1);
       const frames = Math.ceil(shotFlightTime(weapon, range) / DT);
       for (let f = 0; f < frames; f++) view.update(DT, weapon, 300, 0, 0);
-      expect(view.mesh.count).toBe(0);
+      expect(view.tracers.mesh.count).toBe(0);
     }
   });
 
@@ -118,7 +118,7 @@ describe('ShotsView density', () => {
     view.fire(40, 1, -20, 1, true);
     view.fire(40, -1, -18, 1, true); // spill-over: both get their tracers
     view.update(DT, 'machineGun', 300, 0, 0);
-    expect(view.mesh.count).toBeGreaterThan(15);
+    expect(view.tracers.mesh.count).toBeGreaterThan(15);
   });
 
   it('starts shots at the figures of an army squeezed against the edge (#96)', () => {
@@ -131,7 +131,7 @@ describe('ShotsView density', () => {
       view.clear();
       view.fire(30, 0, -20, 0);
       view.update(0.05, 'machineGun', 300, 0, 1e6, squeeze); // target endlessly far: x stays put
-      for (let i = 0; i < view.mesh.count; i++) minX = Math.min(minX, view.mesh.instanceMatrix.array[i * 16 + 12]!);
+      for (let i = 0; i < view.tracers.mesh.count; i++) minX = Math.min(minX, view.tracers.mesh.instanceMatrix.array[i * 16 + 12]!);
     }
     expect(minX).toBeGreaterThan(-half * 0.41); // squeezed inner side, not −half
   });
@@ -140,10 +140,10 @@ describe('ShotsView density', () => {
     const view = new ShotsView();
     view.fire(1, 0, -20, 1);
     view.update(DT, 'pistol', 1, 0, 0);
-    expect(view.mesh.instanceMatrix.updateRanges).toEqual([{ start: 0, count: 16 }]);
-    expect(view.mesh.instanceColor!.updateRanges).toEqual([{ start: 0, count: 3 }]);
-    const { version } = view.mesh.instanceColor!;
+    expect(view.tracers.mesh.instanceMatrix.updateRanges).toEqual([{ start: 0, count: 16 }]);
+    expect(view.tracers.mesh.instanceColor!.updateRanges).toEqual([{ start: 0, count: 3 }]);
+    const { version } = view.tracers.mesh.instanceColor!;
     view.update(DT, 'pistol', 1, 0, 0);
-    expect(view.mesh.instanceColor!.version).toBe(version); // colours only when tracers change
+    expect(view.tracers.mesh.instanceColor!.version).toBe(version); // colours only when tracers change
   });
 });

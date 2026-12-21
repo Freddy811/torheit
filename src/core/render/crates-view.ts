@@ -1,14 +1,16 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bounceLoss, type Crate, type CrateState } from '../logic/crates.ts';
-import { WEAPONS } from '../logic/weapons.ts';
+import { WEAPONS, WEAPON_IDS, type WeaponId } from '../logic/weapons.ts';
 import { ImpactDelay } from './impact-delay.ts';
+import { colored, merge } from './instances.ts';
 import type { NumberLabels } from './number-label.ts';
+import { WEAPON_ICONS, createWeaponModel } from './weapon-icons.ts';
 
 /**
  * Weapon crates (GDD "Mechaniken > Waffenkisten", "Look & Feel"): a low-poly
  * wooden crate with its HP number above it and its content floating on top
- * (a machine gun, or a blue soldier with "+N" on the crate's front).
+ * (a model of the weapon, with its symbol and name on the crate's front, or a
+ * blue soldier with "+N").
  *
  * What is shown follows the visible shots, not the logic: hits are reported
  * with the tracers' flight time (`hit`), the HP number counts down as they
@@ -16,9 +18,10 @@ import type { NumberLabels } from './number-label.ts';
  * into a crate with HP left shows at once: the crate tips over and "−N"
  * rises for the soldiers lost.
  *
- * Draw calls: crate bodies, weapon icons, soldier icons and splinters are
- * one InstancedMesh each (a mesh with nothing to show is hidden); the numbers
- * go into the shared `NumberLabels` batch. At most 4, however many crates.
+ * Draw calls: crate bodies, the models of each weapon, soldier icons and
+ * splinters are one InstancedMesh each (a mesh with nothing to show is hidden);
+ * the numbers go into the shared `NumberLabels` batch. At most 3 plus the
+ * different weapons in crates in sight, however many crates.
  *
  * Coordinates: the logic runs along +distance, the scene towards −z.
  */
@@ -40,32 +43,12 @@ const BEHIND_CULL = 6;
 
 const WOOD = new THREE.Color('#d29a4e');
 const WOOD_DARK = new THREE.Color('#8a5523');
-const GUN = new THREE.Color('#2b2f38');
-const GUN_ACCENT = new THREE.Color('#ff7a1a');
 const SOLDIER = new THREE.Color('#2f6bff');
 
 /** Shown state per crate. */
 const STANDING = 0;
 const BURST = 1;
 const BOUNCED = 2;
-
-function colored(geometry: THREE.BufferGeometry, color: THREE.Color): THREE.BufferGeometry {
-  const g = geometry.index ? geometry.toNonIndexed() : geometry;
-  if (g !== geometry) geometry.dispose();
-  const n = g.getAttribute('position').count;
-  const colors = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) color.toArray(colors, i * 3);
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  return g;
-}
-
-function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const merged = mergeGeometries(parts);
-  for (const p of parts) p.dispose();
-  if (!merged) throw new Error('Could not build crate geometry');
-  merged.computeVertexNormals();
-  return merged;
-}
 
 /** Unit crate standing on y = 0: light boards inside a dark frame of 12 beams. */
 function createCrateGeometry(): THREE.BufferGeometry {
@@ -84,18 +67,6 @@ function createCrateGeometry(): THREE.BufferGeometry {
     colored(new THREE.BoxGeometry(1.15, 0.1, 0.06).rotateZ(Math.PI / 4).translate(0, 0.5, 0.47), WOOD_DARK),
   );
   return merge(parts);
-}
-
-/** Machine gun, about 1 unit long along x, centred on the origin. */
-function createGunGeometry(): THREE.BufferGeometry {
-  return merge([
-    colored(new THREE.BoxGeometry(0.5, 0.2, 0.16).translate(-0.05, 0, 0), GUN), // receiver
-    colored(new THREE.CylinderGeometry(0.05, 0.05, 0.55, 6).rotateZ(Math.PI / 2).translate(0.45, 0.03, 0), GUN),
-    colored(new THREE.CylinderGeometry(0.085, 0.085, 0.24, 6).rotateZ(Math.PI / 2).translate(0.3, 0.03, 0), GUN_ACCENT),
-    colored(new THREE.BoxGeometry(0.3, 0.14, 0.12).translate(-0.42, -0.02, 0), GUN), // stock
-    colored(new THREE.BoxGeometry(0.09, 0.22, 0.1).rotateZ(-0.3).translate(-0.12, -0.18, 0), GUN), // grip
-    colored(new THREE.BoxGeometry(0.12, 0.26, 0.1).translate(0.08, -0.2, 0), GUN_ACCENT), // magazine
-  ]);
 }
 
 /** Faceless soldier like the army's figures, about 1 unit tall, centred on the origin. */
@@ -120,7 +91,8 @@ export class CratesView {
   readonly group = new THREE.Group();
 
   private readonly bodies: THREE.InstancedMesh;
-  private readonly guns: THREE.InstancedMesh;
+  /** Only the weapons that are in crates of this level. */
+  private readonly guns: { readonly weapon: WeaponId; readonly mesh: THREE.InstancedMesh; shown: number }[] = [];
   private readonly soldiers: THREE.InstancedMesh;
   private readonly splinters: THREE.InstancedMesh;
 
@@ -164,14 +136,17 @@ export class CratesView {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     const count = (kind: Crate['content']['kind']) => crates.filter((c) => c.content.kind === kind).length;
     this.bodies = instanced(createCrateGeometry(), material, n);
-    this.guns = instanced(createGunGeometry(), material, count('weapon'));
+    for (const weapon of WEAPON_IDS) {
+      const n = crates.filter((c) => c.content.kind === 'weapon' && c.content.weapon === weapon).length;
+      if (n > 0) this.guns.push({ weapon, mesh: instanced(createWeaponModel(weapon), material, n), shown: 0 });
+    }
     this.soldiers = instanced(createSoldierGeometry(), material, count('soldiers'));
 
     const splinterMaterial = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true });
     this.splinters = instanced(new THREE.BoxGeometry(1, 1, 1), splinterMaterial, SPLINTER_POOL_SIZE);
     for (let i = 0; i < SPLINTER_POOL_SIZE; i++) this.splinters.setColorAt(i, i % 3 === 0 ? WOOD_DARK : WOOD);
 
-    this.group.add(this.bodies, this.guns, this.soldiers, this.splinters);
+    this.group.add(this.bodies, ...this.guns.map((g) => g.mesh), this.soldiers, this.splinters);
     this.reset();
   }
 
@@ -210,7 +185,7 @@ export class CratesView {
     this.impacts.update(dt, this.onLand);
 
     let bodies = 0;
-    let guns = 0;
+    for (const g of this.guns) g.shown = 0;
     let soldiers = 0;
     for (let i = 0; i < this.crates.length; i++) {
       const crate = this.crates[i]!;
@@ -260,8 +235,9 @@ export class CratesView {
         this.dummy.rotation.set(0, time * 1.6 + i + pickup * 8, 0);
         this.dummy.scale.setScalar(size);
         this.dummy.updateMatrix();
-        if (crate.content.kind === 'weapon') this.guns.setMatrixAt(guns++, this.dummy.matrix);
-        else this.soldiers.setMatrixAt(soldiers++, this.dummy.matrix);
+        if (crate.content.kind === 'weapon') {
+          for (const g of this.guns) if (g.weapon === crate.content.weapon) g.mesh.setMatrixAt(g.shown++, this.dummy.matrix);
+        } else this.soldiers.setMatrixAt(soldiers++, this.dummy.matrix);
       }
 
       // Numbers: HP above, "+N" or the weapon's name on the front, "−N" rising after a bounce.
@@ -275,14 +251,15 @@ export class CratesView {
         if (crate.content.kind === 'soldiers') {
           this.labels.add(`+${crate.content.amount}`, crate.x, w * 0.5, z + w / 2 + 0.3, w * 0.36);
         } else {
-          // Which weapon: the gun on top looks the same for all of them (#26; own symbols with #28).
-          this.labels.add(WEAPONS[crate.content.weapon].label, crate.x, w * 0.5, z + w / 2 + 0.3, w * 0.36, 0, w);
+          const { weapon } = crate.content;
+          this.labels.add(WEAPON_ICONS[weapon], crate.x, w * 0.62, z + w / 2 + 0.3, w * 0.5, 0, w);
+          this.labels.add(WEAPONS[weapon].label, crate.x, w * 0.24, z + w / 2 + 0.3, w * 0.3, 0, w);
         }
       }
     }
 
     this.finish(this.bodies, bodies);
-    this.finish(this.guns, guns);
+    for (const g of this.guns) this.finish(g.mesh, g.shown);
     this.finish(this.soldiers, soldiers);
     this.updateSplinters(dt);
   }

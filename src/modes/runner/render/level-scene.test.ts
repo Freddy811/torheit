@@ -6,6 +6,7 @@ import { currentGate } from '../../../core/logic/gate-pairs.ts';
 import type { Gate } from '../../../core/logic/gates.ts';
 import { MAX_FALL_TIME } from '../../../core/logic/falling.ts';
 import { OBSTACLE_DEFAULTS, type Obstacle } from '../../../core/logic/obstacles.ts';
+import type { WeaponId } from '../../../core/logic/weapons.ts';
 import { DEFAULT_BOSS } from '../logic/boss.ts';
 import { GATES_LEVEL } from '../logic/gates-level.ts';
 import { createLevelRun, stepLevel } from '../logic/level-run.ts';
@@ -26,7 +27,7 @@ const CONFIG = { speed: 6, margin: 0, spacing: FORMATION_SPACING, maxHalfWidth: 
 function setup(
   crate: Crate | null,
   armySize: number,
-  weapon: 'pistol' | 'machineGun' = 'pistol',
+  weapon: WeaponId = 'pistol',
   enemies: EnemyGroupInit[] = [],
   bossHp = 1e6,
 ) {
@@ -94,6 +95,42 @@ describe('LevelScene: what is shown follows the visible shots', () => {
     expect(level.field.crates[0]!.status).toBe('bounced');
     expect(scene.crateView.shownGone(0)).toBe(true);
     expect(run.army.count).toBe(0); // lost ⌊rest HP ÷ 10⌋ ≥ 12 soldiers
+  });
+});
+
+describe('LevelScene: shots of the other weapons (#28)', () => {
+  const crate: Crate = { z: 20, x: 0, width: 1.6, hp: 1000, content: { kind: 'soldiers', amount: 5 } };
+
+  it('shows one laser beam per shot, through the crate into the horde behind it', () => {
+    const { level, scene, step } = setup(crate, 1, 'laser', [{ z: 26, count: 40, speed: 0 }]);
+    let f = 0;
+    while (level.hits.length === 0 && f++ < 300) step();
+    expect(level.hits).toHaveLength(2);
+    const { mesh } = scene.shots.beams;
+    expect(mesh.count).toBe(2 + 4); // glow and core of one beam, a flash per hit
+    const beam = new THREE.Matrix4();
+    mesh.getMatrixAt(0, beam);
+    const length = new THREE.Vector3().setFromMatrixScale(beam).z;
+    expect(length).toBeGreaterThan(26 - level.army.distance - 2);
+  });
+
+  it('lets one rocket and its blast do for targets side by side', () => {
+    const { level, scene, step } = setup(crate, 1, 'rocket', [{ z: 20.5, count: 3, speed: 0 }]);
+    let f = 0;
+    while (level.hits.length === 0 && f++ < 600) step();
+    expect(level.hits).toHaveLength(2);
+    expect(scene.shots.rockets.active).toBe(1);
+  });
+
+  it('counts a target down only when the rocket explodes', () => {
+    const { level, scene, step } = setup(crate, 1, 'rocket');
+    let f = 0;
+    while (level.hits.length === 0 && f++ < 600) step();
+    expect(scene.crateView.shownHp(0)).toBe(1000);
+    while (scene.shots.explosions.mesh.count === 0 && f++ < 900) step();
+    // The number may be one frame ahead or behind.
+    step();
+    expect(scene.crateView.shownHp(0)).toBe(980);
   });
 });
 

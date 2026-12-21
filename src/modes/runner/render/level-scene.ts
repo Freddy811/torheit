@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { armyWidth } from '../../../core/logic/army.ts';
 import type { EdgeSqueeze } from '../../../core/logic/edge-squeeze.ts';
-import { GROUP_MAX_HALF_WIDTH } from '../../../core/logic/enemies.ts';
+import { GROUP_MAX_HALF_WIDTH, groupHalfLength, isWaiting } from '../../../core/logic/enemies.ts';
 import { trackCrates, trackEnemies, trackObstacles } from '../logic/track.ts';
 import type { LevelRun } from '../logic/level-run.ts';
-import type { WeaponId } from '../../../core/logic/weapons.ts';
+import { WEAPONS, groupLine, type WeaponId } from '../../../core/logic/weapons.ts';
 import { ARMY_FORMATION, FORMATION_SPACING } from '../../../core/render/army-view.ts';
 import { BossView } from './boss-view.ts';
 import { CratesView } from '../../../core/render/crates-view.ts';
@@ -13,7 +13,7 @@ import { FallingView } from '../../../core/render/falling-view.ts';
 import { GatesView } from '../../../core/render/gates-view.ts';
 import type { NumberLabels } from '../../../core/render/number-label.ts';
 import { ObstaclesView } from '../../../core/render/obstacles-view.ts';
-import { ShotsView, shotFlightTime } from '../../../core/render/shots-view.ts';
+import { ShotsView, meetingDistance, shotFlightTime } from '../../../core/render/shots-view.ts';
 import { Track } from './track.ts';
 
 /** How long a "−N" (contact, crate bounce, obstacle) stays up; the result waits for it. */
@@ -24,6 +24,10 @@ const LOSS_EFFECT_HOLD = 0.2;
 const OBSTACLE_NEAR = 4;
 /** Width over which shots at a shooting gate land. */
 const GATE_SHOT_SPREAD = 1;
+/** The front of the boss is this far before its middle: rockets explode there. */
+const BOSS_FRONT = 1;
+/** A beam comes out this far behind its last hit, so it is seen to go through. Only the boss stops it. */
+const BEAM_REST = 4;
 /** Falling figures stay this far from the edge of the bridge. */
 const FALL_MARGIN = 0.25;
 
@@ -62,6 +66,9 @@ export class LevelScene {
   private lossIndex = -1;
   private lossSum = 0;
 
+  /** The laser beams of one step, collected from their hits. */
+  private readonly beams = { hits: 0, shots: 0, x: 0, end: 0, spread: 0, final: false };
+
   constructor(
     readonly level: LevelRun,
     private readonly labels: NumberLabels,
@@ -83,7 +90,7 @@ export class LevelScene {
       this.enemyView.mesh,
       this.falling.mesh,
       this.bossView.group,
-      this.shots.mesh,
+      this.shots.group,
     );
   }
 
@@ -92,37 +99,78 @@ export class LevelScene {
     const { level } = this;
     const army = level.army;
     this.gateView.handle(level.gateEvents, time);
+    const weapon = this.shownWeapon;
+    // Tracers fly to the middle of their target; rockets explode at its front and beams flash there.
+    const atFront = weapon === 'rocket' || weapon === 'laser';
+    const beams = this.beams;
+    beams.hits = 0;
+    let blastX = Infinity;
+    let blastAt = Infinity;
     for (const e of level.hits) {
-      // Same path as the final tracer: from the army centre to the target.
-      const delay = shotFlightTime(this.shownWeapon, Math.hypot(e.x - army.x, e.z - army.distance));
-      switch (e.target.kind) {
+      const { target } = e;
+      let at = e.z;
+      let spread: number;
+      /** How far a beam goes on behind `at`, and how many of its hits it makes here. */
+      let depth = 0;
+      let line = 1;
+      switch (target.kind) {
         case 'crate': {
-          const width = level.field.crates[e.target.index]!.crate.width;
-          this.crateView.hit(e.target.index, e.damage, delay);
-          this.shots.fire(e.shots, e.x, -e.z, width * 0.8, e.destroyed);
+          const { width } = level.field.crates[target.index]!.crate;
+          spread = width * 0.8;
+          depth = width;
+          if (atFront) at -= width / 2;
           break;
         }
         case 'enemy': {
-          const count = level.field.enemies[e.target.index]!.count + e.killed;
+          const group = level.field.enemies[target.index]!;
+          const count = group.count + e.killed;
           const width = armyWidth(count, FORMATION_SPACING, GROUP_MAX_HALF_WIDTH);
-          this.enemyView.hit(e.target.index, e.killed, delay);
-          this.shots.fire(e.shots, e.x, -e.z, Math.max(0.8, width * 0.8), e.destroyed);
+          spread = Math.max(0.8, width * 0.8);
+          line = Math.max(1, Math.min(WEAPONS.laser.pierce - beams.hits, groupLine(count)));
+          depth = line * FORMATION_SPACING;
+          if (atFront) at -= groupHalfLength(count, FORMATION_SPACING);
+          // The group comes towards the rocket.
+          if (weapon === 'rocket' && !isWaiting(group, army.distance)) {
+            at = army.distance + meetingDistance(weapon, Math.max(0, at - army.distance), group.speed);
+          }
           break;
         }
-        case 'gate': {
-          this.gateView.hit(e.target.index, e.shots, delay);
-          this.shots.fire(e.shots, e.x, -e.z, GATE_SHOT_SPREAD, e.destroyed);
+        case 'gate':
+          spread = GATE_SHOT_SPREAD;
           break;
-        }
-        case 'boss': {
+        case 'boss':
           // Aim at the model, which stands a little short of the logic's boss z.
-          const bossDelay = shotFlightTime(this.shownWeapon, Math.hypot(e.x - army.x, this.bossView.distance - army.distance));
-          this.bossView.hit(e.damage, bossDelay);
-          this.shots.fire(e.shots, e.x, this.bossView.sceneZ, 2, e.destroyed);
+          at = this.bossView.distance - (atFront ? BOSS_FRONT : 0);
+          spread = 2;
           break;
-        }
       }
+      // Same path as the final tracer: from the army centre to the target.
+      const delay = shotFlightTime(weapon, Math.hypot(e.x - army.x, at - army.distance));
+      if (target.kind === 'crate') this.crateView.hit(target.index, e.damage, delay);
+      else if (target.kind === 'enemy') this.enemyView.hit(target.index, e.killed, delay);
+      else if (target.kind === 'gate') this.gateView.hit(target.index, e.shots, delay);
+      else this.bossView.hit(e.damage, delay);
+
+      if (weapon === 'laser') {
+        // One beam through all targets of this step: it ends at the last one.
+        for (let k = 0; k < line; k++) this.shots.pierce(-at - k * FORMATION_SPACING, beams.hits + k === 0);
+        if (beams.hits === 0) beams.shots = 0;
+        beams.shots = Math.max(beams.shots, Math.ceil(e.shots / line));
+        beams.final = e.destroyed || (beams.hits > 0 && beams.final);
+        beams.hits += line;
+        beams.x = e.x;
+        beams.spread = spread;
+        beams.end = at + depth + (target.kind === 'boss' ? 0 : BEAM_REST);
+        continue;
+      }
+      // What the blast of the last rocket reaches needs no rocket of its own.
+      const { blastRadius } = WEAPONS.rocket;
+      if (weapon === 'rocket' && Math.abs(e.z - blastAt) <= blastRadius && Math.abs(e.x - blastX) <= blastRadius) continue;
+      blastX = e.x;
+      blastAt = e.z;
+      this.shots.fire(e.shots, e.x, -at, spread, e.destroyed);
     }
+    if (beams.hits > 0) this.shots.fire(beams.shots, beams.x, -beams.end, beams.spread, beams.final);
     for (const c of level.contacts) {
       this.enemyView.contact(c.index, c.lost, c.gap);
       if (c.lost > 0) this.lossEffect = CONTACT_PLUS_LABEL;

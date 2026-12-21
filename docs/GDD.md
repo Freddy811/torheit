@@ -101,14 +101,14 @@ Schießtore sind das Markenzeichen der Ads: Wer genügend Feuerkraft hat, macht 
 
 Die Zahl eines Tors ist nie breiter als das Tor (#129).
 
-Ein Waffentor (#26) ändert die Armee nicht, sondern gibt allen Soldaten ab sofort seine Waffe. Es ist violett, weil es weder gut noch schlecht ist, und trägt statt einer Zahl den Kurznamen der Waffe: PISTOLE, MG, SCHROT, RAKETE oder LASER. Meist steht es neben einem anderen Waffentor oder einem normalen Tor: Der Spieler wählt dann zwischen zwei Waffen oder zwischen Waffe und Soldaten.
+Ein Waffentor (#26) ändert die Armee nicht, sondern gibt allen Soldaten ab sofort seine Waffe. Es ist violett, weil es weder gut noch schlecht ist, und trägt statt einer Zahl das Symbol der Waffe (#28) und darunter ihren Kurznamen: PISTOLE, MG, SCHROT, RAKETE oder LASER. Meist steht es neben einem anderen Waffentor oder einem normalen Tor: Der Spieler wählt dann zwischen zwei Waffen oder zwischen Waffe und Soldaten.
 
 ### Waffenkisten
 
 - Kisten stehen auf der Strecke und tragen eine HP-Zahl (z. B. 150).
 - Die Armee schießt automatisch auf alles vor ihr. Jeder Schuss zieht HP ab.
 - Bei 0 HP platzt die Kiste und gibt ihren Inhalt frei: neue Waffe, höhere Feuerrate, Fahrzeug oder Soldaten-Bonus.
-- Eine Waffenkiste kann jede der 5 Waffen enthalten. Vorne auf der Kiste steht ihr Kurzname, wie auf dem Waffentor (#26).
+- Eine Waffenkiste kann jede der 5 Waffen enthalten. Vorne auf der Kiste stehen Symbol und Kurzname wie auf dem Waffentor, darüber schwebt die Waffe selbst (#26, #28).
 - Erreicht die Armee eine Kiste mit HP übrig, prallt sie ab und verliert Soldaten in Höhe der Rest-HP geteilt durch 10.
 
 ### Gegnerhorden
@@ -292,6 +292,7 @@ Torheit sieht aus wie ein Ad: klare Farben, riesige Zahlen und ständig passiert
 - **Farben:** Eigene Armee blau, Gegner rot, gute Tore blau-transparent, schlechte rot-transparent.
 - **Zahlen:** Fette, weiße Zahl mit dunklem Rand über Armee, Toren, Kisten und Boss.
 - **Juice:** Zahlen-Popups bei jedem Tor, Konfetti bei ×-Toren, Kistensplitter, kurzer Kamera-Shake bei Treffern, Zeitlupe beim letzten Boss-Treffer. Ab und zu stolpert ein Soldat beim Laufen und fängt sich wieder. Spöttische Kommentare bei offensichtlich dummen Torentscheidungen sind erlaubt.
+- **Schussbilder:** Jede Waffe ist an ihren Schüssen zu erkennen (#28). Pistole: einzelne gelbe Kugeln. Maschinengewehr: dichter Strom dünner orangeroter Striche. Schrotflinte: kurze rote Kugeln, fünf pro Schuss, die sich zum Fächer öffnen. Raketenwerfer: sichtbare Raketen, deren Explosion so groß ist wie ihr echter Radius. Laser: grüner Strahl, sofort in voller Länge, der durch seine Ziele hindurchleuchtet und an jedem Treffer aufblitzt. Bei großen Armeen wird nur ein Teil der Schüsse gezeichnet. Explosionen und Strahlen verdecken nie eine Zahl.
 - **Sound:** Sattes „Pling“ je nach Torwert höher, Schussgeräusche pro Waffe, Jubel bei Sieg. Leiser Grundbeat, der im Finale lauter wird.
 - **UI:** Level-Nummer oben, Pause oben rechts, sonst nichts während des Laufs. Einzige Ausnahme ist der einmalige Hinweis beim ersten Schießtor (#129).
 - **Hauptmenü:** Titel und ein großer Knopf („Spielen“ bzw. „Weiter: Level N“), der das Level direkt startet. Klein darunter „Fortschritt zurücksetzen“ mit Rückfrage, nur wenn es Fortschritt gibt. Erreichbar beim Öffnen und aus der Pause, zwischen den Leveln kommt es nicht vor. Platz für Shop und Modusauswahl ist frei gehalten.
