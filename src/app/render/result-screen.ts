@@ -7,14 +7,16 @@ import {
   stepContinueGate,
   type ResultContent,
 } from '../logic/result-screen.ts';
+import { tapButton } from './tap-button.ts';
 
 /**
  * The victory / defeat screen (#20): an HTML overlay over the 9:16 frame.
  * A tap or click anywhere on it, or the space bar (handled by the caller),
- * continues once `ready` is true.
+ * continues once `ready` is true. The shop button (#37) keeps its tap to itself
+ * and waits for `ready` too: a late steering tap must not open the shop.
  *
- * Empty slots keep room for the stars (phase 3) and the shop button (phase 2),
- * so adding them later does not move the rest.
+ * An empty slot keeps room for the stars (phase 3), so adding them later does
+ * not move the rest.
  */
 export class ResultScreen {
   private readonly el = document.createElement('div');
@@ -32,7 +34,7 @@ export class ResultScreen {
   private shown: ResultContent | null = null;
   private shownReady = false;
 
-  constructor(parent: HTMLElement, onContinue: () => void) {
+  constructor(parent: HTMLElement, onContinue: () => void, onShop: () => void) {
     this.el.className = 'result-screen';
     this.el.hidden = true;
     this.el.setAttribute('role', 'dialog');
@@ -63,10 +65,13 @@ export class ResultScreen {
     this.coinsLine.className = 'result-coins-line';
     this.coins.append(won, this.coinsLine);
 
-    // Slots for later phases: stars (1–3 by army left), shop button.
+    // Slot for a later phase: stars (1–3 by army left).
     const stars = slot('result-stars');
     const actions = div('result-actions');
-    actions.append(this.button, slot('result-shop'));
+    const shopButton = tapButton('result-shop', 'Shop', () => {
+      if (this.ready) onShop();
+    });
+    actions.append(this.button, shopButton);
 
     card.append(this.level, this.title, stars, army, this.quip, this.coins, actions, this.hint);
     this.el.append(card);

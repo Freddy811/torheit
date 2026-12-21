@@ -9,6 +9,7 @@ import type { GameFlow } from './game-flow.ts';
  * - run / finale / stairs: level number and pause button
  * - paused: level number; the pause screen takes the button's place
  * - result: nothing (the result screen names the level)
+ * - shop: nothing
  */
 export interface HudState {
   /** "Level 3", or null when the level number is hidden. */

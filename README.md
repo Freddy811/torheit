@@ -10,7 +10,7 @@ Das vollständige Konzept steht im [Game Design Document](docs/GDD.md).
 
 Die aktuelle Version von `main` läuft auf GitHub Pages: <https://freddy811.github.io/torheit/>
 
-Steuerung: Maus oder Finger ziehen, alternativ A/D oder Pfeiltasten. Tippen (oder Enter) startet ein Level und geht nach dem Ergebnis weiter; P oder Esc pausiert, von dort geht es auch ins Hauptmenü. Das erreichte Level und die Münzen werden im Browser gespeichert und lassen sich im Hauptmenü zurücksetzen. Nach Level 20 beginnt das Spiel wieder bei Level 1.
+Steuerung: Maus oder Finger ziehen, alternativ A/D oder Pfeiltasten. Tippen (oder Enter) startet ein Level und geht nach dem Ergebnis weiter; P oder Esc pausiert, von dort geht es auch ins Hauptmenü. Im Shop (nach jedem Level und im Hauptmenü) gibt es für Münzen dauerhafte Upgrades. Level, Münzen und Upgrades werden im Browser gespeichert und lassen sich im Hauptmenü zurücksetzen. Nach Level 20 beginnt das Spiel wieder bei Level 1.
 
 Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Start-Armee, `?mg` Start mit Maschinengewehr, `?weapon=laser` Start mit dieser Waffe (`pistol`, `machineGun`, `shotgun`, `rocket`, `laser`), `?level=2` direkt dieses Level, `?gates` Testlevel mit Schießtoren, `?obstacles` Testlevel mit Hindernissen, `?weapons` Testlevel mit allen Waffen, `?stumble` etwa alle zwei Sekunden stolpert ein Soldat (sonst nur alle 8–15 Sekunden), `?stress` Leistungsmessung.
 
@@ -67,8 +67,8 @@ Der Code ist in einen modusneutralen Kern und Spielmodi getrennt, damit der gepl
 
 | Ordner | Was hineingehört |
 | --- | --- |
-| `core/` | Was jeder Modus braucht: Armee und Formation, Lenk-Trägheit und Eingabe, Tore, Kisten, Gegnergruppen und 1:1-Kampf, Hindernisse, Waffen und Schüsse, Zahlenanzeige, Effekte, Münzen, später der Shop. Kennt keinen Modus: Positionen und Feldbreite kommen von außen, Ergebnisse gehen als Rückgabewert oder Ereignis zurück. |
-| `app/` | Der Rahmen um die Modi: Hauptmenü, Spielablauf mit Pause und Speicherstand, HUD, Ergebnis-Bildschirm, Bühne (Renderer, Licht), FPS-Anzeige. Kennt ebenfalls keinen Modus. |
+| `core/` | Was jeder Modus braucht: Armee und Formation, Lenk-Trägheit und Eingabe, Tore, Kisten, Gegnergruppen und 1:1-Kampf, Hindernisse, Waffen und Schüsse, Zahlenanzeige, Effekte, Münzen, Upgrades mit Preis und Wirkung. Kennt keinen Modus: Positionen und Feldbreite kommen von außen, Ergebnisse gehen als Rückgabewert oder Ereignis zurück. |
+| `app/` | Der Rahmen um die Modi: Hauptmenü, Spielablauf mit Pause und Speicherstand, HUD, Ergebnis-Bildschirm, Shop, Bühne (Renderer, Licht), FPS-Anzeige. Kennt ebenfalls keinen Modus. |
 | `modes/runner/` | Der Runner: Strecke, Auto-Lauf, Kamera, Level-Format und Level-Daten, Finale mit Boss. `runner.ts` ist der Einstieg, `logic/level-check.ts` prüft, ob ein Level schaffbar ist. |
 | `main.ts` | Steckt alles zusammen: URL-Schalter, Bedienung des Ablaufs, Bildschleife. |
 
