@@ -63,10 +63,29 @@ describe('validateLevel', () => {
     ];
     expect(problemsOf(valid({ sections }))).toEqual([
       'sections[0].gates.left.value must be an integer ≥ 1, got 0',
-      'sections[0].gates.right.op must be one of add, sub, mul, div, shoot, got "pow"',
+      'sections[0].gates.right.op must be one of add, sub, mul, div, shoot, weapon, got "pow"',
       'sections[0].gates.right.value must be an integer ≥ 1, got 2.5',
       'sections[1].gates must be a gate pair (every section has one), got nothing',
     ]);
+  });
+
+  it('checks weapon gates: a known weapon and no number', () => {
+    const gates = (left: object, right: object) => section({ gates: { left, right } as never });
+    const sections = [
+      gates({ op: 'weapon', weapon: 'shotgun' }, { op: 'weapon', weapon: 'laser' }),
+      gates({ op: 'weapon', weapon: 'bazooka' }, { op: 'weapon', weapon: 'rocket', value: 3 }),
+      gates({ op: 'weapon' }, { op: 'add', value: 5 }),
+    ];
+    expect(problemsOf(valid({ sections }))).toEqual([
+      'sections[1].gates.left.weapon must be one of pistol, machineGun, shotgun, rocket, laser, got "bazooka"',
+      'sections[1].gates.right.value must be left out (a weapon gate has no number), got 3',
+      'sections[2].gates.left.weapon must be one of pistol, machineGun, shotgun, rocket, laser, got nothing',
+    ]);
+  });
+
+  it('loads weapon gates as they are', () => {
+    const level = loadLevel(valid({ sections: [section({ gates: { left: { op: 'weapon', weapon: 'rocket' }, right: { op: 'mul', value: 2 } } }), section(), section()] }));
+    expect(level.track.sections[0]!.gatePair?.left).toEqual({ op: 'weapon', weapon: 'rocket' });
   });
 
   it('checks shooting gates: negative start, positive maximum', () => {
@@ -107,13 +126,13 @@ describe('validateLevel', () => {
 
   it('checks crate contents', () => {
     const crates = [
-      { at: 1, hp: 0, content: { kind: 'weapon', weapon: 'laser' } },
+      { at: 1, hp: 0, content: { kind: 'weapon', weapon: 'flamethrower' } },
       { at: 1, hp: 5, content: { kind: 'soldiers', amount: -2 } },
       { at: 1, hp: 5, content: { kind: 'gold' } },
     ];
     expect(problemsOf(valid({ sections: [section({ crates } as never), section(), section()] }))).toEqual([
       'sections[0].crates[0].hp must be an integer ≥ 1, got 0',
-      'sections[0].crates[0].content.weapon must be one of pistol, machineGun, got "laser"',
+      'sections[0].crates[0].content.weapon must be one of pistol, machineGun, shotgun, rocket, laser, got "flamethrower"',
       'sections[0].crates[1].content.amount must be an integer ≥ 1, got -2',
       'sections[0].crates[2].content.kind must be "weapon" or "soldiers", got "gold"',
     ]);

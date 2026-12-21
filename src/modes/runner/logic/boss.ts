@@ -24,7 +24,7 @@
 
 import type { Army } from '../../../core/logic/army.ts';
 import { haltTrackRun, trackLength, type TrackRun } from './track.ts';
-import { WEAPONS, type Armament, type HitEvent, type HpTarget } from '../../../core/logic/weapons.ts';
+import { WEAPONS, hitRate, type Armament, type HitEvent, type HpTarget } from '../../../core/logic/weapons.ts';
 
 /**
  * How much of the army one boss strike wipes out.
@@ -183,7 +183,7 @@ export function startFinale(run: TrackRun, armament: Armament, config: BossConfi
 /**
  * Advances the fight by `dt` seconds and returns what happened, in order.
  *
- * The army shoots the boss with soldiers × fire rate shots per second, each
+ * The army shoots the boss with soldiers × `hitRate` hits per second, each
  * dealing the weapon's damage (shots carry over between steps like in
  * `stepShooting`, so the GDD formula holds exactly over time; the boss is
  * always in reach). The boss strikes every `strikeInterval` seconds. A long
@@ -252,7 +252,9 @@ function fire(finale: Finale, seconds: number): FinaleHitEvent | null {
   const weapon = WEAPONS[armament.weapon];
   if (army.count <= 0 || seconds <= 0) return null;
 
-  armament.shotCarry += army.count * weapon.fireRate * seconds;
+  // The boss is the only target: a laser has nothing to go through, a blast nothing else to reach.
+  // Shotgun pellets spread over the distance to the boss.
+  armament.shotCarry += army.count * hitRate(weapon, boss.z - army.distance) * seconds;
   // The epsilon keeps sums like 60 × (1/3) from losing a shot to rounding.
   const shots = Math.floor(armament.shotCarry + 1e-9);
   armament.shotCarry = Math.max(0, armament.shotCarry - shots);

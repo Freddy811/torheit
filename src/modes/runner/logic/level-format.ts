@@ -23,10 +23,11 @@
  *         left: { op: 'add', value: 20 },   // op: add | sub | mul | div, value: integer > 0
  *         right: { op: 'mul', value: 3 },
  *         // or a shooting gate: { op: 'shoot', value: -10, max: 25 }, value: start < 0, max > 0
+ *         // or a weapon gate: { op: 'weapon', weapon: 'shotgun' }, weapon: one of WEAPON_IDS
  *         splitX: 0,                 // optional divider between the gates
  *       },
  *       crates: [                    // optional; 0 ≤ at < length
- *         { at: 45, x: 0, hp: 30, content: { kind: 'weapon', weapon: 'machineGun' } },
+ *         { at: 45, x: 0, hp: 30, content: { kind: 'weapon', weapon: 'machineGun' } }, // any of WEAPON_IDS
  *         { at: 50, hp: 200, width: 1.6, content: { kind: 'soldiers', amount: 10 } },
  *       ],
  *       enemies: [                   // optional; at ≥ 0, may lie beyond the section
@@ -81,7 +82,7 @@ import {
 import { MAX_FIGURES, formationFor } from '../../../core/logic/formation.ts';
 import { DODGE_SECONDS, DODGE_SLACK, RUNNER_CONFIG } from './runner-config.ts';
 import type { Track, TrackSection } from './track.ts';
-import { WEAPONS } from '../../../core/logic/weapons.ts';
+import { WEAPON_IDS, isWeaponId } from '../../../core/logic/weapons.ts';
 
 export const MIN_SECTIONS = 3;
 export const MAX_SECTIONS = 6;
@@ -174,7 +175,7 @@ export class LevelDataError extends Error {
   }
 }
 
-const GATE_OPS: readonly GateOp[] = ['add', 'sub', 'mul', 'div', 'shoot'];
+const GATE_OPS: readonly GateOp[] = ['add', 'sub', 'mul', 'div', 'shoot', 'weapon'];
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -313,7 +314,10 @@ export function validateLevel(data: unknown): string[] {
   function validateGate(path: string, g: unknown): void {
     if (!isObj(g)) return void fail(path, 'a gate like { op: "add", value: 10 }', g);
     if (!GATE_OPS.includes(g.op as GateOp)) fail(`${path}.op`, `one of ${GATE_OPS.join(', ')}`, g.op);
-    if (g.op === 'shoot') {
+    if (g.op === 'weapon') {
+      if (!isWeaponId(g.weapon)) fail(`${path}.weapon`, `one of ${WEAPON_IDS.join(', ')}`, g.weapon);
+      if (g.value !== undefined) fail(`${path}.value`, 'left out (a weapon gate has no number)', g.value);
+    } else if (g.op === 'shoot') {
       if (!Number.isInteger(g.value) || (g.value as number) >= 0) fail(`${path}.value`, 'an integer < 0 (start value)', g.value);
       integer(`${path}.max`, g.max, 1);
     } else {
@@ -324,9 +328,7 @@ export function validateLevel(data: unknown): string[] {
   function validateContent(path: string, c: unknown): void {
     if (!isObj(c)) return void fail(path, 'a crate content', c);
     if (c.kind === 'weapon') {
-      if (typeof c.weapon !== 'string' || !(c.weapon in WEAPONS)) {
-        fail(`${path}.weapon`, `one of ${Object.keys(WEAPONS).join(', ')}`, c.weapon);
-      }
+      if (!isWeaponId(c.weapon)) fail(`${path}.weapon`, `one of ${WEAPON_IDS.join(', ')}`, c.weapon);
     } else if (c.kind === 'soldiers') {
       integer(`${path}.amount`, c.amount, 1);
     } else {
@@ -458,5 +460,6 @@ export function loadLevel(data: LevelData, index?: number): Level {
 }
 
 function copyGate(g: Gate): Gate {
+  if (g.op === 'weapon') return { op: g.op, weapon: g.weapon };
   return g.op === 'shoot' ? { op: g.op, value: g.value, max: g.max } : { op: g.op, value: g.value };
 }

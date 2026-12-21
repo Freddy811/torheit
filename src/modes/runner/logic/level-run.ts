@@ -2,7 +2,7 @@
  * One level being played: the shared state of everything on the track
  * (GDD "Core Loop und Level-Ablauf", "Mechaniken").
  *
- * The army runs (track.ts), passes gates (gate-pairs.ts), shoots at crates,
+ * The army runs (track.ts), passes gates (gate-pairs.ts; a weapon gate switches the weapon), shoots at crates,
  * enemy groups, shooting gates and the finale target with the same weapon (weapons.ts),
  * fights groups that reach it (enemies.ts), bounces off crates it runs into
  * (crates.ts), loses whoever touches an obstacle (obstacles.ts) and ends in the boss fight (boss.ts): on entering the finale
@@ -55,6 +55,7 @@ import {
   WEAPONS,
   createArmament,
   stepShooting,
+  switchWeapon,
   type Armament,
   type Battlefield,
   type HitEvent,
@@ -301,7 +302,11 @@ function stepOnce(level: LevelRun, dt: number, steerX: number): void {
   }
   moved.distance = army.distance - before;
   moved.x = army.x - beforeX;
-  for (const e of updateGatePairs(level.gatePairs, level.gates, before, army.distance, army.x)) level.gateEvents.push(e);
+  for (const e of updateGatePairs(level.gatePairs, level.gates, before, army.distance, army.x)) {
+    level.gateEvents.push(e);
+    // A weapon gate changes the weapon from the next shot on (#26).
+    if (e.type === 'gate' && e.gate.op === 'weapon') switchWeapon(level.armament, e.gate.weapon);
+  }
 
   // Enemy groups walk towards the army once it is close enough; in range they
   // close in sideways, as far as the bridge reaches.

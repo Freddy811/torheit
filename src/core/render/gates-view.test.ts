@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createGateRun, updateGatePairs, type GatePair } from '../logic/gate-pairs.ts';
 import { hitShootingGate, isGoodGate } from '../logic/gates.ts';
 import { stubCanvas } from './canvas-stub.ts';
-import { GatesView, barShare } from './gates-view.ts';
+import { GatesView, barShare, gateColor } from './gates-view.ts';
 import { CROSSHAIR, NumberLabels } from './number-label.ts';
 
 stubCanvas();
@@ -289,5 +289,16 @@ describe('barShare', () => {
   it('runs from 0 at the start value to 1 at the maximum', () => {
     expect([-30, 5, 40].map((v) => barShare(v, -30, 40))).toEqual([0, 0.5, 1]);
     expect(barShare(5, 5, 5)).toBe(1);
+  });
+});
+
+describe('gateColor (#26)', () => {
+  it('gives weapon gates a colour of their own, neither blue nor red', () => {
+    const weapon = gateColor({ op: 'weapon', weapon: 'laser' });
+    const good = gateColor({ op: 'add', value: 1 });
+    const bad = gateColor({ op: 'sub', value: 1 });
+    expect(weapon.equals(good)).toBe(false);
+    expect(weapon.equals(bad)).toBe(false);
+    expect(gateColor({ op: 'weapon', weapon: 'rocket' }).equals(weapon)).toBe(true);
   });
 });

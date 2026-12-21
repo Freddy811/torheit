@@ -428,3 +428,29 @@ describe('LevelRun: obstacles (#31)', () => {
     expect(shots[1]).toBe(shots[0]);
   });
 });
+
+describe('LevelRun: weapon gates (#26)', () => {
+  const track = makeTrack({
+    gatePair: { distance: 10, left: { op: 'weapon', weapon: 'shotgun' }, right: { op: 'weapon', weapon: 'laser' } },
+    crates: [{ z: 40, x: 0, width: 1.6, hp: 10_000, content: { kind: 'soldiers', amount: 1 } }],
+  });
+
+  it('switch the weapon on the chosen side and keep the army size', () => {
+    for (const [x, weapon] of [[-1, 'shotgun'], [1, 'laser']] as const) {
+      const level = makeLevel(track, 12);
+      runUntil(level, () => level.army.distance > 10, x);
+      expect(level.armament.weapon).toBe(weapon);
+      expect(level.army.count).toBe(12);
+      expect(level.gateEvents.some((e) => e.type === 'gate' && e.gate.op === 'weapon')).toBe(true);
+    }
+  });
+
+  it('the new weapon shoots from then on', () => {
+    const level = makeLevel(track, 10);
+    runUntil(level, () => level.army.distance > 30, 1);
+    // Laser from the gate on: 10 beams of 2 per second.
+    const before = level.field.crates[0]!.hp;
+    runUntil(level, () => level.army.distance > 36, 1);
+    expect(before - level.field.crates[0]!.hp).toBe(2 * 10 * 1);
+  });
+});

@@ -11,6 +11,8 @@ const LABEL_Y = 1.4;
 const LABEL_HEIGHT = 1.5;
 const GOOD = new THREE.Color('#2f8bff');
 const BAD = new THREE.Color('#ff3344');
+/** A weapon gate is neither good nor bad: violet, with the weapon's name instead of a number (#26). */
+const WEAPON_GATE = new THREE.Color('#a24dff');
 const FRAME = new THREE.Color('#ffffff');
 /** Posts of a shooting gate: stripes of these two, yellow at the bottom and the top. */
 const STRIPES = [new THREE.Color('#ffd60a'), new THREE.Color('#14161c')] as const;
@@ -71,6 +73,8 @@ interface ShownShooting {
  * Draws the gate pairs of a track as blue (good) or red (bad) transparent
  * panels in white frames, with the gate's value as a big number label.
  * A passed pair sinks into the bridge while the chosen gate's number pops up.
+ *
+ * A weapon gate is violet and shows the name of its weapon ("SCHROT").
  *
  * A shooting gate has a crosshair above it and posts with yellow and black
  * stripes (#129). It counts up as the shots land (`hit`, see `ImpactDelay`)
@@ -206,7 +210,7 @@ export class GatesView {
         const x1 = side === 'left' ? split : half;
         const cx = (x0 + x1) / 2;
         const w = x1 - x0 - POST_SIZE;
-        const color = isGoodGate(gate) ? GOOD : BAD;
+        const color = gateColor(gate);
 
         this.place(this.panels, panels, cx, 0, z, w, h, 1);
         this.panels.setColorAt(panels++, shot ? this.color.copy(color).lerp(FRAME, shot.glow * HIT_GLOW) : color);
@@ -260,7 +264,9 @@ export class GatesView {
     if (chosen) {
       // The chosen value pops up and grows while the gate sinks.
       const size = (1 + k * 0.6) * jump;
-      this.labels.add(gateLabel(gate), x, LABEL_Y + k * 2.2, z, LABEL_HEIGHT * size, chars, maxWidth * size, LABEL_FRONT);
+      // A weapon's name is wide already: it keeps to its gate's width, or it would run off the screen.
+      const width = gate.op === 'weapon' ? maxWidth : maxWidth * size;
+      this.labels.add(gateLabel(gate), x, LABEL_Y + k * 2.2, z, LABEL_HEIGHT * size, chars, width, LABEL_FRONT);
     } else if (sy > 0.35) {
       const size = sy * jump;
       this.labels.add(gateLabel(gate), x, LABEL_Y * sy, z, LABEL_HEIGHT * size, chars, maxWidth * size, LABEL_FRONT);
@@ -310,6 +316,12 @@ export class GatesView {
     this.dummy.updateMatrix();
     mesh.setMatrixAt(i, this.dummy.matrix);
   }
+}
+
+/** Colour of a gate's panel and beam: blue if good, red if bad, violet for a weapon gate. */
+export function gateColor(gate: Gate): THREE.Color {
+  if (gate.op === 'weapon') return WEAPON_GATE;
+  return isGoodGate(gate) ? GOOD : BAD;
 }
 
 /** How full the bar of a shooting gate is at `value`: 0 at its start value, 1 at its maximum. */

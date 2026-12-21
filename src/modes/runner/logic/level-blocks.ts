@@ -15,7 +15,7 @@
  * Pure logic: no DOM, no Three.js.
  */
 
-import type { Gate, ShootingGate } from '../../../core/logic/gates.ts';
+import type { CountGate, ShootingGate } from '../../../core/logic/gates.ts';
 import type { WeaponId } from '../../../core/logic/weapons.ts';
 import { add, div, mul, sub } from './level-plan.ts';
 
@@ -34,8 +34,8 @@ export interface GateContext {
 
 export interface GateChoice {
   /** The gate on the planned route. */
-  readonly good: Gate;
-  readonly bad: Gate;
+  readonly good: CountGate;
+  readonly bad: CountGate;
 }
 
 /**
@@ -70,10 +70,10 @@ const between = (random: () => number, min: number, max: number): number => min 
 const factor = (growth: number): number => Math.max(2, Math.min(15, Math.round(growth)));
 
 /** The wrong gate as +N or ×N, so that an army of `army` becomes about `result`. Null if no sensible number does it. */
-const addTo = (army: number, result: number): Gate | null => (result >= army + 1 ? add(round2(result - army)) : null);
-const mulTo = (army: number, result: number): Gate | null => (result >= army * 1.5 && result < army * 15.5 ? mul(Math.round(result / army)) : null);
+const addTo = (army: number, result: number): CountGate | null => (result >= army + 1 ? add(round2(result - army)) : null);
+const mulTo = (army: number, result: number): CountGate | null => (result >= army * 1.5 && result < army * 15.5 ? mul(Math.round(result / army)) : null);
 
-const choice = (good: Gate | null, bad: Gate | null): GateChoice | null => good && bad && { good, bad };
+const choice = (good: CountGate | null, bad: CountGate | null): GateChoice | null => good && bad && { good, bad };
 
 export const GATE_BLOCKS: readonly GateBlock[] = [
   {
