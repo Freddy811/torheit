@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { CameraSweep } from '../logic/camera-sweep.ts';
+import { CameraSweep, smoothstep } from '../logic/camera-sweep.ts';
 import { formationRadius } from '../../../core/logic/formation.ts';
 
 /**
@@ -100,6 +100,21 @@ export function bossPose(armyX: number, armyZ: number, bossX: number, bossZ: num
   return out;
 }
 
+/** Stairs view (#34): the zoom at which all of the bonus stairs and their multipliers fit the picture. */
+export const STAIRS_ZOOM = 2.4;
+/** Seconds to swing over to it. */
+const STAIRS_SWING = 0.9;
+
+/** Camera pose for the bonus stairs around scene position (0, `y`, `z`): straight on, all steps in the picture. */
+export function stairsPose(y: number, z: number, out: CameraPose): CameraPose {
+  out.x = out.lookX = 0;
+  out.y = y + 17;
+  out.z = z + 21;
+  out.lookY = y;
+  out.lookZ = z;
+  return out;
+}
+
 /** Linear blend of two poses (`w` 0 = `a`, 1 = `b`) into `out` (may be `a`). */
 export function blendPose(a: CameraPose, b: CameraPose, w: number, out: CameraPose): CameraPose {
   out.x = a.x + (b.x - a.x) * w;
@@ -123,6 +138,9 @@ export class CameraRig {
   private readonly pose: CameraPose = { x: 0, y: 0, z: 0, lookX: 0, lookY: 0, lookZ: 0 };
   private readonly bossView: CameraPose = { x: 0, y: 0, z: 0, lookX: 0, lookY: 0, lookZ: 0 };
   private readonly sweep = new CameraSweep();
+  private readonly stairsView: CameraPose = { x: 0, y: 0, z: 0, lookX: 0, lookY: 0, lookZ: 0 };
+  /** Seconds since the swing to the stairs began, −1 while there are none. */
+  private sinceStairs = -1;
   private bossX = 0;
   private bossZ = 0;
 
@@ -144,18 +162,34 @@ export class CameraRig {
     this.sweep.start();
   }
 
-  /** Ends a running sweep at once (level change). */
+  /** Swings over to the bonus stairs around (0, `y`, `z`) and stays there. */
+  showStairs(y: number, z: number): void {
+    stairsPose(y, z, this.stairsView);
+    this.sinceStairs = 0;
+  }
+
+  /** Back to the army at once (level change). */
   cancelSweep(): void {
     this.sweep.cancel();
+    this.sinceStairs = -1;
   }
 
   /** Call once per frame after the army moved. */
   update(dt: number, armyCount: number, armyX: number, armyZ: number): void {
-    this.zoom = damp(this.zoom, zoomForArmy(armyCount, this.spacing), ZOOM_RATE, dt);
+    const stairs = this.sinceStairs >= 0;
+    this.zoom = damp(this.zoom, stairs ? STAIRS_ZOOM : zoomForArmy(armyCount, this.spacing), ZOOM_RATE, dt);
     this.x = damp(this.x, armyX * FOLLOW_X, FOLLOW_RATE, dt);
     const p = cameraPose(this.x, armyZ, this.zoom, this.pose);
     const w = this.sweep.step(dt);
     if (w > 0) blendPose(p, bossPose(this.x, armyZ, this.bossX, this.bossZ, this.bossView), w, p);
+    if (stairs) {
+      this.sinceStairs += dt;
+      const w = this.sinceStairs / STAIRS_SWING;
+      // Up first: after a very short fight the camera is still down beside the boss, where the stairs rise.
+      const y = p.y + (this.stairsView.y - p.y) * smoothstep(2 * w);
+      blendPose(p, this.stairsView, smoothstep(w), p);
+      p.y = y;
+    }
     this.camera.position.set(p.x, p.y, p.z);
     this.camera.lookAt(p.lookX, p.lookY, p.lookZ);
     // Push the fog back by the extra distance, so the view ahead stays as clear.

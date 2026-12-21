@@ -95,6 +95,8 @@ export class BossView {
   private readonly windup: number;
   private readonly hpDigits: number;
   private readonly pose: BossPose = { lean: 0, squash: 0, lift: 0 };
+  /** Size of the model: 1, or less while the beaten boss makes room for the bonus stairs (#34). */
+  size = 1;
   private punch = 0;
   /** 0 while the HP number is hidden, then pops up to 1. */
   private labelIn = 0;
@@ -192,13 +194,14 @@ export class BossView {
     }
 
     const visible = this.distance - armyDistance < DRAW_AHEAD;
-    this.mesh.visible = visible;
-    if (!visible) return;
+    this.mesh.visible = visible && this.size > 0;
+    if (!this.mesh.visible) return;
     const pulse = 1 + this.punch * 0.05;
     const { lean, squash, lift } = this.pose;
     this.mesh.rotation.x = lean;
     this.mesh.position.y = lift;
     this.mesh.scale.set(pulse * (1 + squash / 2), (1 - squash) / pulse, pulse * (1 + squash / 2));
+    if (gone) this.mesh.scale.multiplyScalar(this.size);
     if (gone || this.labelIn === 0) return;
 
     const height = 1.6 * labelScale * this.labelIn * (1 + this.punch * 0.15);

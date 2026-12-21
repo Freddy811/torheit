@@ -150,7 +150,10 @@ function frame(now: number): void {
     updateHint(shootHint, dt, shootingGateInRange(runner.level));
     updateFlow(flow, dt, runner.settled()); // the result waits until the last effects have played out
   }
-  if (runner.stairsDone()) finishStairs(flow); // in the same frame, as long as there is nothing to see (#34)
+  if (flow.phase === 'stairs') {
+    runner.climbStairs(dt);
+    if (runner.stairsDone()) finishStairs(flow);
+  }
   runner.draw(dt);
 
   hud.sync(flow);
