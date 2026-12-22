@@ -184,6 +184,64 @@ body {
   background: rgb(0 0 0 / 55%);
 }
 
+/* Sound on / off (#43), top right in the main menu and in the pause: the place
+   of the pause button. Its layer gives it the frame's width to measure by. */
+.sound-layer {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  pointer-events: none;
+}
+
+.sound-button {
+  position: absolute;
+  top: 2.5cqw;
+  right: 2.5cqw;
+  width: max(44px, 11cqw);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 28%;
+  background: rgb(0 0 0 / 38%);
+  color: #fff;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.sound-button[hidden],
+.sound-button.off .sound-waves,
+.sound-button:not(.off) .sound-cross {
+  display: none;
+}
+
+.sound-button svg {
+  display: block;
+  width: 66%;
+  margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sound-button.off {
+  color: rgb(255 255 255 / 65%);
+}
+
+.sound-button.off .sound-cross {
+  stroke: #ff5a4f;
+}
+
+.sound-button:active {
+  background: rgb(0 0 0 / 55%);
+}
+
+.sound-button:focus-visible {
+  outline: 3px solid #ffd23f;
+  outline-offset: 3px;
+}
+
 /* One-time hint during the run (#129), below the army so it covers no number. */
 .hint {
   position: absolute;

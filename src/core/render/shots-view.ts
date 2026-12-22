@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { createEdgeSqueeze, createSqueezeShape, squeezeShape, type EdgeSqueeze } from '../logic/edge-squeeze.ts';
 import { MAX_FIGURES, visibleFigures } from '../logic/formation.ts';
-import { VEHICLES, type VehicleKind } from '../logic/vehicles.ts';
+import type { Shooter } from '../logic/sound-cues.ts';
+import { VEHICLES } from '../logic/vehicles.ts';
 import { WEAPONS, hitRate, type WeaponId } from '../logic/weapons.ts';
 import { ARMY_FORMATION } from './army-view.ts';
 import { Beams, MAX_FLASHES } from './beams.ts';
@@ -43,9 +44,6 @@ const STYLES: Readonly<Record<WeaponId, TracerStyle>> = {
   rocket: { peakPerSecond: 43, thickness: 1, length: 1, speed: 30, color: new THREE.Color('#ffffff') },
   laser: { peakPerSecond: 70, thickness: 1, length: 1, speed: Infinity, color: new THREE.Color('#ffffff') },
 };
-
-/** Who shoots: the soldiers with a weapon, or a vehicle with its own gun. */
-export type Shooter = WeaponId | VehicleKind;
 
 /**
  * Tank: a fat, glowing shell (a model of its own), slower than anything else,

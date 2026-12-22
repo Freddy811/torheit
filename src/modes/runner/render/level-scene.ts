@@ -7,6 +7,7 @@ import type { TrackRect } from '../../../core/logic/collision.ts';
 import { obstacleRect } from '../../../core/logic/obstacles.ts';
 import { trackCrates, trackEnemies, trackObstacles } from '../logic/track.ts';
 import type { LevelRun } from '../logic/level-run.ts';
+import type { Shooter } from '../../../core/logic/sound-cues.ts';
 import { VEHICLES, VEHICLE_KINDS, type VehicleKind } from '../../../core/logic/vehicles.ts';
 import { WEAPONS, groupLine, type WeaponBoost, type WeaponId } from '../../../core/logic/weapons.ts';
 import { ARMY_FORMATION, FORMATION_SPACING } from '../../../core/render/army-view.ts';
@@ -17,7 +18,7 @@ import { FallingView } from '../../../core/render/falling-view.ts';
 import { GatesView } from '../../../core/render/gates-view.ts';
 import type { NumberLabels } from '../../../core/render/number-label.ts';
 import { ObstaclesView } from '../../../core/render/obstacles-view.ts';
-import { ShotsView, meetingDistance, shotFlightTime, type Shooter } from '../../../core/render/shots-view.ts';
+import { ShotsView, meetingDistance, shotFlightTime } from '../../../core/render/shots-view.ts';
 import { HELICOPTER_MUZZLE } from '../../../core/render/vehicle-models.ts';
 import { VehiclesView } from '../../../core/render/vehicles-view.ts';
 import { Track } from './track.ts';
@@ -64,7 +65,7 @@ export class LevelScene {
   /** What the army view needs to know about the obstacles; `time` is set in `update`. */
   readonly armyObstacles: { readonly states: LevelRun['obstacles']; readonly hits: LevelRun['obstacleHits']; time: number };
   /** Weapon the tracers show: switches when the crate visibly bursts. */
-  private shownWeapon: WeaponId;
+  shownWeapon: WeaponId;
   /** Soldiers from crates that burst in the logic but not yet on screen. */
   private hiddenBonus = 0;
   /** Vehicles in those crates. */
