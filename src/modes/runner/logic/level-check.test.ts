@@ -198,18 +198,17 @@ describe('checkLevel: obstacles (#31)', () => {
     }
   });
 
-  it('a gate right behind one costs soldiers, the other one is free', () => {
-    const check = armies(still({ 1: [{ kind: 'abyss', at: 28, x: 2.5 }] }, 200));
-    for (const route of ['lll', 'llr', 'rll', 'rlr']) expect(check[route]).toBe(200);
-    for (const route of ['lrl', 'lrr', 'rrl', 'rrr']) {
-      expect(check[route]).toBeLessThan(170);
-      expect(check[route]).toBeGreaterThan(80);
+  it('every army reaches both gates behind one without a loss, however close it may stand (#135)', () => {
+    // The end 12 before the gate at 30; 0.5 s before the gate is early enough to change sides.
+    for (const [kind, end] of [['saw', 0.15], ['hammer', 0.9], ['abyss', 2], ['roller', 2.5]] as const) {
+      for (const n of [1, 20, 60, 300, 1000, 50_000]) {
+        const level = still({ 1: [{ kind, at: 18 - end, x: 2.5 }] }, n);
+        for (const switchLead of [Infinity, 0.5]) {
+          const routes = checkLevel(level, { switchLead }).routes;
+          expect(routes.map((r) => [r.outcome, r.army]), `${kind} ${n}`).toEqual(Array(8).fill(['victory', n]));
+        }
+      }
     }
-  });
-
-  it('a small army squeezes past it through the same gate', () => {
-    const check = armies(still({ 1: [{ kind: 'abyss', at: 28, x: 2.5 }] }, 1));
-    expect(Object.values(check)).toEqual(Array(8).fill(1));
   });
 });
 

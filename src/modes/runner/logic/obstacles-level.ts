@@ -6,7 +6,9 @@
  * 2. Small army: abyss on the left, roller on the right.
  * 3. Full army (the gate before adds 500): saw and hammer.
  * 4. Full army: abyss and roller.
- * 5. "Greed is punished": an abyss right before the better gate.
+ * 5. "Greed is punished": an abyss on the way to the better gate, as close to
+ *    it as the level format allows. Whoever changes sides behind it in time
+ *    gets the gate without a loss.
  *
  * There is nothing to shoot at before the boss, so every loss comes from an
  * obstacle. Both gates of a pair are the same except for the last. Whoever
@@ -43,7 +45,7 @@ export const OBSTACLES_LEVEL = loadLevel({
     { length: LENGTH, gates: same({ op: 'add', value: 100 }), obstacles: abyssAndRoller },
     {
       gates: { at: 40, left: { op: 'add', value: 50 }, right: { op: 'mul', value: 2 } },
-      obstacles: [{ kind: 'abyss', at: 35, x: RIGHT }],
+      obstacles: [{ kind: 'abyss', at: 26, x: RIGHT }],
     },
   ],
   finale: { boss: { hp: 1500, strikeInterval: 2, strike: { kind: 'fraction', fraction: 0.1 } } },

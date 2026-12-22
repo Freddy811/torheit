@@ -26,9 +26,8 @@
  *   gets all its shots. Past it they go to the free side it leaves when the
  *   army gets there.
  * - They dodge obstacles (#31): half a second before one that stands in the way
- *   they steer just far enough aside, and back once the army is past it. In
- *   the last half second before a gate the gate comes first: if it cannot be
- *   reached on the free side, the army runs through the obstacle and pays.
+ *   they steer just far enough aside, and back once the army is past it. The
+ *   level format keeps the next gate far enough away to reach either side (#135).
  * - They do nothing cleverer: no dodging a crate on the way to a gate, no
  *   swapping sides to let shots pass a shooting gate.
  *
@@ -179,7 +178,7 @@ function playUntil(play: Play, distance: number, x: number, goal?: Goal): GateWa
   let taken: GateWay | undefined;
   const steer = (dt: number): number => {
     play.steps++;
-    steering.targetX = aim(level, goal ? laneX(level, goal) : x, goal);
+    steering.targetX = besideObstacles(level, goal ? laneX(level, goal) : x);
     stepSteering(steering, dt, { halfWidth: reachX(level), responsiveness: STEER_RESPONSIVENESS });
     return steering.x;
   };
@@ -201,32 +200,9 @@ interface Goal {
   readonly side: GateWay;
 }
 
-/** Where the player steers who wants to be at `x`: there, or beside the obstacles in the way. */
-function aim(level: LevelRun, x: number, goal?: Goal): number {
-  if (level.obstacles.length === 0) return x;
-  const beside = dodge(level, x);
-  if (beside === x || !goal) return beside;
-  if (goal.pair.distance - level.army.distance > RUNNER_CONFIG.speed * DODGE_SECONDS) return beside;
-  return roomAt(level, goal, beside) > DODGE_SLACK ? beside : x;
-}
-
-/** How far `x` is inside the part of the gate line that leads the way of `goal`, below 0 outside. */
-function roomAt(level: LevelRun, { pair, side }: Goal, x: number): number {
-  if (isGliding(pair)) {
-    const inside = pair.width / 2 - Math.abs(x - glideX(pair, arrival(level, pair)));
-    return side === 'through' ? inside : -inside;
-  }
-  const past = x - (pair.splitX ?? 0);
-  return side === 'left' ? -past : past;
-}
-
-/** When the army gets to the gate line, in seconds since the start. */
-function arrival(level: LevelRun, pair: GateRow): number {
-  return level.steps * LOGIC_STEP + Math.max(0, pair.distance - level.army.distance) / RUNNER_CONFIG.speed;
-}
-
 /** The place nearest to `x` at which no obstacle near the army touches it, or `x` if there is none. */
-function dodge(level: LevelRun, x: number): number {
+export function besideObstacles(level: LevelRun, x: number): number {
+  if (level.obstacles.length === 0) return x;
   const { army } = level;
   const formation = formationFor(RUNNER_CONFIG.spacing, RUNNER_CONFIG.maxHalfWidth);
   const front = army.distance + formation.halfLength(army.count) + FIGURE_RADIUS + RUNNER_CONFIG.speed * DODGE_SECONDS;
