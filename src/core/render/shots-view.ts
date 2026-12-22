@@ -43,8 +43,8 @@ const STYLES: Readonly<Record<WeaponId, TracerStyle>> = {
   mp: { peakPerSecond: 420, thickness: 0.09, length: 0.6, speed: 46, color: new THREE.Color('#ffe14d') },
   machineGun: { peakPerSecond: 600, thickness: 0.07, length: 1.1, speed: 55, color: new THREE.Color('#ff7a1a') },
   shotgun: { peakPerSecond: 70, thickness: 0.15, length: 0.26, speed: 40, color: new THREE.Color('#e8410c') },
-  rocket: { peakPerSecond: 43, thickness: 1, length: 1, speed: 30, color: new THREE.Color('#ffffff') },
-  laser: { peakPerSecond: 70, thickness: 1, length: 1, speed: Infinity, color: new THREE.Color('#ffffff') },
+  rocket: { peakPerSecond: 62, thickness: 1, length: 1, speed: 30, color: new THREE.Color('#ffffff') },
+  laser: { peakPerSecond: 92, thickness: 1, length: 1, speed: Infinity, color: new THREE.Color('#ffffff') },
 };
 
 /**

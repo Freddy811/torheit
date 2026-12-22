@@ -4,7 +4,7 @@ Torheit ist das Spiel, das die Fake-Ads versprechen: Du führst eine wachsende S
 
 Das vollständige Konzept steht im [Game Design Document](docs/GDD.md).
 
-**Status:** Phase 1 ist fertig: 10 handgebaute Level mit Rechen-Toren, Waffenkisten, Gegnerhorden und Boss. Phase 2 (Spieltiefe) läuft: Dazu kommen Level 11–20 aus dem Level-Generator mit Schießtoren und Hindernissen.
+**Status:** Phase 1 ist fertig: 10 Level mit Rechen-Toren, Waffenkisten, Gegnerhorden und Boss. Phase 2 (Spieltiefe) läuft: Dazu kommen Waffentore, Level 11–20 mit Schießtoren und Hindernissen und ein Generator, der die Level ab 7 baut.
 
 ## Spielen
 
@@ -12,7 +12,7 @@ Die aktuelle Version von `main` läuft auf GitHub Pages: <https://freddy811.gith
 
 Steuerung: Maus oder Finger ziehen, alternativ A/D oder Pfeiltasten. Tippen (oder Enter) startet ein Level und geht nach dem Ergebnis weiter; P oder Esc pausiert. Ins Hauptmenü geht es aus der Pause, vom Ergebnis und aus dem Shop. Den Ton schaltet der Lautsprecher oben rechts im Hauptmenü und in der Pause aus und an. Im Shop (nach jedem Level und im Hauptmenü) gibt es für Münzen dauerhafte Upgrades. Jedes geschaffte Level gibt 1 bis 3 Sterne, je nachdem, wie viele Soldaten übrig sind. Unter „Level“ im Hauptmenü lassen sich geschaffte Level wiederholen, um Sterne nachzuholen; Münzen gibt es dabei nur für ein besseres Ergebnis als bisher. Level, Münzen, Upgrades und Sterne werden im Browser gespeichert und lassen sich im Hauptmenü zurücksetzen. Nach Level 20 beginnt das Spiel wieder bei Level 1.
 
-Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Start-Armee, `?mg` Start mit Maschinengewehr, `?weapon=laser` Start mit dieser Waffe (`pistol`, `shotgun`, `machineGun`, `rocket`, `laser`), `?level=2` direkt dieses Level (ein Sieg bringt Münzen, setzt den gespeicherten Level-Stand aber nie zurück), `?gates` Testlevel mit Schießtoren, `?obstacles` Testlevel mit Hindernissen, `?weapons` Testlevel mit allen Waffen, `?moving` Testlevel mit Wandertoren, `?vehicles` Testlevel mit Panzern und Hubschraubern, `?boosts` Testlevel mit Upgrades aus Kisten, `?stumble` etwa alle zwei Sekunden stolpert ein Soldat (sonst nur alle 8–15 Sekunden), `?stress` Leistungsmessung.
+Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Start-Armee, `?mg` Start mit Maschinengewehr, `?weapon=laser` Start mit dieser Waffe (`pistol`, `mp`, `shotgun`, `machineGun`, `rocket`, `laser`), `?level=2` direkt dieses Level (ein Sieg bringt Münzen, setzt den gespeicherten Level-Stand aber nie zurück), `?gates` Testlevel mit Schießtoren, `?obstacles` Testlevel mit Hindernissen, `?weapons` Testlevel mit allen Waffen, `?moving` Testlevel mit Wandertoren, `?vehicles` Testlevel mit Panzern und Hubschraubern, `?boosts` Testlevel mit Upgrades aus Kisten, `?stumble` etwa alle zwei Sekunden stolpert ein Soldat (sonst nur alle 8–15 Sekunden), `?stress` Leistungsmessung.
 
 `?gates` spielt statt der echten Level ein kurzes Testlevel mit Schießtoren, etwa 25 Sekunden lang: <https://freddy811.github.io/torheit/?gates>. Wer erst kurz vor dem ersten Tor die Seite wechselt, verliert, weil dann kein Tor genug Treffer hat. Der Spielstand bleibt unberührt. Der Hinweis „Draufschießen!“, den es sonst nur beim allerersten Schießtor gibt, erscheint hier nach jedem Neuladen.
 
@@ -20,8 +20,8 @@ Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Star
 | --- | --- | --- | --- |
 | 1 | Pistole | wird positiv | steigt, bleibt aber negativ |
 | 2 | Pistole | erreicht früh sein Maximum, danach treffen die Schüsse die Kiste dahinter | erreicht sein Maximum später |
-| 3 | Kiste mit Maschinengewehr vor dem Tor | zählt schnell hoch | normales Tor (+100): Die Schüsse gehen auf die Horde dahinter |
-| 4 | Maschinengewehr, Horde vor dem Tor | erreicht sein Maximum | große Zahlen |
+| 3 | Waffenkiste vor dem Tor: Pistole Stufe 2 | zählt schnell hoch | normales Tor (+100): Die Schüsse gehen auf die Horde dahinter |
+| 4 | Pistole Stufe 2, Horde vor dem Tor | erreicht sein Maximum | große Zahlen |
 
 `?obstacles` spielt ein Testlevel mit allen vier Hindernissen, etwa 35 Sekunden lang: <https://freddy811.github.io/torheit/?obstacles>. Bis zum Boss gibt es keine Gegner, jeder Verlust kommt also von einem Hindernis. Wer rechtzeitig die Seite wechselt, verliert niemanden. Der Spielstand bleibt unberührt.
 
@@ -33,15 +33,15 @@ Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Star
 | 4 | groß | Abgrund links | Walze rechts |
 | 5 | groß | Abgrund rechts, 12 Einheiten vor dem besseren Tor (×2): Wer danach gleich nach rechts wechselt, verliert niemanden | |
 
-`?weapons` spielt ein Testlevel, in dem jede Waffe einmal vorkommt, über Waffentore (violett, mit Symbol und Name der Waffe) und Kisten, etwa 35 Sekunden lang: <https://freddy811.github.io/torheit/?weapons>. Jeder Weg gewinnt. Mit `?weapons&weapon=rocket` beginnt es mit dem Raketenwerfer statt der Pistole. Der Spielstand bleibt unberührt.
+`?weapons` spielt ein Testlevel mit allen Waffen und Stufen, etwa 35 Sekunden lang: <https://freddy811.github.io/torheit/?weapons>. Die Waffe und ihre Stufe stehen unter der Armee-Zahl. Jeder Weg gewinnt. Mit `?weapons&weapon=rocket` beginnt es mit dem Raketenwerfer statt der Pistole. Der Spielstand bleibt unberührt.
 
-| Abschnitt | Waffe | Linkes Tor | Rechtes Tor | Danach |
-| --- | --- | --- | --- | --- |
-| 1 | Pistole, gleich eine Kiste mit der Schrotflinte | Schrotflinte: Die hat die Armee schon, also „+10 % FEUERRATE“ | ×3 | eine Horde stürmt heran: Die Schrotflinte trifft aus der Nähe mit jeder Kugel |
-| 2 | Schrotflinte | Laser | +40 | eine zähe Kiste (+40) und eine lange Horde: Der Laser geht durch die Kiste hindurch in die Horde |
-| 3 | Laser oder Schrotflinte | ×2 | Maschinengewehr, für den Laser ein Rückschritt | eine Kiste mit dem Laser: Wer ihn noch hat, bekommt +10 % Feuerrate |
-| 4 | Laser | Schießtor | +50 | jeder Strahl zählt das Tor um 1 hoch und trifft die Kiste mit dem Raketenwerfer dahinter. Der ist nicht besser: Der Laser bleibt, +10 % Feuerrate |
-| 5 | Laser | Raketenwerfer | +100 | Boss: Mit dem Raketenwerfer fällt er schneller |
+| Abschnitt | Linkes Tor | Rechtes Tor | Danach |
+| --- | --- | --- | --- |
+| 1 | Schrotflinte | Maschinengewehr | eine Horde stürmt heran: Die Schrotflinte trifft aus der Nähe mit jeder Kugel |
+| 2 | ×2 | +60 | eine Waffenkiste: Die eigene Waffe steigt auf Stufe 2 |
+| 3 | Schrotflinte | Maschinengewehr | Die eigene Waffe steigt auf Stufe 3, die andere beginnt bei Stufe 1. Das Tor zeigt es vorher an |
+| 4 | Raketenwerfer | Laser | eine zähe Kiste (+40), eine Waffenkiste und eine lange Horde: Der Laser geht durch die Kisten hindurch in die Horde |
+| 5 | Laser | Raketenwerfer | Boss: Mit dem Raketenwerfer fällt er schneller |
 
 `?moving` spielt ein Testlevel mit sechs Wandertoren, etwa 35 Sekunden lang: <https://freddy811.github.io/torheit/?moving>. Es gibt keine Gegner vor dem Boss, und jeder Weg gewinnt. Der Spielstand bleibt unberührt.
 
@@ -72,7 +72,7 @@ Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Star
 | 2 | Reichweite, dahinter Stürmer mit Schilden | davor Schrotflinte oder ×3 | Die Upgrades gelten auch mit der Schrotflinte |
 | 3 | Panzer, dann Reichweite | danach Schießtor oder +60 | Auch der Panzer schießt weiter. Das Schießtor zählt früher hoch |
 | 4 | Feuerrate links und Schaden rechts, dicht hintereinander, dahinter eine lange Horde | davor +50 | Zwei Upgrades kurz nacheinander |
-| 5 | Maschinengewehr | davor ×2 oder +150 | Alle Upgrades bleiben, der Boss fällt schnell |
+| 5 | Waffenstufe | davor ×2 oder +150 | Alle Upgrades bleiben, der Boss fällt schnell |
 
 `?stress` startet sofort eine Szene mit voller Last: 300 Soldaten mit Maschinengewehr, vier bis fünf Horden zu je 300 Figuren in Sicht, Dauerfeuer. Nach einer Minute steht unten links das Ergebnis: Bilder pro Sekunde im Schnitt und im langsamsten Prozent, längstes Bild, Rechenzeit pro Bild (JS), Draw Calls. Ist die Bildrate niedrig, die Rechenzeit aber klein, bremst die Grafik und nicht der Code. Der Spielstand bleibt unberührt.
 
@@ -88,7 +88,7 @@ Voraussetzung: Node.js 22 oder neuer (die CI nutzt die Version aus `.nvmrc`).
 | `npm run preview` | Den Build lokal ansehen |
 | `npm test` | Unit-Tests (Vitest) einmal ausführen; `npm run test:watch` im Watch-Modus |
 | `npm run typecheck` | TypeScript prüfen |
-| `npm run levels` | Level 11–20 und den Maßstab der Bonus-Treppe neu erzeugen (siehe unten), dauert einige Minuten auf der Hälfte der Prozessorkerne. `npm run levels -- 15 17` erzeugt nur Level 15–17 neu |
+| `npm run levels` | Level 7–20 und den Maßstab der Bonus-Treppe neu erzeugen (siehe unten), dauert einige Minuten auf der Hälfte der Prozessorkerne. `npm run levels -- 15 17` erzeugt nur Level 15–17 neu |
 
 ### Aufbau von `src/`
 
@@ -103,7 +103,7 @@ Der Code ist in einen modusneutralen Kern und Spielmodi getrennt, damit der gepl
 | `modes/runner/` | Der Runner: Strecke, Auto-Lauf, Kamera, Level-Format und Level-Daten, Finale mit Boss. `runner.ts` ist der Einstieg, `logic/level-check.ts` prüft, ob ein Level schaffbar ist. |
 | `main.ts` | Steckt alles zusammen: URL-Schalter, Bedienung des Ablaufs, Bildschleife. |
 
-In jedem Bereich liegt reine Logik ohne DOM und Three.js in `logic/`, die Darstellung in `render/`, die Eingabe in `input/` und die Tonausgabe in `audio/`. Klänge sind keine Dateien: `core/logic/sound-synth.ts` berechnet sie, `sound-cues.ts` legt fest, wann und wie laut sie klingen. Tests liegen daneben (`*.test.ts`). Die Regeln für alle Level stehen in `modes/runner/testing/` und laufen in Zehnergruppen (`levels-1-10.test.ts` und so weiter), damit die Tests auf mehrere Prozesse verteilt sind. `src/boundaries.test.ts` prüft diese Regeln und läuft in der CI mit.
+In jedem Bereich liegt reine Logik ohne DOM und Three.js in `logic/`, die Darstellung in `render/`, die Eingabe in `input/` und die Tonausgabe in `audio/`. Klänge sind keine Dateien: `core/logic/sound-synth.ts` berechnet sie, `sound-cues.ts` legt fest, wann und wie laut sie klingen. Tests liegen daneben (`*.test.ts`). Die Regeln für alle Level stehen in `modes/runner/testing/` und laufen in Gruppen (`levels-1-10.test.ts` und so weiter), damit die Tests auf mehrere Prozesse verteilt sind. `src/boundaries.test.ts` prüft diese Regeln und läuft in der CI mit.
 
 Einen neuen Modus anlegen:
 
@@ -113,7 +113,7 @@ Einen neuen Modus anlegen:
 
 ### Level-Generator
 
-Level 11–20 baut `modes/runner/logic/level-generator.ts` aus den Bausteinen in `level-blocks.ts`, jeder mit einem Mindest-Level. Sie liegen fertig geprüft in `generated-levels.json`, das Spiel selbst erzeugt nichts. Wer am Generator, an den Bausteinen oder an Spielwerten etwas ändert, das diese Level betrifft, bekommt einen roten Test und erzeugt die Datei mit `npm run levels` neu.
+Level 7–20 baut `modes/runner/logic/level-generator.ts` aus den Bausteinen in `level-blocks.ts`, jeder mit einem Mindest-Level. Sie liegen fertig geprüft in `generated-levels.json`, das Spiel selbst erzeugt nichts. Wer am Generator, an den Bausteinen oder an Spielwerten etwas ändert, das diese Level betrifft, bekommt einen roten Test und erzeugt die Datei mit `npm run levels` neu.
 
 Derselbe Befehl schreibt `best-armies.json`: die Restarmee auf dem besten Weg jedes Levels, auch der handgebauten. Daran misst die Bonus-Treppe (`stairs.ts`) den Multiplikator. Ein Test wird rot, sobald die Werte nicht mehr stimmen.
 

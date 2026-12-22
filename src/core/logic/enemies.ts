@@ -12,6 +12,7 @@
  */
 
 import { armyDepth, armyWidth } from './army.ts';
+import { hitsToDestroy } from './hp.ts';
 
 /** HP of a standard enemy: one hit kills it. */
 export const STANDARD_ENEMY_HP = 1;
@@ -23,6 +24,16 @@ export const STANDARD_ENEMY_HP = 1;
  * a big one: every soldier missing also misses all the shots they would have fired.
  */
 export const SHIELD_ENEMY_HP = 5;
+
+/**
+ * How thick a shield looks (#164): 0 without one, 1 for a plain one, 2 for one
+ * that takes a laser several beams, 3 for one that asks for rockets. The player
+ * sees it before choosing a weapon.
+ */
+export function shieldTier(hp: number): 0 | 1 | 2 | 3 {
+  if (hp <= STANDARD_ENEMY_HP) return 0;
+  return hp < 25 ? 1 : hp < 100 ? 2 : 3;
+}
 
 /**
  * A group is never wider than this to each side of its centre, so a horde of
@@ -134,8 +145,8 @@ export function applyHits(group: EnemyGroup, hits: number, damage = 1): number {
   if (!(damage > 0)) throw new RangeError(`damage must be positive, got ${damage}`);
   if (hits === 0 || group.count === 0) return 0;
 
-  const hitsPerKill = Math.ceil(group.hp / damage);
-  const hitsForFront = Math.ceil((group.hp - group.frontDamage) / damage);
+  const hitsPerKill = hitsToDestroy(group.hp, damage);
+  const hitsForFront = Math.max(1, hitsToDestroy(group.hp - group.frontDamage, damage));
 
   if (hits < hitsForFront) {
     group.frontDamage += hits * damage;

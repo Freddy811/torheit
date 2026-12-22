@@ -24,4 +24,20 @@ describe('hp', () => {
       }
     }
   });
+
+  it('comes to an end whatever the damage: a rest always takes at least one more hit (#164)', () => {
+    expect(hitsToDestroy(2e-9, 2.6)).toBe(1);
+    expect(hitsToDestroy(0, 2.6)).toBe(0);
+    for (const damage of [1.1, 1.3, 2.6, 3.2, 6.5]) {
+      let left = 162_086;
+      let shots = 0;
+      while (left > 0) {
+        const used = Math.min(317, hitsToDestroy(left, damage));
+        expect(used).toBeGreaterThan(0);
+        left = hpLeft(left, used * damage);
+        shots += used;
+      }
+      expect(Math.abs(shots - 162_086 / damage)).toBeLessThanOrEqual(2);
+    }
+  });
 });

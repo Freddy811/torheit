@@ -6,7 +6,7 @@ import type { EdgeSqueeze } from '../../../core/logic/edge-squeeze.ts';
 import { GROUP_MAX_HALF_WIDTH, groupHalfLength, isWaiting } from '../../../core/logic/enemies.ts';
 import type { TrackRect } from '../../../core/logic/collision.ts';
 import { obstacleRect } from '../../../core/logic/obstacles.ts';
-import { trackCrates, trackEnemies, trackObstacles } from '../logic/track.ts';
+import { shieldsAhead, trackCrates, trackEnemies, trackObstacles } from '../logic/track.ts';
 import type { LevelRun } from '../logic/level-run.ts';
 import type { Shooter } from '../../../core/logic/sound-cues.ts';
 import { VEHICLES, VEHICLE_KINDS, type VehicleKind } from '../../../core/logic/vehicles.ts';
@@ -98,7 +98,7 @@ export class LevelScene {
   ) {
     const track = level.track;
     this.carried = { weapon: level.armament.weapon, stage: level.armament.stage };
-    this.gateView = new GatesView(level.gatePairs, level.gates.shooting, track.width, labels, this.carried);
+    this.gateView = new GatesView(level.gatePairs, level.gates.shooting, track.width, labels, this.carried, shieldsAhead(track));
     this.crateView = new CratesView(trackCrates(track), labels, this.carried);
     this.falling = new FallingView(track.width / 2 - FALL_MARGIN);
     this.enemyView = new EnemiesView(trackEnemies(track), labels, this.falling);

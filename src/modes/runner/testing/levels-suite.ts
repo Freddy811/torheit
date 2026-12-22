@@ -3,6 +3,7 @@
  * Used by levels-1-10.test.ts and so on; what concerns all levels together is in levels.test.ts.
  */
 
+import { MAX_GAP_SECONDS, PLAY_LANE, glideSide, sideOf, somethingHappened } from '../logic/idle-time.ts';
 import { describe, expect, it } from 'vitest';
 import { LEVELS, LEVEL_DATA } from '../logic/levels.ts';
 import { RUNNER_CONFIG } from '../logic/runner-config.ts';
@@ -10,7 +11,7 @@ import { besideObstacles, checkLevel } from '../logic/level-check.ts';
 import { OBSTACLE_GATE_GAP, type Level } from '../logic/level-format.ts';
 import { createRandom } from '../../../core/logic/random.ts';
 import { createLevelRun, stepLevel, type LevelRun } from '../logic/level-run.ts';
-import { gateOf, glideX, isGliding, type GateRow, type GateWay, type GlidingGate } from '../../../core/logic/gate-pairs.ts';
+import { gateOf, isGliding, type GateRow } from '../../../core/logic/gate-pairs.ts';
 import { applyGate, hitShootingGate, type Gate } from '../../../core/logic/gates.ts';
 import { armyWidth } from '../../../core/logic/army.ts';
 import { GROUP_MAX_FIGURES, GROUP_MAX_HALF_WIDTH, SHIELD_ENEMY_HP, STANDARD_ENEMY_HP, groupHalfLength, isWaiting } from '../../../core/logic/enemies.ts';
@@ -20,7 +21,6 @@ import { shareAfter, smallMistakes } from '../logic/small-mistakes.ts';
 import { WEAPONS } from '../../../core/logic/weapons.ts';
 import { trackEnemies, trackGatePairs, trackLength, trackObstacles } from '../logic/track.ts';
 
-
 const DT = 1 / 60;
 /** GDD "Eckdaten": Level-Dauer 30–60 Sekunden on the best route, levels 1–3 at most 45. */
 const MIN_SECONDS = 30;
@@ -28,8 +28,6 @@ const MAX_SECONDS = 60;
 const MAX_SECONDS_EARLY = 45;
 /** No route, not even a lost one, takes longer than this. */
 const LONGEST_SECONDS = 75;
-/** GDD "Look & Feel": something happens all the time. Longest wait between two events. */
-const MAX_GAP_SECONDS = 3;
 
 export interface PlayResult {
   outcome: string | null;
@@ -66,21 +64,6 @@ const VIEW_AHEAD = 100;
 const CLEAR_AHEAD = 80;
 
 /**
- * True if the last step brought something the player notices: a gate, a
- * target shot down, a fight, a bounce, the finale, a boss strike or the end.
- * Shots at a target that still stands do not count.
- */
-function somethingHappened(level: LevelRun): boolean {
-  return (
-    level.gateEvents.some((e) => e.type === 'gate') ||
-    level.hits.some((h) => h.destroyed) ||
-    level.contacts.length + level.bounces.length + level.strikes.length > 0 ||
-    level.enteredFinale ||
-    level.outcome !== null
-  );
-}
-
-/**
  * Plays a level from its start army, taking gate pair i on side `sides[i]`
  * (−1 left, 1 right; a gliding gate is on one of them as the army gets there), and dodging obstacles. `frame` gives the length of each frame.
  */
@@ -105,7 +88,7 @@ function play(data: Level, sides: readonly number[], frame: number | (() => numb
     time += dt;
     // Steer towards the side of the next gate pair (or the centre after the last).
     const next = pairs.findIndex((p) => p.distance >= level.army.distance);
-    const x = next < 0 ? 0 : sides[next]! * 1.5;
+    const x = next < 0 ? 0 : sides[next]! * PLAY_LANE;
     stepLevel(level, dt, () => besideObstacles(level, x));
     for (const h of level.obstacleHits) obstacleLosses += h.lost;
     fights += level.contacts.length;
@@ -183,14 +166,6 @@ function gateAt(row: GateRow, side: number): Gate | null {
   return side === glideSide(row) ? row.gate : null;
 }
 
-const glideSide = (row: GlidingGate): number => Math.sign(glideX(row, row.distance / RUNNER_CONFIG.speed));
-
-/** The half of the bridge on which the level checker's `way` leads past a gate line. */
-function sideOf(row: GateRow, way: GateWay): number {
-  if (isGliding(row)) return way === 'through' ? glideSide(row) : -glideSide(row);
-  return way === 'left' ? -1 : 1;
-}
-
 /** Army size right before each gate and at the end of the best route's last gate. */
 export function peaks(i: number): number[] {
   const best = bestRoute(i);
@@ -210,30 +185,17 @@ const TRAPS: Record<string, readonly { gate: number; obvious: 'left' | 'right'; 
   'Level 4': [{ gate: 3, obvious: 'left', kind: 'Große Zahl, schlechte Wahl: +100 neben ×3' }],
   'Level 5': [{ gate: 2, obvious: 'left', kind: 'Kleine Armee, falscher Multiplikator: ×5 neben +40' }],
   'Level 6': [{ gate: 4, obvious: 'left', kind: 'Reihenfolge zählt: erst +150, dann ×5' }],
-  'Level 7': [{ gate: 3, obvious: 'left', kind: 'Große Zahl, schlechte Wahl: +150 neben ×3' }],
-  'Level 8': [
-    { gate: 2, obvious: 'left', kind: 'Kleine Armee, falscher Multiplikator: ×4 neben +50' },
-    { gate: 5, obvious: 'left', kind: 'Große Zahl, schlechte Wahl: +200 neben ×2' },
-  ],
-  'Level 9': [
-    { gate: 3, obvious: 'left', kind: 'Reihenfolge zählt: erst +60, dann ×4' },
-    { gate: 5, obvious: 'left', kind: 'Große Zahl, schlechte Wahl: +200 neben ×2' },
-  ],
-  'Level 10': [
-    { gate: 2, obvious: 'left', kind: 'Kleine Armee, falscher Multiplikator: ×5 neben +60' },
-    { gate: 6, obvious: 'right', kind: 'Große Zahl, schlechte Wahl: +2000 neben ×10' },
-  ],
 };
 
-/** The levels built by hand. The rules for all levels hold for the generated ones (11 to 20) as well. */
+/** The levels built by hand. The rules for all levels hold for the generated ones (7 to 20) as well. */
 export const HAND_BUILT = LEVEL_DATA.length;
-/** Small mistakes change what is left at the end of levels 4 to 10 by at most this share; the generated levels keep to `MAX_SWING`. */
+/** Small mistakes change what is left at the end of levels 4 to 6 by at most this share; the generated levels keep to `MAX_SWING`. */
 const MAX_HAND_BUILT_SWING = 0.25;
 
 
 /**
- * The rules for single levels, for levels `from` to `to` (counted from 1). Every
- * ten levels have a test file of their own, so that they run side by side.
+ * The rules for single levels, for levels `from` to `to` (counted from 1). They
+ * are spread over several test files, so that they run side by side.
  */
 export function describeLevels(from: number, to: number): void {
   describe(`levels ${from} to ${to}`, () => {
@@ -249,9 +211,9 @@ export function describeLevels(from: number, to: number): void {
         const wins = results.filter((r) => r.outcome === 'victory');
         expect(wins.length).toBeGreaterThan(0);
         expect(wins.length).toBeLessThan(results.length);
-        // The route that takes the gate with more soldiers every time wins.
+        // The route that takes the gate with more soldiers and the better weapon every time wins.
         const pairs = trackGatePairs(level.track);
-        const greedy = play(level, greedyRoute(level));
+        const greedy = play(level, greedyRoute(level, bestRoute(i).sides));
         expect(greedy.outcome).toBe('victory');
         expect(greedy.beforeGate).toHaveLength(pairs.length);
       });
@@ -374,7 +336,7 @@ export function describeLevels(from: number, to: number): void {
       });
     });
 
-    each(HAND_BUILT, LEVELS.length, (level, i) => {
+    each(10, LEVELS.length, (level, i) => {
       it(`${level.name}: obstacles stand between the second and the last gate and cost nobody who dodges (#135)`, () => {
         const gates = trackGatePairs(level.track).map((p) => p.distance);
         const obstacles = trackObstacles(level.track);
@@ -409,7 +371,24 @@ export function describeLevels(from: number, to: number): void {
       it(`${level.name}: ${i < 3 ? 'no horde has shields' : 'the hordes that storm have shields, the slow waves none'} (#117)`, () => {
         for (const e of trackEnemies(level.track)) {
           const shields = i >= 3 && e.speed > RUNNER_CONFIG.speed;
-          expect(e.hp ?? STANDARD_ENEMY_HP, `${e.count} at ${e.z}`).toBe(shields ? SHIELD_ENEMY_HP : STANDARD_ENEMY_HP);
+          const hp = e.hp ?? STANDARD_ENEMY_HP;
+          if (!shields) expect(hp, `${e.count} at ${e.z}`).toBe(STANDARD_ENEMY_HP);
+          // With a weapon from a gate the shields are as thick as it needs (#164).
+          else if (i < HAND_BUILT) expect(hp).toBe(SHIELD_ENEMY_HP);
+          else expect(hp, `${e.count} at ${e.z}`).toBeGreaterThanOrEqual(SHIELD_ENEMY_HP);
+        }
+      });
+    });
+
+    each(HAND_BUILT, LEVELS.length, (level, i) => {
+      it(`${level.name}: at a weapon gate the choice counts, but between shotgun and machine gun the wrong one still wins (#164)`, () => {
+        const best = bestRoute(i);
+        const choices = trackGatePairs(level.track).flatMap((pair, g) => (!isGliding(pair) && pair.left.op === 'weapon' && pair.right.op === 'weapon' ? [g] : []));
+        expect(choices).toHaveLength(i < 14 ? 1 : 2);
+        for (const g of choices) {
+          const other = resultsOf(i).find((r) => r.sides.every((side, k) => (side === best.sides[k]) === (k !== g)))!;
+          if (g === choices[0]) expect(other.outcome).toBe('victory');
+          expect(other.outcome === 'victory' ? other.army : 0, `gate ${g + 1}`).toBeLessThan(0.9 * best.army);
         }
       });
     });
@@ -435,8 +414,8 @@ export function describeLevels(from: number, to: number): void {
   });
 }
 
-/** The route that takes, at every gate pair, the gate that leaves more soldiers (played step by step), a shooting gate shot up to its maximum. */
-function greedyRoute(level: Level): number[] {
+/** The route that takes the better weapon and, at every other gate pair, the gate that leaves more soldiers (played step by step), a shooting gate shot up to its maximum. */
+function greedyRoute(level: Level, best: readonly number[]): number[] {
   const pairs = trackGatePairs(level.track);
   const sides: number[] = [];
   for (let g = 0; g < pairs.length; g++) {
@@ -444,10 +423,13 @@ function greedyRoute(level: Level): number[] {
     const { beforeGate } = play(level, [...sides, ...Array<number>(pairs.length - g).fill(-1)]);
     const before = beforeGate[g] ?? 0;
     const pair = pairs[g]!;
+    // Which weapon is better, no number tells.
+    if (!isGliding(pair) && (pair.left.op === 'weapon' || pair.right.op === 'weapon')) {
+      sides.push(best[g]!);
+      continue;
+    }
     const after = (gate: Gate | null): number => {
       if (!gate) return before;
-      // The boss of a level with a weapon gate is made for that weapon.
-      if (gate.op === 'weapon') return Infinity;
       return applyGate(before, gate.op === 'shoot' ? hitShootingGate(gate, gate.max - gate.value) : gate);
     };
     sides.push(after(gateAt(pair, 1)) > after(gateAt(pair, -1)) ? 1 : -1);

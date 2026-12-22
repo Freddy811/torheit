@@ -667,7 +667,7 @@ describe('buyUpgrade', () => {
     const flow = createGameFlow(3, store);
     openShop(flow);
     const before = store.saved;
-    expect(buyUpgrade(flow, 'startWeapon')).toBe(false);
+    expect(buyUpgrade(flow, 'mp')).toBe(false);
     expect(buyUpgrade(flow, 'damage')).toBe(false);
     expect(flow.coins).toBe(1900);
     expect(store.saved).toBe(before);

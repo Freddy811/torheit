@@ -3,7 +3,7 @@
  * levels from the blocks in level-blocks.ts. The same number and seed always
  * give the same level.
  *
- * One attempt works like this: it draws blocks for six sections and walks
+ * One attempt works like this: it draws blocks for six or seven sections and walks
  * down the planned route, the good gate of every pair, through or past a
  * gliding gate. Behind each gate it plays the stretch up to the next one with the real game logic
  * (`playStretch`) and makes every horde and crate as big as the army that
@@ -15,7 +15,7 @@
  * attempt draws other blocks.
  *
  * An attempt takes 0.1 to 0.3 s on a Mac and most are thrown away, so a level
- * takes seconds to minutes, more on a phone. Levels 11–20 are therefore generated
+ * takes seconds to minutes, more on a phone. Levels 7–20 are therefore generated
  * beforehand (tools/levels.mjs) and shipped as data (generated-levels.json). Whoever generates
  * while the game runs (#51) has to do it in a worker; nothing here needs a DOM.
  *
@@ -35,9 +35,8 @@ import { NO_BOOST, STARTING_WEAPON, blastEnemies, boostedGun, damagePerSecond, h
 import {
   GATE_BLOCKS,
   GLIDE_BLOCKS,
-  LAST_GATE_WEAPON,
+  LAST_GATE,
   TARGET_BLOCKS,
-  WEAPON_GATE_BLOCKS,
   armsFor,
   blocksFor,
   featuresFor,
@@ -50,6 +49,7 @@ import {
   type TargetPart,
   type TargetRole,
 } from './level-blocks.ts';
+import { MAX_GAP_SECONDS, longestGap } from './idle-time.ts';
 import { besideObstacles, checkLevel, type LevelCheck } from './level-check.ts';
 import {
   DEFAULT_CRATE_WIDTH,
@@ -94,6 +94,9 @@ const SMALL_ARMY_PRESSURE = 0.72;
 const CRATE_EASE = 0.65;
 /** All fights of the planned route together cost at most this share of its soldiers (GDD: a quarter). */
 const MAX_FALLEN = 0.23;
+/** They cost at least this share, in at least so many fights: hordes that never get through are no danger. */
+const MIN_FALLEN = 0.05;
+const MIN_FIGHTS = 4;
 /**
  * Added to every meeting point. Without it many hordes come into range exactly
  * between two logic steps, and rounding, so whether they walk or wait until
@@ -114,6 +117,13 @@ const MAX_GROWTH = 15;
  * lead or lag would grow into a big one (#117).
  */
 const SHIELDS_PER_SOLDIER = 0.45;
+/**
+ * What a horde may cost the army with the other, forgiven weapon (`ArmsGate`):
+ * a wave this share of it, or else the machine gun would gain nothing from
+ * hitting far away, a charge this many times as much as the planned one.
+ */
+const FORGIVEN_WAVE_LOSS = 0.1;
+const FORGIVEN_LOSS = 3;
 /** A charge is under fire until it is this close. */
 const CHARGE_CONTACT = 8;
 /** Where the army runs on its half of the bridge. */
@@ -125,12 +135,6 @@ const LANE = 1;
  */
 const CLOSE_RIVAL = [0.86, 0.92] as const;
 const CLEAR_RIVAL = [0.45, 0.8] as const;
-/**
- * The same beside the weapon gate before the boss, by the damage to him. With
- * more than about half the damage, the bigger army beside it would keep more
- * soldiers than the one with the weapon.
- */
-const WEAPON_RIVAL = [0.3, 0.5] as const;
 /** Where a gliding gate is as the army gets there, to one side of the middle: near the edge it is about as hard to hit as to miss. */
 const GLIDE_X = [1.25, 1.7] as const;
 /**
@@ -200,10 +204,10 @@ export function difficulty(number: number): Difficulty {
     strikes: early ? 1 : 4,
     fightLoss: slope(0.06, 0.085),
     pressure: slope(0.86, 0.92),
-    minWins: number < 15 ? 3 : 5,
+    minWins: number < 15 ? 3 : 4,
     maxWins: number < 15 ? 4 : 7,
     shootingGates: early ? 0 : 1,
-    closeGates: number < 15 ? 2 : 3,
+    closeGates: number < 15 ? 1 : 2,
     obstacles: early ? 0 : number <= 14 ? 2 : 3,
     greed: number > 14,
     arms: armsFor(number),
@@ -217,8 +221,8 @@ export interface GeneratedLevel {
   readonly route: readonly GateWay[];
   /** Names of the gate and target blocks, section by section. */
   readonly blocks: readonly (readonly [gates: string, targets: string])[];
-  /** The gates, counted from 0, with a weapon on each side. */
-  readonly armsAt: readonly number[];
+  /** The gates with a weapon on each side, `at` counted from 0. */
+  readonly arms: readonly (ArmsGate & { readonly at: number })[];
   /** The attempt that made it, from 0. */
   readonly attempt: number;
   readonly check: LevelCheck;
@@ -243,7 +247,7 @@ export function attemptLevel(number: number, seed: number, attempt: number): Gen
   const level = loadLevel(draft.data);
   if (hordeOnObstacle(level.track)) return null;
   const check = checkLevel(level);
-  if (!isFair(rules, draft.route, check) || !isDangerous(check, draft.data) || !isForgiven(rules, draft, check)) return null;
+  if (!isFair(rules, draft.route, check) || !isDangerous(check, draft.data) || !isForgiven(draft, check)) return null;
   if (worstSmallMistake(level, draft.route, check.best!.army) > MAX_SWING) return null;
   const lateCheck = checkLevel(level, { switchLead: LATE_LEAD });
   if (!isFair(rules, draft.route, lateCheck)) return null;
@@ -252,6 +256,7 @@ export function attemptLevel(number: number, seed: number, attempt: number): Gen
   if (checkLevel(helped).wins <= check.wins) return null;
   // Whoever bought the MP must not get stuck either.
   if (!checkLevel(level, { startWeapon: 'mp' }).beatable) return null;
+  if (check.routes.some(({ outcome, sides }) => outcome === 'victory' && longestGap(level, sides) > MAX_GAP_SECONDS)) return null;
   return { ...draft, attempt, check, lateCheck };
 }
 
@@ -263,10 +268,10 @@ function isFair({ minWins, maxWins }: Difficulty, route: readonly GateWay[], { w
   return best !== null && wins >= minWins && wins <= maxWins && best.sides.every((side, i) => side === route[i]);
 }
 
-/** Where `Arms.forgiven` asks for it, the other weapon wins the rest of the planned route, too, but with clearly fewer soldiers. */
-function isForgiven({ arms: { forgiven } }: Difficulty, { route, armsAt }: Draft, { routes, best }: LevelCheck): boolean {
-  if (forgiven === null) return true;
-  return armsAt.every((at) => {
+/** Where `ArmsGate.forgiven` asks for it, the other weapon wins the rest of the planned route, too, but with clearly fewer soldiers. */
+function isForgiven({ route, arms }: Draft, { routes, best }: LevelCheck): boolean {
+  return arms.every(({ at, forgiven }) => {
+    if (forgiven === null) return true;
     const other = routes.find(({ sides }) => sides.every((side, i) => (side === route[i]) === (i !== at)));
     return other?.outcome === 'victory' && other.army <= forgiven * best!.army;
   });
@@ -290,7 +295,7 @@ function isDangerous({ routes }: LevelCheck, { sections }: LevelData): boolean {
   return routes.filter((r) => r.outcome === 'defeat' && r.seconds < toTheBoss).length > routes.length / 2;
 }
 
-type Draft = Pick<GeneratedLevel, 'data' | 'route' | 'blocks' | 'armsAt'>;
+type Draft = Pick<GeneratedLevel, 'data' | 'route' | 'blocks' | 'arms'>;
 
 /** Draws and measures a level; null if the blocks do not work out. Not checked yet. */
 function draftLevel(number: number, rules: Difficulty, random: () => number): Draft | null {
@@ -301,10 +306,7 @@ function draftLevel(number: number, rules: Difficulty, random: () => number): Dr
   const last = rules.sections - 1;
   const gateRoles: GateRole[] = Array.from({ length: rules.sections }, (_, i) => (i === 0 ? 'opening' : 'growth'));
   const targetRoles: TargetRole[] = gateRoles.map((_, i) => (i === 0 ? 'start' : i === last ? 'end' : 'middle'));
-  if (rules.features?.lastWeaponGate) {
-    gateRoles[last] = 'weapon';
-    targetRoles[last] = 'armedEnd';
-  }
+  if (rules.features?.lastWeaponGate) targetRoles[last] = 'armedEnd';
   const arms = drawArms(rules, gateRoles, targetRoles, random);
   if (!arms) return null;
   for (let n = 0; n < rules.shootingGates; n++) if (assign(gateRoles, 'growth', 'shoot', arms.first + 1, random) < 0) return null;
@@ -315,7 +317,7 @@ function draftLevel(number: number, rules: Difficulty, random: () => number): Dr
 
   const close = new Set<number>();
   /** Beside a gliding gate and at a weapon gate the wrong way is always a clear mistake. */
-  const single = (i: number) => ['catch', 'dodge', 'arms', 'weapon'].includes(gateRoles[i]!);
+  const single = (i: number) => ['catch', 'dodge', 'arms'].includes(gateRoles[i]!);
   while (close.size < rules.closeGates) {
     const i = Math.floor(random() * rules.sections);
     if (!single(i)) close.add(i);
@@ -337,8 +339,11 @@ function draftLevel(number: number, rules: Difficulty, random: () => number): Dr
 
   /** The army right before the next gate, on the planned route. */
   let army: StretchArmy = { count: 1, weapon: STARTING_WEAPON, stage: 1, vehicles: [], boost: NO_BOOST };
+  /** The army that took the other weapon at the gate that forgives it, and the planned way at all others: it has to win as well. */
+  let other: { readonly army: StretchArmy; readonly at: number } | null = null as { readonly army: StretchArmy; readonly at: number } | null;
   let lateHits = 0;
   let fallen = 0;
+  let fights = 0;
   const blocks: [string, string][] = [];
   const sections: SectionPlan[] = [];
   const ways: GateWay[] = [];
@@ -370,20 +375,6 @@ function draftLevel(number: number, rules: Difficulty, random: () => number): Dr
       name = `Arms: ${choice.good} or ${choice.bad}`;
       good = { op: 'weapon', weapon: choice.good };
       bad = { op: 'weapon', weapon: choice.bad };
-    } else if (role === 'weapon') {
-      const gain = bossDamage(1, stagedWeapon(LAST_GATE_WEAPON, stageBehindGate(army, LAST_GATE_WEAPON))) / bossDamage(1, stagedWeapon(army.weapon, army.stage));
-      const [least, most] = WEAPON_RIVAL;
-      const result = army.count * gain * between(least, most);
-      const fitting = WEAPON_GATE_BLOCKS.filter((b) => b.from <= number).flatMap((b) => {
-        const beside = b.build(army.count, result);
-        const share = beside && through(beside) / (army.count * gain);
-        return share && share >= least && share <= most ? [{ name: b.name, beside }] : [];
-      });
-      if (fitting.length === 0) return null;
-      const picked = pick(fitting);
-      name = picked.name;
-      good = { op: 'weapon', weapon: LAST_GATE_WEAPON };
-      bad = picked.beside;
     } else {
       const [least, most] = close.has(i) ? CLOSE_RIVAL : CLEAR_RIVAL;
       const rival = between(least, most);
@@ -405,11 +396,16 @@ function draftLevel(number: number, rules: Difficulty, random: () => number): Dr
       ...(good.op === 'weapon' ? { weapon: good.weapon, stage: stageBehindGate(army, good.weapon) } : {}),
     };
 
+    const choice = arms.gates.get(i);
+    if (choice?.forgiven) other = { army: { ...army, weapon: choice.bad, stage: stageBehindGate(army, choice.bad) }, at: i };
+    else if (choice && other) other = { ...other, army: { ...other.army, weapon: choice.good, stage: stageBehindGate(other.army, choice.good) } };
+    else if (other) other = { ...other, army: { ...other.army, count: applyGate(other.army.count, good.op === 'shoot' ? hitShootingGate(good, lateHits) : good) } };
+
     const targets = pick(blocksFor(TARGET_BLOCKS, number, targetRoles[i]!));
     const length = i === last ? LAST_LENGTH - GATE_AT : SECTION_LENGTH;
     // The player holds the side of the next gate.
     const way: Way = { length, obstacles: obstacles[i]!, side: route[i + 1] ?? side };
-    const filled = fillStretch(targets.parts, start, way, rules, random, features?.[i] ?? STAGE_UP);
+    const filled = fillStretch(targets.parts, start, way, rules, random, features?.[i] ?? STAGE_UP, other?.army);
     if (!filled) return null;
     blocks.push([name, targets.name]);
     ways.push(bad ? side : role === 'dodge' ? 'past' : 'through');
@@ -422,20 +418,26 @@ function draftLevel(number: number, rules: Difficulty, random: () => number): Dr
 
     // Go on with the army of the real level: a soldier more or less here would be hundreds at the end.
     lateHits = filled.lateHits;
-    ({ army, fallen } = playRoute(plan(), route.slice(0, i + 2), i * SECTION_LENGTH + GATE_AT + length));
+    ({ army, fallen, fights } = playRoute(plan(), route.slice(0, i + 2), i * SECTION_LENGTH + GATE_AT + length));
     if (army.count === 0) return null;
+    if (other) {
+      const at: number = other.at;
+      const detour = route.slice(0, i + 2).map((s, k) => (k === at ? opposite(s) : s));
+      other = { at, army: playRoute(plan(), detour, i * SECTION_LENGTH + GATE_AT + length).army };
+      if (other.army.count === 0) return null;
+    }
   }
   // The boss is made to fit the army, so it may be far from the plan.
   const [fewest, highest] = [0.5, 1.8];
   if (army.count < fewest * armyAtBoss || army.count > highest * armyAtBoss) return null;
-  if (fallen > MAX_FALLEN * (army.count + fallen)) return null;
+  if (fallen > MAX_FALLEN * (army.count + fallen) || fallen < MIN_FALLEN * (army.count + fallen) || fights < MIN_FIGHTS) return null;
   boss = {
     hp: steadyBossHp(army, rules),
     strikeInterval: rules.strikeInterval,
     strikeFraction: rules.strikeFraction,
     strikeAtLeast: round2(army.count * LEAST_STRIKE),
   };
-  return { data: plan(), route: ways, blocks, armsAt: [...arms.gates.keys()].sort((a, b) => a - b) };
+  return { data: plan(), route: ways, blocks, arms: [...arms.gates].map(([at, gate]) => ({ ...gate, at })) };
 }
 
 const opposite = (side: GateSide): GateSide => (side === 'left' ? 'right' : 'left');
@@ -471,13 +473,14 @@ function assign<R>(roles: R[], role: R, to: R, from: number, random: () => numbe
 
 /** Places the weapon gates and crates: changes the roles in place. Null if there is no room. */
 function drawArms(
-  { arms }: Difficulty,
+  { arms, features, sections }: Difficulty,
   gateRoles: GateRole[],
   targetRoles: TargetRole[],
   random: () => number,
 ): { gates: ReadonlyMap<number, ArmsGate>; first: number } | null {
   const gates = new Map<number, ArmsGate>();
-  for (const gate of arms.gates) {
+  const before = features?.lastWeaponGate ? [{ from: sections - 1, to: sections - 1, ...LAST_GATE }] : [];
+  for (const gate of [...before, ...arms.gates]) {
     const i = assign(gateRoles, 'growth', 'arms', gate.from, random, gate.to);
     if (i < 0) return null;
     gates.set(i, gate);
@@ -555,19 +558,21 @@ const round3 = (value: number): number => Math.round(value * 1000) / 1000;
 
 /**
  * Plays the gates in `route` and stops right before `distance`: the army then,
- * and how many soldiers fell in fights. `route` names the next gate, too, if
+ * how many fights there were and how many soldiers fell in them. `route` names the next gate, too, if
  * there is one: that is where the army is on its way to at the end.
  */
-function playRoute(data: LevelData, route: readonly GateSide[], distance: number): { army: StretchArmy; fallen: number } {
+function playRoute(data: LevelData, route: readonly GateSide[], distance: number): { army: StretchArmy; fallen: number; fights: number } {
   const { track, boss } = loadLevel(data);
   const level = createLevelRun(track, data.startArmy, STARTING_WEAPON, boss, RUNNER_CONFIG);
   const step = RUN_SPEED * LOGIC_STEP;
   let fallen = 0;
+  let fights = 0;
   const runTo = (target: number, side: GateSide): void => {
     const steps = Math.round((target - level.army.distance) / step);
     const x = side === 'left' ? -LANE : LANE;
     stepLevel(level, steps * LOGIC_STEP, () => besideObstacles(level, x));
     for (const c of level.contacts) fallen += c.lost;
+    fights += level.contacts.length;
   };
   // Like the level checker's player: right behind a gate over to the side of the next one.
   route.forEach((side, i) => {
@@ -575,7 +580,7 @@ function playRoute(data: LevelData, route: readonly GateSide[], distance: number
     if (gate < distance) runTo(gate + step, side);
   });
   runTo(distance - step, route.at(-1)!);
-  return { army: stretchArmy(level), fallen };
+  return { army: stretchArmy(level), fallen, fights };
 }
 
 interface StretchArmy {
@@ -622,7 +627,7 @@ interface Stretch {
 /**
  * Puts the targets of a block behind a gate, one after the other, each as
  * strong as the army `start` can take. `special`: what a crate holds that has
- * no soldiers. Null if the army is too small for one.
+ * no soldiers. `other`: an army that has to survive it as well. Null if the army is too small for one.
  */
 function fillStretch(
   parts: readonly TargetPart[],
@@ -631,6 +636,7 @@ function fillStretch(
   rules: Difficulty,
   random: () => number,
   special: CrateContent,
+  other?: StretchArmy,
 ): Stretch | null {
   const armed = start.weapon !== STARTING_WEAPON;
   const waveSpeed = armed ? (random() < 0.5 ? 5 : 6) : start.count < 20 ? 3 : 4;
@@ -638,8 +644,13 @@ function fillStretch(
   let side = random() < 0.5 ? -1 : 1;
   const groups: GroupPlan[] = [];
   const crates: CratePlan[] = [];
-  const play = (more: { group?: GroupPlan; crate?: CratePlan }): StretchEnd =>
-    playStretch(start, way, more.group ? [...groups, more.group] : groups, more.crate ? [...crates, more.crate] : crates, false);
+  const play = (more: { group?: GroupPlan; crate?: CratePlan }, army = start): StretchEnd =>
+    playStretch(army, way, more.group ? [...groups, more.group] : groups, more.crate ? [...crates, more.crate] : crates, false);
+  /** Whether `group` costs `army` at most this share. */
+  const bearable = (group: GroupPlan, army: StretchArmy, share: number): boolean => {
+    const { count: left, lost } = play({ group }, army);
+    return lost.at(-1)! <= share * (left + lost.at(-1)!);
+  };
   // No army shoots down more than this while a target is in range.
   const gun = boostedGun(stagedWeapon(start.weapon, start.stage), start.boost);
   const shield = armed ? shieldHp(gun, chargeSpeed) : SHIELD_ENEMY_HP;
@@ -655,12 +666,14 @@ function fillStretch(
       const crate = (hp: number): CratePlan => ({ after: part.after, x: 1.2 * side, hp, content });
       const hp = largest(mostHp, (n) => !play({ crate: crate(n) }).bounced);
       if (hp === 0) return null;
-      crates.push(crate(Math.max(1, Math.round(hp * rules.pressure * CRATE_EASE))));
+      const planned = Math.max(1, Math.round(hp * rules.pressure * CRATE_EASE));
+      crates.push(crate(other ? largest(planned, (n) => !play({ crate: crate(n) }, other).bounced) || 1 : planned));
     } else if (part.kind === 'wave') {
       const group = (count: number): GroupPlan => ({ meet: part.meet + OFF_GRID, count, speed: waveSpeed, x: 0.8 * side });
       const count = largest(most, (n) => play({ group: group(n) }).lost.at(-1) === 0);
       if (count === 0) return null;
-      groups.push(group(Math.max(1, Math.round(count * (start.count < SMALL_ARMY ? SMALL_ARMY_PRESSURE : rules.pressure)))));
+      const planned = Math.max(1, Math.round(count * (start.count < SMALL_ARMY ? SMALL_ARMY_PRESSURE : rules.pressure)));
+      groups.push(group(other ? Math.max(1, largest(planned, (n) => bearable(group(n), other, FORGIVEN_WAVE_LOSS))) : planned));
     } else {
       const group = (count: number): GroupPlan => ({
         meet: part.meet + OFF_GRID,
@@ -669,11 +682,9 @@ function fillStretch(
         x: 0.8 * side,
         hp: shield,
       });
-      const count = largest(most, (n) => {
-        const { count: left, lost } = play({ group: group(n) });
-        return lost.at(-1)! <= rules.fightLoss * (left + lost.at(-1)!);
-      });
-      if (count === 0) return null;
+      const count = largest(most, (n) => bearable(group(n), start, rules.fightLoss) && (!other || bearable(group(n), other, FORGIVEN_LOSS * rules.fightLoss)));
+      // Made small for the other weapon, it may no longer reach the army of the planned one.
+      if (count === 0 || play({ group: group(count) }).lost.at(-1) === 0) return null;
       groups.push(group(count));
     }
   }

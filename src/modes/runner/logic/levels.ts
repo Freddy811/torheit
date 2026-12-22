@@ -1,6 +1,6 @@
 /**
- * All levels of the game (`LEVELS`). Levels 11 to 20 come from the generator
- * (generated-levels.ts); here are the 10 hand-built ones of the MVP in the level format
+ * All levels of the game (`LEVELS`). Levels 7 to 20 come from the generator
+ * (generated-levels.ts); here are the 6 hand-built ones in the level format
  * (`level-format.ts`), following the GDD "Schwierigkeitskurve":
  *
  * - Levels 1–3: only +N and ×N gates; enemy hordes and soldier crates to
@@ -8,8 +8,6 @@
  *   a single wrong gate never costs the victory (learn to steer).
  * - Levels 4–6: −N and ÷N gates; in almost every section a horde charges and
  *   part of it gets through, also on the best route (learn to count).
- * - Levels 7–10: weapon crates, level 10 is the first real boss (understand
- *   firepower).
  *
  * From level 4 on every level has at least one trap from "Fallen wie in den
  * Ads": the obvious gate is the wrong one. `testing/levels-suite.ts` names them and
@@ -17,11 +15,10 @@
  * win, a bad one must lose) and checks the pace: 30–45 s for levels 1–3, up
  * to 60 s after that, and never long without anything happening.
  *
- * Horde sizes (#98): with N soldiers a slow wave is about N (pistol) to 3N
- * (machine gun) and just gets shot down by an army on the best route; a
- * charge is sized so that about 5–10 % of that army fall in the contact
- * fight. Both depend on the army at that point, so changing a gate, a crate
- * or a weapon means resizing every horde behind it.
+ * Horde sizes (#98): with N soldiers a slow wave is about N and just gets shot
+ * down by an army on the best route; a charge is sized so that about 5–10 % of
+ * that army fall in the contact fight. Both depend on the army at that point,
+ * so changing a gate or a crate means resizing every horde behind it.
  *
  * From level 4 on the charges carry shields (`shieldCharge`), so a soldier
  * less costs about a soldier and not the whole army; the slow waves are what
@@ -99,7 +96,7 @@ export const LEVEL_DATA: readonly LevelData[] = [
 ];
 
 /**
- * The loaded levels, in play order: the hand-built ones, then 11 to 20 from the
+ * The loaded levels, in play order: the hand-built ones, then 7 to 20 from the
  * generator. `bestArmy` is stored, as the level checker is too slow for the
  * game: after a change to a level or the game rules `npm run levels` writes
  * best-armies.json anew; levels-1-10.test.ts and so on fail as long as it is out of date.

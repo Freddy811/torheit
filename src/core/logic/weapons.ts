@@ -70,14 +70,15 @@ const PLAIN = { pellets: 1, spreadFrom: Infinity, blastRadius: 0, pierce: 1 } as
  * several times its size and contact fights were all or nothing (#98).
  * Most weapons reach about 3 s of running in the runner mode.
  *
- * The submachine gun is a pistol with the machine gun's fire rate. Each of the
- * four weapons from the gates leads in a field of its own (#26, #164), per soldier:
+ * The submachine gun is a pistol with the machine gun's fire rate. The gates
+ * offer the other four in pairs (#164), shotgun or machine gun and rocket
+ * launcher or laser. Each is better than its rival in a field of its own, per soldier:
  *
  * - Shotgun: volleys of 5 pellets of 3. Up close every pellet hits an enemy
  *   of its own: 5 kills per second to the machine gun's 3. Further away
  *   the pellets spread and fewer hit, and it reaches only 24.
- * - Machine gun: 3 shots of 2 per second from the full range. It leads at
- *   shooting gates, which count hits.
+ * - Machine gun: 3 shots of 2 per second from the full range, so it hits
+ *   what is still far away, and it raises shooting gates, which count hits.
  * - Rocket launcher: 1 shot of 20 per second, by far the most on a
  *   single target (crates, boss, thick shields), and its blast takes 5 enemies at once.
  * - Laser: 1.5 beams of 5 per second that go through up to 4 enemies or
@@ -100,7 +101,7 @@ export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = {
     range: 24,
     ...PLAIN,
     pellets: 5,
-    spreadFrom: 13,
+    spreadFrom: 11.5,
   },
   rocket: { id: 'rocket', name: 'Raketenwerfer', label: 'RAKETE', damage: 20, fireRate: 1, range: 30, ...PLAIN, blastRadius: 1 },
   laser: { id: 'laser', name: 'Laser', label: 'LASER', damage: 5, fireRate: 1.5, range: 30, ...PLAIN, pierce: 4 },
@@ -619,8 +620,8 @@ function damageCrate(index: number, damage: number, armament: Armament, army: Sh
 /** Shots needed to kill every enemy in the group (damage does not spill between enemies). */
 export function shotsToWipeOut(group: EnemyGroup, damage: number): number {
   if (group.count === 0) return 0;
-  const front = Math.ceil((group.hp - group.frontDamage) / damage);
-  return front + (group.count - 1) * Math.ceil(group.hp / damage);
+  const front = Math.max(1, hitsToDestroy(group.hp - group.frontDamage, damage));
+  return front + (group.count - 1) * hitsToDestroy(group.hp, damage);
 }
 
 function hit(

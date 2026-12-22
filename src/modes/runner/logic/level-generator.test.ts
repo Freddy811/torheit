@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { isGliding } from '../../../core/logic/gate-pairs.ts';
 import { hammerLift } from '../../../core/logic/obstacles.ts';
 import { createRandom, mixSeed } from '../../../core/logic/random.ts';
-import { CRATE_WEAPON, GATE_BLOCKS, GLIDE_BLOCKS, LAST_GATE_WEAPON, TARGET_BLOCKS, WEAPON_GATE_BLOCKS, blocksFor, featuresFor, obstaclesFor, round2 } from './level-blocks.ts';
+import { GATE_BLOCKS, GLIDE_BLOCKS, LAST_GATE, TARGET_BLOCKS, armsFor, blocksFor, featuresFor, obstaclesFor, round2 } from './level-blocks.ts';
 import { checkLevel } from './level-check.ts';
 import { loadLevel, validateLevel } from './level-format.ts';
-import { MAX_SWING, attemptLevel, difficulty, generateLevel } from './level-generator.ts';
+import { MAX_SWING, attemptLevel, difficulty, generateLevel, shieldHp } from './level-generator.ts';
+import { WEAPON_IDS, stagedWeapon, type WeaponId } from '../../../core/logic/weapons.ts';
 import { RUN_SPEED } from './runner-config.ts';
 import { worstSmallMistake } from './small-mistakes.ts';
 import { finaleStart, trackGatePairs, trackObstacles } from './track.ts';
@@ -28,25 +29,25 @@ describe('the random numbers', () => {
 });
 
 /** Needs only a few attempts, so the tests stay quick. */
-const SEED = 32;
+const SEED = 13;
 
 describe('generateLevel', () => {
-  const level = generateLevel(12, SEED);
+  const level = generateLevel(13, SEED);
 
   it('makes the same level from the same number and seed, and another one from another seed', () => {
-    expect(attemptLevel(12, SEED, level.attempt)).toEqual(level);
-    expect(generateLevel(12, 19).data).not.toEqual(level.data);
+    expect(attemptLevel(13, SEED, level.attempt)).toEqual(level);
+    expect(generateLevel(13, 19).data).not.toEqual(level.data);
   }, 60_000);
 
   it('throws away attempts that do not pass and takes the first one that does', () => {
     expect(level.attempt).toBeGreaterThan(0);
-    for (let i = 0; i < level.attempt; i++) expect(attemptLevel(12, SEED, i)).toBeNull();
-    expect(attemptLevel(12, SEED, level.attempt)).toEqual(level);
+    for (let i = 0; i < level.attempt; i++) expect(attemptLevel(13, SEED, i)).toBeNull();
+    expect(attemptLevel(13, SEED, level.attempt)).toEqual(level);
   });
 
   it('makes a valid level that the checker finds winnable, but not easy', () => {
     expect(validateLevel(level.data)).toEqual([]);
-    const { minWins, maxWins } = difficulty(12);
+    const { minWins, maxWins } = difficulty(13);
     for (const switchLead of [Infinity, 1]) {
       const check = checkLevel(loadLevel(level.data), { switchLead });
       expect(check.wins).toBeGreaterThanOrEqual(minWins);
@@ -56,7 +57,8 @@ describe('generateLevel', () => {
   });
 
   it('places the obstacles of the level, the hammer so that it strikes as the army is below it (#135)', () => {
-    const obstacles = trackObstacles(loadLevel(level.data).track);
+    // If the generator changes: `npm run levels -- 12 12 --seed 12 --dry`.
+    const obstacles = trackObstacles(loadLevel(attemptLevel(12, 12, 1677)!.data).track);
     expect(obstacles.map((o) => o.kind)).toEqual(['hammer', 'hammer']);
     for (const o of obstacles) {
       expect(hammerLift(o, o.z / RUN_SPEED + 0.01)).toBe(0);
@@ -70,7 +72,7 @@ describe('generateLevel', () => {
 
   describe('far beyond the levels of today (#51)', () => {
     // The first attempt that passes with this seed. If the generator changes: `npm run levels -- 40 40 --seed 3 --dry`.
-    const far = attemptLevel(40, 3, 35)!;
+    const far = attemptLevel(40, 3, 2315)!;
 
     it('makes a valid level with everything that level 40 has (#146)', () => {
       expect(far).not.toBeNull();
@@ -81,9 +83,9 @@ describe('generateLevel', () => {
       const features = featuresFor(40)!;
       expect(rows.filter(isGliding)).toHaveLength(features.catches + features.dodges);
       const crates = track.sections.flatMap((s) => (s.crates ?? []).map((c) => c.content));
-      expect(crates).toEqual(expect.arrayContaining([...features.crates, { kind: 'weapon', weapon: CRATE_WEAPON }]));
+      expect(crates).toEqual(expect.arrayContaining([...features.crates, { kind: 'weapon' }]));
       const last = rows.at(-1)!;
-      expect(isGliding(last) ? [] : [last.left, last.right]).toContainEqual({ op: 'weapon', weapon: LAST_GATE_WEAPON });
+      expect(isGliding(last) ? [] : [last.left, last.right]).toContainEqual({ op: 'weapon', weapon: LAST_GATE.good });
     });
 
     it('lets the boss fall halfway between two strikes, after four of them (#146)', () => {
@@ -98,23 +100,23 @@ describe('generateLevel', () => {
     });
   });
 
-  it('leaves the levels before 11 to the hand-built ones', () => {
-    expect(() => generateLevel(10)).toThrow(RangeError);
+  it('leaves the levels before 7 to the hand-built ones', () => {
+    expect(() => generateLevel(6)).toThrow(RangeError);
     expect(() => generateLevel(11.5)).toThrow(RangeError);
   });
 });
 
 describe('the difficulty', () => {
-  it('grows with the level number, from where level 10 ends', () => {
-    expect(difficulty(11).bossHp).toBeGreaterThan(39000);
+  it('grows with the level number, from level 11 on', () => {
+    expect(difficulty(11).army).toBeGreaterThan(difficulty(10).army);
     for (let n = 11; n < 60; n++) {
       const [a, b] = [difficulty(n), difficulty(n + 1)];
-      expect(b.bossHp).toBeGreaterThan(a.bossHp);
+      expect(b.army).toBeGreaterThan(a.army);
       expect(b.strikeInterval).toBeLessThanOrEqual(a.strikeInterval);
-      expect(b.reserve).toBeLessThanOrEqual(a.reserve);
       expect(b.fightLoss).toBeGreaterThanOrEqual(a.fightLoss);
       expect(b.pressure).toBeGreaterThanOrEqual(a.pressure);
-      expect(b.maxWins).toBeLessThanOrEqual(a.maxWins);
+      // A seventh gate doubles the routes.
+      expect(b.maxWins / 2 ** b.sections).toBeLessThanOrEqual(a.maxWins / 2 ** a.sections);
       expect(b.obstacles).toBeGreaterThanOrEqual(a.obstacles);
     }
   });
@@ -145,6 +147,23 @@ describe('the blocks', () => {
     }
   });
 
+  it('offer shotgun or machine gun from 7 on, a weapon crate from 11 on, rocket launcher or laser from 15 on (#164)', () => {
+    for (let n = 7; n <= 20; n++) {
+      const { gates, crates } = armsFor(n);
+      expect(gates.map(({ good, bad }) => [good, bad].sort()), `level ${n}`).toEqual([['machineGun', 'shotgun'], ...(n < 15 ? [] : [['laser', 'rocket']])]);
+      expect(crates).toBe(n < 11 ? 0 : 1);
+      // Only where the player can see what is coming, the wrong weapon may cost the level.
+      expect(gates.map((g) => g.forgiven !== null)).toEqual(n < 15 ? [true] : [true, false]);
+    }
+  });
+
+  it('make the shields as thick as the weapon needs (#164)', () => {
+    const hp = (weapon: WeaponId, stage = 1) => shieldHp(stagedWeapon(weapon, stage), 28);
+    expect(hp('rocket')).toBeGreaterThan(hp('laser'));
+    expect(hp('laser')).toBeGreaterThan(hp('machineGun'));
+    for (const weapon of WEAPON_IDS) expect(hp(weapon, 2), weapon).toBeGreaterThanOrEqual(hp(weapon));
+  });
+
   it('bring one new obstacle per level from 11 to 14, then all of them (#135)', () => {
     const kinds = (number: number) => obstaclesFor(number).map((b) => b.kind);
     expect([10, 11, 12, 13, 14].map(kinds)).toEqual([[], ['saw'], ['hammer'], ['roller'], ['abyss']]);
@@ -166,12 +185,11 @@ describe('the blocks', () => {
     expect(new Set(contents)).toEqual(new Set(['tank', 'helicopter', 'fireRate', 'damage', 'range']));
   });
 
-  it('give gliding gates that are worth hitting or missing, and a way beside every weapon gate (#146)', () => {
+  it('give gliding gates that are worth hitting or missing (#146)', () => {
     const random = createRandom(1);
     const ops = (role: string) => GLIDE_BLOCKS.filter((b) => b.role === role).map((b) => b.build({ army: 100, growth: 3, random }));
     expect(ops('catch')).toEqual([{ op: 'mul', value: 3 }, { op: 'add', value: 200 }]);
     for (const gate of ops('dodge')) expect(['div', 'sub']).toContain(gate.op);
-    expect(WEAPON_GATE_BLOCKS.map((b) => b.build(100, 200))).toEqual([{ op: 'mul', value: 2 }, { op: 'add', value: 100 }]);
   });
 
   it('use numbers that are quick to read', () => {

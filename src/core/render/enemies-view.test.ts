@@ -228,6 +228,19 @@ describe('EnemiesView: shields (#117)', () => {
     expect(s.view.shields!.visible).toBe(false);
   });
 
+  it('are bigger and of another metal the more they take (#164)', () => {
+    const looks = [SHIELD_ENEMY_HP, 40, 140].map((hp) => {
+      const { view, frame } = setup(20, 0, hp);
+      frame();
+      const shield = new THREE.Matrix4();
+      view.shields!.getMatrixAt(0, shield);
+      return { size: shield.getMaxScaleOnAxis(), blue: view.shields!.instanceColor!.getZ(0) };
+    });
+    expect(looks[1]!.size).toBeGreaterThan(looks[0]!.size);
+    expect(looks[2]!.size).toBeGreaterThan(looks[1]!.size);
+    expect(new Set(looks.map(({ blue }) => blue)).size).toBe(3);
+  });
+
   it('light up when shots land that kill nobody, and calm down again', () => {
     const s = setup(20, 0, SHIELD_ENEMY_HP);
     s.frame();

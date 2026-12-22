@@ -12,7 +12,7 @@ import {
 import { gateLabel, isGoodGate, type Gate, type ShootingGate } from '../logic/gates.ts';
 import { STARTING_WEAPON, carriedLabel, stageBehindGate, type CarriedWeapon } from '../logic/weapons.ts';
 import { ImpactDelay } from './impact-delay.ts';
-import { CROSSHAIR, GLIDE_ARROWS, GLIDE_CROSSHAIR, type NumberLabels } from './number-label.ts';
+import { CROSSHAIR, GLIDE_ARROWS, GLIDE_CROSSHAIR, SHIELD, type NumberLabels } from './number-label.ts';
 import { WEAPON_ICONS } from './weapon-icons.ts';
 
 const GATE_HEIGHT = 2.6;
@@ -49,6 +49,9 @@ const CROSSHAIR_Y = 0.75;
 /** The arrows over a gliding gate: line height, and their centre above the gate. */
 const ARROWS_SIZE = 1.4;
 const ARROWS_Y = 0.62;
+/** The shield over a pair of weapon gates and the HP behind it: line height, and their centre above the gate. */
+const SHIELD_SIZE = 1.15;
+const SHIELD_Y = 0.6;
 /** The rail a gliding gate runs on, across all of its way: seen from afar, and the free part looks free on purpose. */
 const RAIL = new THREE.Color('#3a4356');
 const RAIL_HEIGHT = 0.07;
@@ -100,7 +103,9 @@ interface ShownShooting {
  * A passed pair sinks into the bridge while the chosen gate's number pops up.
  *
  * A weapon gate is violet and shows its weapon as a symbol above its name ("SCHROT"),
- * the army's own weapon with the stage it would get ("MG 2", #164).
+ * the army's own weapon with the stage it would get ("MG 2", #164). If thick
+ * shields wait behind it, a shield with their HP stands above the pair, so the
+ * player sees what the weapon has to break.
  *
  * A shooting gate has a crosshair above it and posts with yellow and black
  * stripes (#129). It counts up as the shots land (`hit`, see `ImpactDelay`)
@@ -134,13 +139,14 @@ export class GatesView {
     if (s.jump <= HIT_AGAIN) s.jump = 1;
   };
 
-  /** `shooting`: the live shooting gates of the pairs (`GateRunState.shooting`). `carried`: what the army is seen with now. */
+  /** `shooting`: the live shooting gates of the pairs (`GateRunState.shooting`). `carried`: what the army is seen with now. `shields`: HP to show above each pair, 0 for none. */
   constructor(
     private readonly pairs: readonly GateRow[],
     private readonly shooting: readonly ShootingGateState[],
     private readonly trackWidth: number,
     private readonly labels: NumberLabels,
     private readonly carried: CarriedWeapon = { weapon: STARTING_WEAPON, stage: 1 },
+    private readonly shields: readonly number[] = [],
   ) {
     const capacity = Math.max(1, pairs.length);
     this.shown = shooting.map(({ gate }) => ({ gate, glow: 0, jump: 0, chars: longestLabel(gate) }));
@@ -244,6 +250,9 @@ export class GatesView {
 
       this.gate(pair, i, 'left', -half, split, panels++, k, sy);
       this.gate(pair, i, 'right', split, half, panels++, k, sy);
+      const shield = this.shields[i];
+      // Gone at once behind the army, or it would cover its number.
+      if (shield && !pass) this.labels.add(`${SHIELD}${shield}`, split, h + SHIELD_Y, z, SHIELD_SIZE, 0, Infinity, LABEL_FRONT);
     });
 
     for (const [mesh, n] of [

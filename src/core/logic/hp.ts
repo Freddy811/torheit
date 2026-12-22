@@ -8,9 +8,9 @@
 
 const EPSILON = 1e-9;
 
-/** Hits of `damage` each it takes to bring `hp` to 0. */
+/** Hits of `damage` each it takes to bring `hp` to 0. At least one as long as any is left: whoever shoots until it is gone would never come to an end. */
 export function hitsToDestroy(hp: number, damage: number): number {
-  return Math.ceil(hp / damage - EPSILON);
+  return hp > 0 ? Math.max(1, Math.ceil(hp / damage - EPSILON)) : 0;
 }
 
 /** What `damage` leaves of `hp`, never below 0. */

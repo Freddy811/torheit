@@ -4,7 +4,7 @@ import { createGateRun, glideX, updateGatePairs, type GatePair, type GlidingGate
 import { hitShootingGate, isGoodGate } from '../logic/gates.ts';
 import { stubCanvas } from './canvas-stub.ts';
 import { GatesView, barShare, gateColor } from './gates-view.ts';
-import { CROSSHAIR, GLIDE_ARROWS, GLIDE_CROSSHAIR, NumberLabels } from './number-label.ts';
+import { CROSSHAIR, GLIDE_ARROWS, GLIDE_CROSSHAIR, NumberLabels, SHIELD } from './number-label.ts';
 import { WEAPON_ICONS } from './weapon-icons.ts';
 
 stubCanvas();
@@ -307,6 +307,21 @@ describe('weapon gate (#28)', () => {
     expect(icon.y).toBeGreaterThan(name.y);
     for (const label of [icon, name]) expect(label.maxWidth).toBeLessThan(3.5);
     expect(added.size).toBe(3);
+  });
+});
+
+describe('shields above weapon gates (#164)', () => {
+  it('stand above the pair with their HP, and only where some are coming', () => {
+    const weapons = (distance: number): GatePair => ({ distance, left: { op: 'weapon', weapon: 'rocket' }, right: { op: 'weapon', weapon: 'laser' } });
+    const signs: { text: string; x: number; y: number }[] = [];
+    const labels = {
+      add: (text: string, x: number, y: number) => text.startsWith(SHIELD) && signs.push({ text, x, y }),
+    } as unknown as NumberLabels;
+    const carried = { weapon: 'pistol', stage: 1 } as const;
+    new GatesView([weapons(20), weapons(50)], [], 7, labels, carried, [0, 140]).update(DT, 0, 0);
+    expect(signs).toHaveLength(1);
+    expect(signs[0]).toMatchObject({ text: `${SHIELD}140`, x: 0 });
+    expect(signs[0]!.y).toBeGreaterThan(2.6);
   });
 });
 

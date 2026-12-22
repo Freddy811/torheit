@@ -8,6 +8,7 @@ import {
   isWaiting,
   type EnemyGroup,
   type EnemyGroupInit,
+  shieldTier,
 } from '../logic/enemies.ts';
 import { FALL_POOL_SIZE } from '../logic/falling.ts';
 import { formationFor } from '../logic/formation.ts';
@@ -45,7 +46,8 @@ import type { NumberLabels } from './number-label.ts';
  *
  * Enemies with more HP than the standard carry a big shield (#117). A hit that
  * kills nobody still shows: as the shots land, some at the front stagger and
- * their shields light up.
+ * their shields light up. Thicker shields (`shieldTier`) are bigger and of
+ * another metal (#164).
  *
  * Draw calls: all standing figures of all groups are one InstancedMesh (hidden
  * when empty), all shields another one (hidden while there are none in sight);
@@ -102,6 +104,13 @@ const SHIELD_STEEL = '#c3d2e4';
 const SHIELD_RIM = '#26303f';
 /** The instance colour multiplies the steel: 1 at rest, this much right after a hit (warm white). */
 const SHIELD_LIT = [2.6, 2.2, 1] as const;
+/** Size of a shield and what its colour multiplies the steel by, per `shieldTier`: steel, bronze, gold. */
+const SHIELD_LOOKS = [
+  { size: 1, tint: [1, 1, 1] },
+  { size: 1, tint: [1, 1, 1] },
+  { size: 1.25, tint: [1, 0.55, 0.28] },
+  { size: 1.5, tint: [1.45, 1, 0.2] },
+] as const;
 /** At most this many shields light up for the hits on one group that land together. */
 const MAX_CLANKS = 8;
 /** How fast that fades, in 1/s, how far the one hit is thrown back and how much it leans back. */
@@ -346,6 +355,7 @@ export class EnemiesView {
 
       const clank = this.clank[i]!;
       const hasShields = clank.length > 0;
+      const look = SHIELD_LOOKS[shieldTier(group.hp)];
       const halfLength = groupHalfLength(n, FORMATION_SPACING);
       this.middle[i]! += (halfLength - this.middle[i]!) * glide;
       // A charging horde bounces faster; a waiting one only shifts from foot to foot.
@@ -369,9 +379,14 @@ export class EnemiesView {
         this.dummy.updateMatrix();
         this.mesh.setMatrixAt(figures++, this.dummy.matrix);
         if (!hasShields) continue;
+        if (look.size !== 1) {
+          this.dummy.scale.multiplyScalar(look.size);
+          this.dummy.updateMatrix();
+        }
         this.shields!.setMatrixAt(shields, this.dummy.matrix);
         const [red, green, blue] = SHIELD_LIT;
-        this.color.setRGB(1 + (red - 1) * hit, 1 + (green - 1) * hit, 1 + (blue - 1) * hit);
+        const [r, g, b] = look.tint;
+        this.color.setRGB(r * (1 + (red - 1) * hit), g * (1 + (green - 1) * hit), b * (1 + (blue - 1) * hit));
         this.shields!.setColorAt(shields++, this.color);
       }
 

@@ -18,7 +18,7 @@ const mgCrate = (hp = 150): Crate => ({
   x: 0,
   width: 2,
   hp,
-  content: { kind: 'weapon', weapon: 'machineGun' },
+  content: { kind: 'weapon' },
 });
 const bonusCrate = (hp = 150, amount = 10): Crate => ({
   z: 40,
@@ -49,7 +49,7 @@ describe('createCrateState', () => {
     expect(s.hp).toBe(150);
     expect(s.status).toBe('standing');
     expect(s.crate.z).toBe(40);
-    expect(s.crate.content).toEqual({ kind: 'weapon', weapon: 'machineGun' });
+    expect(s.crate.content).toEqual({ kind: 'weapon' });
   });
 
   it('rejects non-positive or fractional HP', () => {
@@ -126,7 +126,7 @@ describe('applyCrateContent', () => {
   });
 
   it('weapon content keeps the count', () => {
-    expect(applyCrateContent(army(7), { kind: 'weapon', weapon: 'machineGun' })).toEqual({ count: 7 });
+    expect(applyCrateContent(army(7), { kind: 'weapon' })).toEqual({ count: 7 });
   });
 });
 

@@ -11,8 +11,8 @@
  *    too. A shooting gate behind it comes into range earlier.
  * 4. The second ones with fire rate and damage close behind each other, one on
  *    each side: all three kinds have been had twice now. Then a long horde.
- * 5. A crate with the machine gun, better than the pistol and the shotgun:
- *    the upgrades stay again. Then the boss.
+ * 5. A weapon crate: whatever the army carries goes up a stage, and the
+ *    upgrades stay again. Then the boss.
  *
  * Every route wins. Not part of `LEVELS`: no balancing, and no one gets here
  * without the switch.

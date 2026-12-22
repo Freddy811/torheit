@@ -33,7 +33,7 @@ describe('validateLevel', () => {
             section({
               length: 50,
               gates: { at: 10, left: { op: 'div', value: 2 }, right: { op: 'sub', value: 3 }, splitX: 1 },
-              crates: [{ at: 0, x: -2, width: 2, hp: 30, content: { kind: 'weapon', weapon: 'machineGun' } }],
+              crates: [{ at: 0, x: -2, width: 2, hp: 30, content: { kind: 'weapon' } }],
               enemies: [{ at: 120, x: 1, count: 20, speed: 0, hp: 2 }],
             }),
             section(),
@@ -48,10 +48,10 @@ describe('validateLevel', () => {
     ).toEqual([]);
   });
 
-  it('needs 3 to 6 sections', () => {
-    expect(problemsOf(valid({ sections: [section(), section()] }))).toEqual(['a level needs 3 to 6 sections, got 2']);
-    expect(problemsOf(valid({ sections: Array.from({ length: 7 }, () => section()) }))).toEqual([
-      'a level needs 3 to 6 sections, got 7',
+  it('needs 3 to 7 sections', () => {
+    expect(problemsOf(valid({ sections: [section(), section()] }))).toEqual(['a level needs 3 to 7 sections, got 2']);
+    expect(problemsOf(valid({ sections: Array.from({ length: 8 }, () => section()) }))).toEqual([
+      'a level needs 3 to 7 sections, got 8',
     ]);
   });
 
@@ -77,9 +77,9 @@ describe('validateLevel', () => {
       gates({ op: 'weapon' }, { op: 'add', value: 5 }),
     ];
     expect(problemsOf(valid({ sections }))).toEqual([
-      'sections[1].gates.left.weapon must be one of pistol, shotgun, machineGun, rocket, laser, got "bazooka"',
+      'sections[1].gates.left.weapon must be one of pistol, mp, shotgun, machineGun, rocket, laser, got "bazooka"',
       'sections[1].gates.right.value must be left out (a weapon gate has no number), got 3',
-      'sections[2].gates.left.weapon must be one of pistol, shotgun, machineGun, rocket, laser, got nothing',
+      'sections[2].gates.left.weapon must be one of pistol, mp, shotgun, machineGun, rocket, laser, got nothing',
     ]);
   });
 
@@ -144,13 +144,13 @@ describe('validateLevel', () => {
 
   it('checks crate contents', () => {
     const crates = [
-      { at: 1, hp: 0, content: { kind: 'weapon', weapon: 'flamethrower' } },
+      { at: 1, hp: 0, content: { kind: 'weapon', weapon: 'laser' } },
       { at: 1, hp: 5, content: { kind: 'soldiers', amount: -2 } },
       { at: 1, hp: 5, content: { kind: 'gold' } },
     ];
     expect(problemsOf(valid({ sections: [section({ crates } as never), section(), section()] }))).toEqual([
       'sections[0].crates[0].hp must be an integer ≥ 1, got 0',
-      'sections[0].crates[0].content.weapon must be one of pistol, shotgun, machineGun, rocket, laser, got "flamethrower"',
+      'sections[0].crates[0].content.weapon must be left out (the crate raises the weapon the army has), got "laser"',
       'sections[0].crates[1].content.amount must be an integer ≥ 1, got -2',
       'sections[0].crates[2].content.kind must be "weapon", "soldiers", "vehicle" or "boost", got "gold"',
     ]);
@@ -184,7 +184,7 @@ describe('loadLevel', () => {
     const level = loadLevel(
       valid({
         sections: [
-          section({ crates: [{ at: 45, hp: 30, content: { kind: 'weapon', weapon: 'machineGun' } }] }),
+          section({ crates: [{ at: 45, hp: 30, content: { kind: 'weapon' } }] }),
           section({ length: 40, gates: { at: 10, left: { op: 'sub', value: 5 }, right: { op: 'div', value: 2 }, splitX: 1 } }),
           section({ enemies: [{ at: 100, x: -1, count: 30, speed: 2 }, { at: 5, count: 3, speed: 0, hp: 4, wake: 40 }] }),
         ],
@@ -205,7 +205,7 @@ describe('loadLevel', () => {
       { distance: 130, left: { op: 'add', value: 10 }, right: { op: 'mul', value: 2 } },
     ]);
     expect(trackCrates(track)).toEqual([
-      { z: 45, x: 0, width: 1.6, hp: 30, content: { kind: 'weapon', weapon: 'machineGun' } },
+      { z: 45, x: 0, width: 1.6, hp: 30, content: { kind: 'weapon' } },
     ]);
     expect(trackEnemies(track)).toEqual([
       { z: 200, x: -1, count: 30, speed: 2 },
@@ -236,7 +236,7 @@ describe('loadLevel', () => {
       const err = e as LevelDataError;
       expect(err.problems).toHaveLength(2);
       expect(err.message).toBe(
-        'Broken is invalid:\n- startArmy must be an integer ≥ 1, got 0\n- a level needs 3 to 6 sections, got 2',
+        'Broken is invalid:\n- startArmy must be an integer ≥ 1, got 0\n- a level needs 3 to 7 sections, got 2',
       );
     }
   });
