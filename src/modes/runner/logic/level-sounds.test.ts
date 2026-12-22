@@ -3,6 +3,7 @@ import type { SoundCue } from '../../../core/logic/sound-cues.ts';
 import type { SoundId } from '../../../core/logic/sound-synth.ts';
 import type { WeaponId } from '../../../core/logic/weapons.ts';
 import type { Level } from './level-format.ts';
+import { BOOSTS_LEVEL } from './boosts-level.ts';
 import { createLevelRun, stepLevel } from './level-run.ts';
 import { createLevelSounds, levelCues } from './level-sounds.ts';
 import { LEVELS } from './levels.ts';
@@ -51,6 +52,13 @@ describe('levelCues', () => {
     const { of } = play(WEAPONS_LEVEL, 1.2);
     expect(of('crate')[0]!.delay).toBe(FLIGHT);
     expect(of('weapon').some((c) => (c.delay ?? 0) > FLIGHT)).toBe(true);
+  });
+
+  it('hears every upgrade from a crate (#27)', () => {
+    const { seen, of } = play(BOOSTS_LEVEL, 1.2);
+    // 6 upgrades and the machine gun; the way on the right has no weapon gate.
+    expect(seen.bursts).toBe(8);
+    expect(of('weapon')).toHaveLength(7);
   });
 
   it('hears soldiers fall at an obstacle, but not in every frame', () => {

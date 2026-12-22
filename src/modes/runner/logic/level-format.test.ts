@@ -132,6 +132,16 @@ describe('validateLevel', () => {
     expect(problems(['boat'])).toEqual(['sections[0].crates[0].content.vehicle must be one of tank, helicopter, got "boat"']);
   });
 
+  it('takes upgrades from the table, at most 2 of a kind in a level (#27)', () => {
+    const problems = (...boosts: string[]) => {
+      const crates = boosts.map((boost, i) => ({ at: i, hp: 5, content: { kind: 'boost', boost } }));
+      return problemsOf(valid({ sections: [section({ crates } as never), section(), section()] }));
+    };
+    expect(problems('fireRate', 'damage', 'range', 'range', 'damage', 'fireRate')).toEqual([]);
+    expect(problems('range', 'range', 'damage', 'range')).toEqual(['a level has at most 2 crates with range, got 3']);
+    expect(problems('luck')).toEqual(['sections[0].crates[0].content.boost must be one of fireRate, damage, range, got "luck"']);
+  });
+
   it('checks crate contents', () => {
     const crates = [
       { at: 1, hp: 0, content: { kind: 'weapon', weapon: 'flamethrower' } },
@@ -142,7 +152,7 @@ describe('validateLevel', () => {
       'sections[0].crates[0].hp must be an integer ≥ 1, got 0',
       'sections[0].crates[0].content.weapon must be one of pistol, shotgun, machineGun, rocket, laser, got "flamethrower"',
       'sections[0].crates[1].content.amount must be an integer ≥ 1, got -2',
-      'sections[0].crates[2].content.kind must be "weapon", "soldiers" or "vehicle", got "gold"',
+      'sections[0].crates[2].content.kind must be "weapon", "soldiers", "vehicle" or "boost", got "gold"',
     ]);
   });
 

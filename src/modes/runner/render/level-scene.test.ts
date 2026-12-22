@@ -120,6 +120,27 @@ describe('LevelScene: what is shown follows the visible shots', () => {
   });
 });
 
+describe('LevelScene: upgrades from crates (#27)', () => {
+  it.each([
+    ['fireRate', '+15 %', 'FEUERRATE'],
+    ['damage', '+25 %', 'SCHADEN'],
+    ['range', '+20 %', 'REICHWEITE'],
+  ] as const)('%s: says on the crate what is in it, and above the army once it has visibly burst', (boost, percent, name) => {
+    const { scene, step } = setup({ z: 20, x: 0, width: 1.6, hp: 20, content: { kind: 'boost', boost } }, 10);
+    let shown = 0;
+    for (let f = 0; f < 300; f++) {
+      step();
+      const gone = scene.crateView.shownGone(0);
+      if (!gone) expect(shownLabels).toContain(percent);
+      if (!shownLabels.includes(name)) continue;
+      expect(gone).toBe(true);
+      expect(shownLabels).toContain(percent);
+      shown++;
+    }
+    expect(shown * DT).toBeCloseTo(1.6, 1);
+  });
+});
+
 describe('LevelScene: shots of the other weapons (#28)', () => {
   const crate: Crate = { z: 20, x: 0, width: 1.6, hp: 1000, content: { kind: 'soldiers', amount: 5 } };
 

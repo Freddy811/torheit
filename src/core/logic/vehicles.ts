@@ -16,7 +16,7 @@
  * once like a soldier, a helicopter flies over it.
  *
  * Vehicles have guns of their own (vehicle-shooting.ts). A new weapon for the
- * soldiers does not change them, the boost from the shop holds for them, too.
+ * soldiers does not change them, the boost from the shop and from crates holds for them, too.
  *
  * Pure logic: no DOM, no Three.js.
  */

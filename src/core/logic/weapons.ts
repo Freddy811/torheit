@@ -156,12 +156,29 @@ export function groupLine(count: number): number {
 export interface WeaponBoost {
   readonly damage: number;
   readonly fireRate: number;
+  /** For a shotgun this is also the distance up to which every pellet hits (`spreadFrom`). */
+  readonly range: number;
 }
 
-export const NO_BOOST: WeaponBoost = { damage: 0, fireRate: 0 };
+export type BoostKind = keyof WeaponBoost;
+
+export const NO_BOOST: WeaponBoost = { damage: 0, fireRate: 0, range: 0 };
+
+/**
+ * What an upgrade from a crate adds until the end of the level, in percent
+ * (#27). Chosen so that all three help about as much. 25 % damage is the least
+ * that saves a pistol or machine gun a hit on a shield (5 HP: 4 hits, not 5).
+ */
+export const CRATE_BOOSTS: Readonly<Record<BoostKind, number>> = { fireRate: 15, damage: 25, range: 20 };
+
+export const BOOST_KINDS = Object.keys(CRATE_BOOSTS) as readonly BoostKind[];
+
+export function isBoostKind(kind: unknown): kind is BoostKind {
+  return typeof kind === 'string' && (BOOST_KINDS as readonly string[]).includes(kind);
+}
 
 /** What the army gets for a weapon it has no use for (#154). */
-export const SPARE_WEAPON_BOOST: WeaponBoost = { damage: 0, fireRate: 10 };
+export const SPARE_WEAPON_BOOST: WeaponBoost = { ...NO_BOOST, fireRate: 10 };
 
 /** The army's weapon and the part of a shot not yet fired. */
 export interface Armament {
@@ -183,12 +200,18 @@ export function boostedWeapon({ weapon: id, boost }: Armament): Weapon {
 
 /** `gun` with the boost on top. */
 export function boostedGun<T extends Gun>(gun: T, boost: WeaponBoost): T {
-  if (boost.damage === 0 && boost.fireRate === 0) return gun;
+  if (boost.damage === 0 && boost.fireRate === 0 && boost.range === 0) return gun;
   return {
     ...gun,
     damage: (gun.damage * (100 + boost.damage)) / 100,
     fireRate: (gun.fireRate * (100 + boost.fireRate)) / 100,
+    range: boostedRange(gun, boost),
+    spreadFrom: (gun.spreadFrom * (100 + boost.range)) / 100,
   };
+}
+
+export function boostedRange({ range }: Gun, boost: WeaponBoost): number {
+  return (range * (100 + boost.range)) / 100;
 }
 
 /**
@@ -201,8 +224,8 @@ export function switchWeapon(armament: Armament, weapon: WeaponId): void {
 
 /** Adds `more` to the boost until the end of the level. Percentages add up, also with those from the shop. */
 export function addBoost(armament: Armament, more: WeaponBoost): void {
-  const { damage, fireRate } = armament.boost;
-  armament.boost = { damage: damage + more.damage, fireRate: fireRate + more.fireRate };
+  const { damage, fireRate, range } = armament.boost;
+  armament.boost = { damage: damage + more.damage, fireRate: fireRate + more.fireRate, range: range + more.range };
 }
 
 /**
@@ -394,8 +417,8 @@ export type ShootingArmy = Pick<Army, 'count' | 'distance'> & Partial<Pick<Army,
  * Shots go to the selected target (see `selectTarget`). Shots beyond what
  * destroys it spill over to the next target in range in the same step; if
  * none is left they are lost. A crate that bursts applies its content right
- * away: a soldier bonus or vehicle raises `army.count`, a weapon goes to
- * `armament` (`findWeapon`; both count from the next step; this step's shots were already fired).
+ * away: a soldier bonus or vehicle raises `army.count`, a weapon or an upgrade goes to
+ * `armament` (`findWeapon`, `addBoost`; all count from the next step; this step's shots were already fired).
  *
  * The traits (see `Weapon`):
  * - Shotgun: every pellet is a hit of its own, on a crate as on a shooting
@@ -568,6 +591,11 @@ function damageCrate(index: number, damage: number, armament: Armament, army: Sh
     if (content.kind === 'weapon') {
       const boost = findWeapon(armament, content.weapon);
       if (boost) field.crates[index] = { ...result.state, boost };
+    }
+    if (content.kind === 'boost') {
+      const boost = { ...NO_BOOST, [content.boost]: CRATE_BOOSTS[content.boost] };
+      addBoost(armament, boost);
+      field.crates[index] = { ...result.state, boost };
     }
   }
   return result.burst;

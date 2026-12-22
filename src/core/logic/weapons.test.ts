@@ -10,6 +10,8 @@ import {
 } from './enemies.ts';
 import { createGateRun, type GatePair } from './gate-pairs.ts';
 import {
+  CRATE_BOOSTS,
+  NO_BOOST,
   SPARE_WEAPON_BOOST,
   STARTING_WEAPON,
   WEAPON_IDS,
@@ -19,6 +21,7 @@ import {
   passWeaponGate,
   WEAPONS,
   createArmament,
+  hitRate,
   damagePerSecond,
   selectTarget,
   shotsToWipeOut,
@@ -218,12 +221,12 @@ describe('weapon switch', () => {
   it('a crate with a weapon that is not stronger leaves the own one and makes it faster', () => {
     for (const own of WEAPON_IDS) {
       for (const found of WEAPON_IDS) {
-        const armament = createArmament(own, { damage: 20, fireRate: 5 });
+        const armament = createArmament(own, { damage: 20, fireRate: 5, range: 0 });
         const f = field([crate(105, 1, { kind: 'weapon', weapon: found })]);
         for (let i = 0; i < 240; i++) stepShooting(armament, { count: 10, distance: 100 }, f, 1 / 60);
         const better = WEAPON_IDS.indexOf(found) > WEAPON_IDS.indexOf(own);
         expect(armament.weapon, `${own} finds ${found}`).toBe(better ? found : own);
-        expect(armament.boost).toEqual({ damage: 20, fireRate: better ? 5 : 15 });
+        expect(armament.boost).toEqual({ damage: 20, fireRate: better ? 5 : 15, range: 0 });
         expect(f.crates[0]!.boost).toEqual(better ? undefined : SPARE_WEAPON_BOOST);
       }
     }
@@ -233,11 +236,11 @@ describe('weapon switch', () => {
     const armament = createArmament('pistol');
     findWeapon(armament, 'pistol');
     findWeapon(armament, 'pistol');
-    addBoost(armament, { damage: 0, fireRate: 25 });
+    addBoost(armament, { damage: 0, fireRate: 25, range: 0 });
     expect(boostedWeapon(armament).fireRate).toBeCloseTo(1.45);
     findWeapon(armament, 'machineGun');
     expect(boostedWeapon(armament).fireRate).toBeCloseTo(3 * 1.45);
-    expect(createArmament().boost).toEqual({ damage: 0, fireRate: 0 }); // the next level starts without
+    expect(createArmament().boost).toEqual({ damage: 0, fireRate: 0, range: 0 }); // the next level starts without
   });
 
   it('a weapon gate always gives its weapon, only the own one gives the boost', () => {
@@ -365,5 +368,64 @@ describe('shooting at a gliding gate (#25)', () => {
     army.x = -1;
     stepShooting(armament, army, field, 1);
     expect(field.gates[0]!.gate.value).toBe(15);
+  });
+});
+
+describe('upgrades from crates (#27)', () => {
+  const upgrade = (boost: 'fireRate' | 'damage' | 'range', z = 105) => crate(z, 1, { kind: 'boost', boost });
+  /** Lets an army burst the crates one after the other. */
+  const collect = (armament: ReturnType<typeof createArmament>, ...crates: Crate[]) => {
+    const f = field(crates);
+    for (let i = 0; i < 200 && f.crates.some((c) => c.status === 'standing'); i++) stepShooting(armament, { count: 10, distance: 100 }, f, DT);
+    return f;
+  };
+
+  it('add their percentage to every weapon and tell the renderer', () => {
+    const armament = createArmament('pistol');
+    const f = collect(armament, upgrade('fireRate'));
+    expect(armament.boost).toEqual({ ...NO_BOOST, fireRate: CRATE_BOOSTS.fireRate });
+    expect(f.crates[0]!.boost).toEqual(armament.boost);
+    collect(armament, upgrade('damage'), upgrade('range'));
+    expect(armament.boost).toEqual(CRATE_BOOSTS);
+    for (const id of WEAPON_IDS) {
+      switchWeapon(armament, id);
+      const weapon = boostedWeapon(armament);
+      expect(weapon.fireRate).toBeCloseTo(WEAPONS[id].fireRate * 1.15);
+      expect(weapon.damage).toBeCloseTo(WEAPONS[id].damage * 1.25);
+      expect(weapon.range).toBeCloseTo(WEAPONS[id].range * 1.2);
+    }
+  });
+
+  it('stack without a limit, also with those from the shop', () => {
+    const armament = createArmament('laser', { damage: 40, fireRate: 10, range: 0 });
+    collect(armament, upgrade('fireRate'), upgrade('fireRate'), upgrade('fireRate'), upgrade('damage'), upgrade('range'), upgrade('range'));
+    expect(armament.boost).toEqual({ damage: 65, fireRate: 55, range: 40 });
+  });
+
+  it('leave the size of the army and its weapon alone', () => {
+    const army = { count: 10, distance: 100 };
+    const armament = createArmament('shotgun');
+    stepShooting(armament, army, field([upgrade('damage')]), 1);
+    expect(army.count).toBe(10);
+    expect(armament.weapon).toBe('shotgun');
+  });
+
+  it('range: targets further away can be hit', () => {
+    const far = () => field([crate(135, 100)]);
+    const army = { count: 10, distance: 100 };
+    expect(stepShooting(createArmament(), army, far(), 1)).toEqual([]);
+    expect(stepShooting(createArmament('pistol', { ...NO_BOOST, range: 20 }), army, far(), 1)).toMatchObject([{ shots: 10 }]);
+  });
+
+  it('range: the shotgun also spreads later', () => {
+    const shotgun = boostedWeapon(createArmament('shotgun', { ...NO_BOOST, range: 20 }));
+    expect(hitRate(shotgun, 10.8)).toBe(5);
+    expect(hitRate(WEAPONS.shotgun, 10.8)).toBeLessThan(4);
+  });
+
+  it('damage: one crate saves a pistol a hit on a shield', () => {
+    const shots = (boost = NO_BOOST) => shotsToWipeOut(createEnemyGroup({ z: 0, count: 1, speed: 0, hp: 5 }), boostedWeapon(createArmament('pistol', boost)).damage);
+    expect(shots()).toBe(5);
+    expect(shots({ ...NO_BOOST, damage: CRATE_BOOSTS.damage })).toBe(4);
   });
 });

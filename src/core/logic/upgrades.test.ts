@@ -71,7 +71,7 @@ describe('upgradeEffects', () => {
     expect(upgradeEffects({ startArmy: 3, fireRate: 2, damage: 4, coinBonus: 5, startWeapon: 1 })).toEqual({
       extraSoldiers: 3,
       startWeapon: 'shotgun',
-      boost: { damage: 40, fireRate: 10 },
+      boost: { damage: 40, fireRate: 10, range: 0 },
       coinBonus: 50,
     });
     expect([2, 3, 4].map((startWeapon) => upgradeEffects({ startWeapon }).startWeapon)).toEqual(['machineGun', 'rocket', 'laser']);

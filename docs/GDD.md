@@ -125,7 +125,7 @@ Für Wandertore gilt (#25):
 
 - Kisten stehen auf der Strecke und tragen eine HP-Zahl (z. B. 150).
 - Die Armee schießt automatisch auf alles vor ihr. Jeder Schuss zieht HP ab.
-- Bei 0 HP platzt die Kiste und gibt ihren Inhalt frei: neue Waffe, höhere Feuerrate, Fahrzeug oder Soldaten-Bonus.
+- Bei 0 HP platzt die Kiste und gibt ihren Inhalt frei: neue Waffe, Upgrade (siehe „Upgrades im Lauf“), Fahrzeug oder Soldaten-Bonus.
 - Eine Waffenkiste kann jede der 5 Waffen enthalten. Vorne auf der Kiste stehen Symbol und Kurzname wie auf dem Waffentor, darüber schwebt die Waffe selbst (#26, #28).
 - Erreicht die Armee eine Kiste mit HP übrig, prallt sie ab und verliert Soldaten in Höhe der Rest-HP geteilt durch 10.
 
@@ -189,7 +189,7 @@ Für Fahrzeuge gilt (#29):
 - **Tore:** Alle Tore rechnen mit der ganzen Zahl, ×3 macht aus 22 also 66. Was dazukommt, sind immer Soldaten. Fahrzeuge werden nie vervielfacht.
 - **Verluste:** Bei −, ÷, Nahkampf, Bossschlag und Aufprall auf eine Kiste fallen zuerst Soldaten, dann Panzer, zuletzt Hubschrauber. Ein beschädigtes Fahrzeug zählt nur noch, was es aushält (ein Panzer nach 3 Kontakten 7), schießt aber voll weiter. So bleibt jeder Kampf 1:1. Repariert wird nichts.
 - **Hindernisse:** Panzer fahren auf der Mittellinie der Armee, der erste vorn, der zweite hinten. Berührt ein Hindernis einen Panzer, ist er sofort weg.
-- **Waffen:** Fahrzeuge haben eigene Waffen, ein Waffenfund ändert sie nicht. Feuerrate und Schaden aus dem Shop gelten auch für sie. Sie laden ständig nach und schießen, sobald ein Ziel in Reichweite ist.
+- **Waffen:** Fahrzeuge haben eigene Waffen, ein Waffenfund ändert sie nicht. Feuerrate und Schaden aus dem Shop und alle Upgrades aus Kisten gelten auch für sie. Sie laden ständig nach und schießen, sobald ein Ziel in Reichweite ist.
 - **Ziele:** Der Panzer schießt auf dasselbe Ziel wie die Soldaten, an einem Schießtor zählt sein Schuss 1. Der Hubschrauber schießt nur auf die nächste Kiste, auch über Horden hinweg, und tut im Bosskampf nichts.
 - **Darstellung (#30):** Fahrzeuge tragen eine kleine Zahl mit dem, was sie gerade zählen. So ist zu sehen, warum die Armee-Zahl höher ist als die sichtbaren Soldaten. Ein beschädigtes Fahrzeug ist zusätzlich dunkler. Der Panzer steht genau dort, wo ihn ein Hindernis trifft, die Soldaten machen ihm Platz. Hubschrauber schweben links und rechts über dem hinteren Teil der Armee und verdecken nichts, was vor ihr liegt.
 - **Bonus-Treppe:** Fahrzeuge steigen mit. Auf den unteren Stufen bleiben zuerst Soldaten zurück, dann Panzer, zuletzt Hubschrauber, wie bei Verlusten. Wer zurückbleibt, bleibt auf seiner Stufe stehen. Multiplikator und Münzen hängen nur von der Armee-Zahl ab (#30).
@@ -237,7 +237,22 @@ Die Schrotflinte macht aus der Nähe den meisten Schaden, die Armee ist aber nur
 
 ### Upgrades im Lauf
 
-Kisten geben Upgrades, die nur bis zum Levelende gelten: Feuerrate +25 %, Schaden +1, Reichweite +20 % oder ein Fahrzeug.
+Kisten geben Upgrades, die nur bis zum Levelende gelten (#27):
+
+| Upgrade | Wirkung | Kiste |
+| --- | --- | --- |
+| Feuerrate | +15 % | gelb, Doppelpfeil |
+| Schaden | +25 % | orange, Explosion |
+| Reichweite | +20 % | türkis, Fadenkreuz |
+
+- **Stapeln:** Prozente addieren sich ohne Obergrenze, auch mit dem Shop und mit dem Bonus für eine nicht gebrauchte Waffe. Ein Level enthält höchstens 2 Kisten je Upgrade, das Level-Format prüft das.
+- **Waffen:** Die Upgrades gelten für jede Waffe, auch nach einem Waffenwechsel, und für Fahrzeuge.
+- **Schaden:** Hilft gegen Kisten und Bosse. Gegen Schilde spart schon eine Kiste mit Pistole und Maschinengewehr einen von 5 Treffern, eine zweite allein keinen weiteren.
+- **Reichweite:** Bei der Schrotflinte wächst der Bereich mit, in dem jede Kugel trifft.
+- **Darstellung:** Die Kisten sind farbig statt aus Holz. Vorne stehen Symbol und Prozentzahl, darüber schwebt das Symbol. Platzt die Kiste, steigt über der Armee zum Beispiel „+15 % FEUERRATE“ auf.
+- **Level:** Die Level 1–20 enthalten keine Upgrade-Kisten, sie kommen ab Level 21 (#146). Alle sechs zusammen lassen den Boss knapp doppelt so schnell fallen, Boss-HP und Horden müssen dazu passen.
+
+Auch Fahrzeuge kommen aus Kisten (siehe „Einheiten“).
 
 ### Permanente Upgrades
 
@@ -454,6 +469,7 @@ Zweiter Spielmodus mit fester Kanone und anstürmenden Gegnern. Beschrieben im e
 - **Fahrzeuge:** Tore vervielfachen sie nicht, sonst wären es nach wenigen Toren Dutzende. Soldaten fallen zuerst, sonst wäre ein Panzer meist nach dem ersten Nahkampf weg (#29).
 - **Upgrades:** Hohe Preise, weil das Spiel nicht leichter werden soll. Schaden +10 % statt +1, weil +1 die Pistole verdoppelt und dem Raketenwerfer fast nichts bringt (#36).
 - **Waffen:** Klare Reihenfolge nach Stärke statt fünf gleich guter Waffen, weil nach dem Maschinengewehr alles schwächer war. Der Kistenbonus ist nur 10 %, damit das Spiel mit gekaufter Waffe nicht zu leicht wird. Ohne Einkäufe ändert sich nichts (#154).
+- **Upgrades aus Kisten:** Feuerrate +15 %, Schaden +25 % und Reichweite +20 % helfen etwa gleich viel. Feuerrate +25 % wäre klar die beste Kiste gewesen, und mehr Schaden als +25 % bringt kaum noch etwas (#27).
 - **Shop:** Auch nach einer Niederlage und im Hauptmenü, nicht nur nach einem Sieg. Wer festhängt, braucht ein Upgrade am ehesten (#37).
 - **Fortschritt zurücksetzen:** Löscht immer den ganzen Speicherstand, auch Münzen, Upgrades, Sterne und gezählte Niederlagen (#101, #35, #40, #49).
 - **Hilfe nach Niederlagen:** Kleinere Horden statt weniger Boss-HP. Die meisten falschen Wege enden vor dem Boss, deshalb halfen selbst 99 % weniger Boss-HP kaum, 5 % kleinere Horden dagegen deutlich (#40).
