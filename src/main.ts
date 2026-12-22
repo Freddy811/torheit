@@ -1,18 +1,22 @@
-import { hordeCut } from './app/logic/defeat-help.ts';
 import { frameDt } from './app/logic/frame-dt.ts';
 import {
   START_ARMY,
   askReset,
+  backToLevels,
   buyUpgrade,
   cancelReset,
+  chooseLevel,
+  closeLevels,
   closeShop,
   createGameFlow,
   endLevel,
   enterFinale,
   finishStairs,
   gameDt,
+  helpPercent,
   jumpToLevel,
   nextLevel,
+  openLevels,
   openShop,
   pause,
   resetProgress,
@@ -20,6 +24,7 @@ import {
   startLevel,
   toMenu,
   togglePause,
+  turnLevelPage,
   updateFlow,
 } from './app/logic/game-flow.ts';
 import { createHint, resetHint, updateHint } from './app/logic/hint.ts';
@@ -29,6 +34,7 @@ import { FlowOverlay } from './app/render/flow-overlay.ts';
 import { FpsMeter } from './app/render/fps-meter.ts';
 import { HintText } from './app/render/hint-text.ts';
 import { Hud } from './app/render/hud.ts';
+import { LevelSelect } from './app/render/level-select.ts';
 import { MainMenu } from './app/render/main-menu.ts';
 import { ResultScreen } from './app/render/result-screen.ts';
 import { Shop } from './app/render/shop.ts';
@@ -117,7 +123,7 @@ const runner = new Runner(container, stage, flow.level, {
   startArmy: params.has('army') ? START_SIZE : null, // ?army=N overrides the level's start army
   startWeapon: START_WEAPON,
   upgrades: () => flow.upgrades,
-  hordeCut: (level) => hordeCut(flow.defeats, level),
+  hordeCut: () => helpPercent(flow),
   stumblePause: params.has('stumble') ? STUMBLE_PAUSE_OFTEN : STUMBLE_PAUSE,
   play: (cue) => sounds.play(cue),
 });
@@ -154,6 +160,7 @@ const overlay = new FlowOverlay(container, proceed, () => {
 });
 const mainMenu = new MainMenu(container, {
   play: proceed,
+  levels: () => openLevels(flow),
   shop: () => openShop(flow),
   askReset: () => askReset(flow),
   cancelReset: () => cancelReset(flow),
@@ -161,7 +168,23 @@ const mainMenu = new MainMenu(container, {
     if (resetProgress(flow)) loadLevel();
   },
 });
-const resultScreen = new ResultScreen(container, proceed, () => openShop(flow));
+const resultScreen = new ResultScreen(
+  container,
+  proceed,
+  () => openShop(flow),
+  () => {
+    if (backToLevels(flow)) loadLevel();
+  },
+);
+const levelSelect = new LevelSelect(container, {
+  choose: (level) => {
+    if (!chooseLevel(flow, level)) return;
+    loadLevel();
+    start();
+  },
+  turnPage: (by) => turnLevelPage(flow, by),
+  back: () => closeLevels(flow),
+});
 const shop = new Shop(
   container,
   (id) => {
@@ -182,7 +205,7 @@ function syncAudio(): void {
   audio.setRunning(isAudible(flow.phase, document.hidden, soundOn));
 }
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && cancelReset(flow)) return;
+  if (e.code === 'Escape' && (cancelReset(flow) || closeLevels(flow))) return;
   if (e.code === 'Escape' && !e.repeat && flow.phase === 'shop') return leaveShop();
   if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) {
     togglePause(flow);
@@ -242,6 +265,7 @@ function frame(now: number): void {
   overlay.sync(flow);
   mainMenu.sync(flow);
   resultScreen.sync(flow, rawDt); // real time: the tap guard is about the player, not the game clock
+  levelSelect.sync(flow, rawDt);
   shop.sync(flow, rawDt);
   soundButton.sync(flow.phase, soundOn);
 

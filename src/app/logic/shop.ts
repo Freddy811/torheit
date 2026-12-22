@@ -86,7 +86,7 @@ const TEXTS: Readonly<Record<UpgradeId, ShopText>> = {
 
 /** The shop's content, or null when the flow is not in the shop. */
 export function shopContent(
-  flow: Pick<GameFlow, 'phase' | 'shopFrom' | 'outcome' | 'level' | 'levelCount' | 'coins' | 'upgrades'>,
+  flow: Pick<GameFlow, 'phase' | 'shopFrom' | 'outcome' | 'level' | 'levelCount' | 'resumeLevel' | 'coins' | 'upgrades'>,
 ): ShopContent | null {
   if (flow.phase !== 'shop') return null;
   return {
@@ -114,7 +114,8 @@ function shopRow(coins: number, steps: UpgradeSteps, id: UpgradeId): ShopRow {
   };
 }
 
-function leaveLabel(flow: Pick<GameFlow, 'shopFrom' | 'outcome' | 'level' | 'levelCount'>): string {
+function leaveLabel(flow: Pick<GameFlow, 'shopFrom' | 'outcome' | 'level' | 'levelCount' | 'resumeLevel'>): string {
   if (flow.shopFrom === 'menu') return 'Zurück';
+  if (flow.resumeLevel !== null && flow.outcome === 'victory') return 'Zur Auswahl';
   return `${flow.outcome === 'victory' ? 'Weiter' : 'Nochmal'}: Level ${levelAfter(flow) + 1}`;
 }

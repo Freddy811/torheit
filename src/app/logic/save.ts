@@ -1,10 +1,10 @@
 /**
  * What is kept between visits (GDD "Technik": Speicherstand): the level to play
- * next, coins, upgrades, defeats, stars, the hints already shown and whether the sound is off.
+ * next, coins, upgrades, defeats, stars, best multipliers, the hints already shown and whether the sound is off.
  *
  * `storageProgressStore` keeps it as JSON in localStorage:
  *
- *   {"version":1,"level":2,"coins":170,"upgrades":{"coinBonus":1},"defeats":{"2":3},"stars":{"0":3,"1":1},"hints":["shootingGate"],"sound":false}
+ *   {"version":1,"level":2,"coins":170,"upgrades":{"coinBonus":1},"defeats":{"2":3},"stars":{"0":3,"1":1},"multipliers":{"0":5,"1":2},"hints":["shootingGate"],"sound":false}
  *
  * - Version 0 (before #35) had no `version`, only `level` and `hints`. It is
  *   understood when read and rewritten as version 1 by the next save.
@@ -12,6 +12,8 @@
  *   others stay. New optional parts need no new version, only a changed
  *   meaning does.
  * - Saves from before there were stars (#49) get one for every level won so far.
+ * - Saves from before the level selection (#160) have no `multipliers`;
+ *   paid-multiplier.ts then goes by the stars.
  * - A save from a newer version of the game (an old page still open or cached)
  *   is neither read nor overwritten: the game plays on without saving.
  *
@@ -23,6 +25,7 @@
 
 import type { UpgradeSteps } from '../../core/logic/upgrades.ts';
 import type { DefeatCounts } from './defeat-help.ts';
+import type { MultiplierCounts } from './paid-multiplier.ts';
 import { MAX_STARS, type StarCounts } from './stars.ts';
 
 export interface Progress {
@@ -38,9 +41,11 @@ export interface Progress {
   readonly defeats: DefeatCounts;
   /** Best stars per level (#49). */
   readonly stars: StarCounts;
+  /** Best coin multiplier per level (#160). */
+  readonly multipliers: MultiplierCounts;
 }
 
-export const NO_PROGRESS: Progress = { level: null, coins: 0, upgrades: {}, defeats: {}, stars: {} };
+export const NO_PROGRESS: Progress = { level: null, coins: 0, upgrades: {}, defeats: {}, stars: {}, multipliers: {} };
 
 /** Where the progress is kept between visits. */
 export interface ProgressStore {
@@ -106,6 +111,7 @@ function parse(raw: Json): SaveData {
     upgrades: counts(raw.upgrades),
     defeats: counts(raw.defeats),
     stars: readStars(raw.stars, level),
+    multipliers: counts(raw.multipliers),
     hints: Array.isArray(raw.hints) ? raw.hints.filter((id) => typeof id === 'string') : [],
     ...(typeof raw.sound === 'boolean' && { sound: raw.sound }),
   };
@@ -140,8 +146,8 @@ export function storageProgressStore(storage: KeyValueStorage | null, key = PROG
   };
   return {
     load() {
-      const { level, coins, upgrades, defeats, stars } = read();
-      return { level, coins, upgrades, defeats, stars };
+      const { level, coins, upgrades, defeats, stars, multipliers } = read();
+      return { level, coins, upgrades, defeats, stars, multipliers };
     },
     save: write,
     hintSeen(id) {

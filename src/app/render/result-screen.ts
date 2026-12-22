@@ -14,7 +14,8 @@ import { tapButton } from './tap-button.ts';
  * The victory / defeat screen (#20): an HTML overlay over the 9:16 frame.
  * A tap or click anywhere on it, or the space bar (handled by the caller),
  * continues once `ready` is true. The shop button (#37) keeps its tap to itself
- * and waits for `ready` too: a late steering tap must not open the shop.
+ * and waits for `ready` too: a late steering tap must not open the shop. The
+ * same goes for the way to the level selection after a lost replay (#160).
  *
  * The stars (#49) keep their room after a defeat, so both results have the same layout.
  */
@@ -30,12 +31,13 @@ export class ResultScreen {
   private readonly coinsLine = document.createElement('div');
   private readonly quip = document.createElement('div');
   private readonly button = document.createElement('button');
+  private readonly levelsButton: HTMLButtonElement;
   private readonly hint = document.createElement('div');
   private readonly gate = createContinueGate();
   private shown: ResultContent | null = null;
   private shownReady = false;
 
-  constructor(parent: HTMLElement, onContinue: () => void, onShop: () => void) {
+  constructor(parent: HTMLElement, onContinue: () => void, onShop: () => void, onLevels: () => void) {
     this.el.className = 'result-screen';
     this.el.hidden = true;
     this.el.setAttribute('role', 'dialog');
@@ -72,7 +74,12 @@ export class ResultScreen {
     const shopButton = tapButton('result-shop', 'Shop', () => {
       if (this.ready) onShop();
     });
-    actions.append(this.button, shopButton);
+    this.levelsButton = tapButton('result-shop', 'Level', () => {
+      if (this.ready) onLevels();
+    });
+    const more = div('result-more');
+    more.append(this.levelsButton, shopButton);
+    actions.append(this.button, more);
 
     card.append(this.level, this.title, this.stars, army, this.quip, this.coins, actions, this.hint);
     this.el.append(card);
@@ -117,6 +124,7 @@ export class ResultScreen {
     this.coinsLine.textContent = content.coinsLine;
     this.quip.textContent = content.quip;
     this.button.textContent = content.action;
+    this.levelsButton.hidden = !content.levels;
     this.el.setAttribute('aria-label', `${content.title} – ${content.levelLine}`);
   }
 }
@@ -147,6 +155,8 @@ function same(a: ResultContent | null, b: ResultContent | null): boolean {
     a.army === b.army &&
     a.coins === b.coins &&
     a.coinsLine === b.coinsLine &&
-    a.quip === b.quip
+    a.quip === b.quip &&
+    a.action === b.action &&
+    a.levels === b.levels
   );
 }

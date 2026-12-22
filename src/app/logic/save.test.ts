@@ -10,13 +10,13 @@ const storeWith = (raw: string): ProgressStore => storageProgressStore(fakeStora
 const ONE_EACH = (levels: number) => Object.fromEntries(Array.from({ length: levels }, (_, i) => [i, 1]));
 
 describe('storageProgressStore', () => {
-  it('saves and loads level, coins, upgrades, defeats and stars with the schema version', () => {
+  it('saves and loads level, coins, upgrades, defeats, stars and multipliers with the schema version', () => {
     const storage = fakeStorage();
     const store = storageProgressStore(storage, 'k');
     expect(store.load()).toEqual(NO_PROGRESS);
-    store.save({ level: 4, coins: 170, upgrades: { damage: 2 }, defeats: { 4: 3 }, stars: { 0: 3, 1: 1 } });
-    expect(JSON.parse(storage.data['k']!)).toEqual({ version: 1, level: 4, coins: 170, upgrades: { damage: 2 }, defeats: { 4: 3 }, stars: { 0: 3, 1: 1 }, hints: [] });
-    expect(storageProgressStore(storage, 'k').load()).toEqual({ level: 4, coins: 170, upgrades: { damage: 2 }, defeats: { 4: 3 }, stars: { 0: 3, 1: 1 } });
+    store.save({ level: 4, coins: 170, upgrades: { damage: 2 }, defeats: { 4: 3 }, stars: { 0: 3, 1: 1 }, multipliers: { 0: 5, 1: 2 } });
+    expect(JSON.parse(storage.data['k']!)).toEqual({ version: 1, level: 4, coins: 170, upgrades: { damage: 2 }, defeats: { 4: 3 }, stars: { 0: 3, 1: 1 }, multipliers: { 0: 5, 1: 2 }, hints: [] });
+    expect(storageProgressStore(storage, 'k').load()).toEqual({ level: 4, coins: 170, upgrades: { damage: 2 }, defeats: { 4: 3 }, stars: { 0: 3, 1: 1 }, multipliers: { 0: 5, 1: 2 } });
   });
 
   it('leaves the other parts alone when saving one', () => {
@@ -25,7 +25,7 @@ describe('storageProgressStore', () => {
     store.saveHintSeen('a');
     store.save({ coins: 20, upgrades: { damage: 1 } });
     store.save({ level: 5 });
-    expect(store.load()).toEqual({ level: 5, coins: 20, upgrades: { damage: 1 }, defeats: {}, stars: {} });
+    expect(store.load()).toEqual({ level: 5, coins: 20, upgrades: { damage: 1 }, defeats: {}, stars: {}, multipliers: {} });
     expect(store.hintSeen('a')).toBe(true);
   });
 
@@ -98,7 +98,7 @@ describe('stars (#49)', () => {
   it('are one for every level won in a save from before there were any', () => {
     const storage = fakeStorage({ k: '{"version":1,"level":18,"coins":9,"upgrades":{"damage":1}}' });
     const store = storageProgressStore(storage, 'k');
-    expect(store.load()).toEqual({ level: 18, coins: 9, upgrades: { damage: 1 }, defeats: {}, stars: ONE_EACH(18) });
+    expect(store.load()).toEqual({ level: 18, coins: 9, upgrades: { damage: 1 }, defeats: {}, stars: ONE_EACH(18), multipliers: {} });
     store.save({ coins: 10 });
     expect(JSON.parse(storage.data['k']!).stars).toEqual(ONE_EACH(18));
   });
@@ -126,10 +126,10 @@ describe('saves from before there was a version', () => {
   it('keep level and hints and begin without coins', () => {
     const storage = fakeStorage({ k: '{"level":7,"hints":["a"]}' });
     const store = storageProgressStore(storage, 'k');
-    expect(store.load()).toEqual({ level: 7, coins: 0, upgrades: {}, defeats: {}, stars: ONE_EACH(7) });
+    expect(store.load()).toEqual({ level: 7, coins: 0, upgrades: {}, defeats: {}, stars: ONE_EACH(7), multipliers: {} });
     expect(store.hintSeen('a')).toBe(true);
     store.save({ level: 8, coins: 120 });
-    expect(JSON.parse(storage.data['k']!)).toEqual({ version: 1, level: 8, coins: 120, upgrades: {}, defeats: {}, stars: ONE_EACH(7), hints: ['a'] });
+    expect(JSON.parse(storage.data['k']!)).toEqual({ version: 1, level: 8, coins: 120, upgrades: {}, defeats: {}, stars: ONE_EACH(7), multipliers: {}, hints: ['a'] });
   });
 
   it('take someone who finished the first 10 levels, when there were no more, to level 11', () => {
@@ -147,12 +147,12 @@ describe('unusable saves', () => {
       const store = storeWith(raw);
       expect(store.load()).toEqual(NO_PROGRESS);
       store.save({ level: 1, coins: 50 });
-      expect(store.load()).toEqual({ level: 1, coins: 50, upgrades: {}, defeats: {}, stars: {} });
+      expect(store.load()).toEqual({ level: 1, coins: 50, upgrades: {}, defeats: {}, stars: {}, multipliers: {} });
     },
   );
 
   it('lose only their broken parts', () => {
-    expect(storeWith('{"version":1,"level":3,"coins":-5,"upgrades":[1],"hints":"a"}').load()).toEqual({ ...NO_PROGRESS, level: 3, stars: ONE_EACH(3) });
+    expect(storeWith('{"version":1,"level":3,"coins":-5,"upgrades":[1],"hints":"a"}').load()).toEqual({ ...NO_PROGRESS, level: 3, stars: ONE_EACH(3), multipliers: {} });
     expect(storeWith('{"version":1,"level":3,"coins":1.5}').load().coins).toBe(0);
     expect(storeWith('{"version":1,"level":null,"coins":5,"upgrades":{"a":2,"b":"3","c":-1}}').load()).toEqual({
       level: null,
@@ -160,9 +160,10 @@ describe('unusable saves', () => {
       upgrades: { a: 2 },
       defeats: {},
       stars: {},
+      multipliers: {},
     });
     expect(storeWith('{"version":1,"level":3,"defeats":{"3":4,"5":-1,"6":"2"}}').load()).toMatchObject({ level: 3, defeats: { 3: 4 } });
-    expect(storeWith('{"version":1,"level":3,"defeats":7}').load()).toEqual({ ...NO_PROGRESS, level: 3, stars: ONE_EACH(3) });
+    expect(storeWith('{"version":1,"level":3,"defeats":7}').load()).toEqual({ ...NO_PROGRESS, level: 3, stars: ONE_EACH(3), multipliers: {} });
     expect(storeWith('{"level":3,"hints":"a"}').hintSeen('a')).toBe(false);
   });
 
@@ -200,7 +201,7 @@ describe('memoryProgressStore', () => {
     const store = memoryProgressStore({ level: 2 });
     store.save({ coins: 30 });
     store.saveHintSeen('a');
-    expect(store.load()).toEqual({ level: 2, coins: 30, upgrades: {}, defeats: {}, stars: {} });
+    expect(store.load()).toEqual({ level: 2, coins: 30, upgrades: {}, defeats: {}, stars: {}, multipliers: {} });
     store.clear();
     expect(store.load()).toEqual(NO_PROGRESS);
     expect(store.hintSeen('a')).toBe(false);
