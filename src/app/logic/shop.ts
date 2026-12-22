@@ -44,6 +44,8 @@ export interface ShopContent {
   readonly rows: readonly ShopRow[];
   /** Label of the button that leaves the shop. */
   readonly leave: string;
+  /** Whether there is a second way out, to the main menu (#165): not if `leave` already leads there. */
+  readonly menu: boolean;
 }
 
 interface ShopText {
@@ -93,6 +95,7 @@ export function shopContent(
     coins: formatCount(flow.coins),
     rows: UPGRADE_IDS.map((id) => shopRow(flow.coins, flow.upgrades, id)),
     leave: leaveLabel(flow),
+    menu: flow.shopFrom !== 'menu',
   };
 }
 

@@ -366,6 +366,7 @@ Für den Shop gilt (#37):
 
 - Der Knopf „Shop“ steht auf dem Ergebnis, nach Sieg und nach Niederlage, und im Hauptmenü, dort nur, wenn es Fortschritt gibt. „Weiter“ bzw. „Nochmal“ bleibt der große Knopf: Wer den Shop ignoriert, braucht keinen Tipp mehr.
 - Vom Ergebnis führt der Shop direkt zum nächsten Level (nach einer Niederlage zum selben), vom Hauptmenü zurück ins Menü.
+- Vom Ergebnis und aus dem Shop führt der kleine Knopf „Menü“ direkt ins Hauptmenü (#165).
 - Jede Zeile zeigt Stufe, Wirkung jetzt und nach dem Kauf, einen Satz Erklärung und den Preis. Ist der Preis zu hoch, ist der Knopf grau und darunter steht, wie viel fehlt. Ein voll ausgebautes Upgrade hat statt des Knopfes „Voll ausgebaut“ in Gold.
 - Der Shop sagt, dass Schaden für Kisten und Bosse zählt und erst ab Stufe 3 auch gegen Schilde, und dass nur bessere Waffen aus Kisten die Startwaffe ersetzen.
 - Kaufen geht erst eine halbe Sekunde nach dem Öffnen, damit ein Doppeltipp nichts kauft.
@@ -389,7 +390,7 @@ Torheit sieht aus wie ein Ad: klare Farben, riesige Zahlen und ständig passiert
 - **Musik:** Leiser Grundbeat, der im Finale lauter wird (#44).
 - **Ton an und aus:** Der Ton ist beim ersten Start an und ab der ersten Berührung zu hören. Ein Lautsprecher-Knopf oben rechts im Hauptmenü und in der Pause schaltet ihn aus. Das bleibt gespeichert, auch über „Fortschritt zurücksetzen“ hinaus. In der Pause und bei verstecktem Tab ist Ruhe. Der Stummschalter am iPhone gilt auch fürs Spiel, eigene Musik läuft weiter (#43).
 - **UI:** Level-Nummer oben, Pause oben rechts, sonst nichts während des Laufs. Einzige Ausnahme ist der einmalige Hinweis beim ersten Schießtor (#129).
-- **Hauptmenü:** Titel und ein großer Knopf („Spielen“ bzw. „Weiter: Level N“), der das Level direkt startet. Klein darunter „Fortschritt zurücksetzen“ mit Rückfrage, nur wenn es Fortschritt gibt. Erreichbar beim Öffnen und aus der Pause, zwischen den Leveln kommt es nicht vor. Unter dem großen Knopf stehen „Level“ (#160) und „Shop“ (#37), beide nur mit Fortschritt. Unter dem Titel steht klein die Summe der Sterne (#49). Platz für die Modusauswahl ist frei gehalten.
+- **Hauptmenü:** Titel und ein großer Knopf („Spielen“ bzw. „Weiter: Level N“), der das Level direkt startet. Klein darunter „Fortschritt zurücksetzen“ mit Rückfrage, nur wenn es Fortschritt gibt. Erreichbar beim Öffnen, aus der Pause, vom Ergebnis und aus dem Shop (#165). Wer einfach weiterspielt, sieht es zwischen den Leveln nicht. Unter dem großen Knopf stehen „Level“ (#160) und „Shop“ (#37), beide nur mit Fortschritt. Unter dem Titel steht klein die Summe der Sterne (#49). Platz für die Modusauswahl ist frei gehalten.
 - **Level-Auswahl:** Ein Raster mit fünf Spalten zeigt jedes Level mit seinen besten Sternen, das aktuelle blau, noch nicht erreichte mit Schloss. 30 Level passen auf eine Seite, ab dem 31. wird mit Pfeilen neben „Zurück“ geblättert. Ein Tipp startet das Level. Nach einem Sieg geht es zurück zur Auswahl, nach einer Niederlage mit „Nochmal“ ins selbe Level oder mit „Level“ zur Auswahl. Eine Wiederholung ändert nie, wo „Weiter: Level N“ weitermacht (#160).
 
 ## Technik und Umsetzung

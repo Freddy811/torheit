@@ -15,7 +15,8 @@ import { tapButton } from './tap-button.ts';
  * A tap or click anywhere on it, or the space bar (handled by the caller),
  * continues once `ready` is true. The shop button (#37) keeps its tap to itself
  * and waits for `ready` too: a late steering tap must not open the shop. The
- * same goes for the way to the level selection after a lost replay (#160).
+ * same goes for the ways to the main menu (#165) and, after a lost replay, to
+ * the level selection (#160).
  *
  * The stars (#49) keep their room after a defeat, so both results have the same layout.
  */
@@ -37,7 +38,7 @@ export class ResultScreen {
   private shown: ResultContent | null = null;
   private shownReady = false;
 
-  constructor(parent: HTMLElement, onContinue: () => void, onShop: () => void, onLevels: () => void) {
+  constructor(parent: HTMLElement, onContinue: () => void, onShop: () => void, onLevels: () => void, onMenu: () => void) {
     this.el.className = 'result-screen';
     this.el.hidden = true;
     this.el.setAttribute('role', 'dialog');
@@ -77,8 +78,11 @@ export class ResultScreen {
     this.levelsButton = tapButton('result-shop', 'Level', () => {
       if (this.ready) onLevels();
     });
+    const menuButton = tapButton('result-shop', 'Menü', () => {
+      if (this.ready) onMenu();
+    });
     const more = div('result-more');
-    more.append(this.levelsButton, shopButton);
+    more.append(menuButton, this.levelsButton, shopButton);
     actions.append(this.button, more);
 
     card.append(this.level, this.title, this.stars, army, this.quip, this.coins, actions, this.hint);
