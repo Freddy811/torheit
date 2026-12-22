@@ -35,6 +35,7 @@
  *       crates: [                    // optional; 0 ≤ at < length
  *         { at: 45, x: 0, hp: 30, content: { kind: 'weapon', weapon: 'machineGun' } }, // any of WEAPON_IDS
  *         { at: 50, hp: 200, width: 1.6, content: { kind: 'soldiers', amount: 10 } },
+ *         { at: 55, hp: 90, content: { kind: 'vehicle', vehicle: 'tank' } }, // or 'helicopter'; at most 2 of each per level
  *       ],
  *       enemies: [                   // optional; at ≥ 0, may lie beyond the section
  *         { at: 10, x: -1.5, count: 40, speed: 2, hp: 1 },
@@ -93,6 +94,7 @@ import {
 import { MAX_FIGURES, formationFor } from '../../../core/logic/formation.ts';
 import { DODGE_SECONDS, DODGE_SLACK, RUNNER_CONFIG } from './runner-config.ts';
 import type { Track, TrackSection } from './track.ts';
+import { MAX_PER_KIND, VEHICLE_KINDS, isVehicleKind } from '../../../core/logic/vehicles.ts';
 import { WEAPON_IDS, isWeaponId } from '../../../core/logic/weapons.ts';
 
 export const MIN_SECTIONS = 3;
@@ -260,6 +262,7 @@ export function validateLevel(data: unknown): string[] {
     }
     sections.forEach((s: unknown, i) => validateSection(`sections[${i}]`, s));
     if (problems.length === 0) {
+      validateVehicles(sections as SectionData[], problems);
       validateObstacles(sections as SectionData[], halfWidth, problems);
       validateGlides(sections as SectionData[], halfWidth, problems);
     }
@@ -381,8 +384,10 @@ export function validateLevel(data: unknown): string[] {
       if (!isWeaponId(c.weapon)) fail(`${path}.weapon`, `one of ${WEAPON_IDS.join(', ')}`, c.weapon);
     } else if (c.kind === 'soldiers') {
       integer(`${path}.amount`, c.amount, 1);
+    } else if (c.kind === 'vehicle') {
+      if (!isVehicleKind(c.vehicle)) fail(`${path}.vehicle`, `one of ${VEHICLE_KINDS.join(', ')}`, c.vehicle);
     } else {
-      fail(`${path}.kind`, '"weapon" or "soldiers"', c.kind);
+      fail(`${path}.kind`, '"weapon", "soldiers" or "vehicle"', c.kind);
     }
   }
 
@@ -451,6 +456,15 @@ function validateObstacles(sections: readonly SectionData[], halfWidth: number, 
       );
     }
   });
+}
+
+/** An army has room for `MAX_PER_KIND` vehicles of a kind, so a level gives no more. For sections that are valid otherwise. */
+function validateVehicles(sections: readonly SectionData[], problems: string[]): void {
+  const contents = sections.flatMap((s) => (s.crates ?? []).map((c) => c.content));
+  for (const kind of VEHICLE_KINDS) {
+    const n = contents.filter((c) => c.kind === 'vehicle' && c.vehicle === kind).length;
+    if (n > MAX_PER_KIND) problems.push(`a level has at most ${MAX_PER_KIND} crates with a ${kind}, got ${n}`);
+  }
 }
 
 /** At every gliding gate each army must have the choice (see the top). For sections that are valid otherwise. */

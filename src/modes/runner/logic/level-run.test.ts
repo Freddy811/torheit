@@ -4,6 +4,7 @@ import { groupHalfLength, type EnemyGroupInit } from '../../../core/logic/enemie
 import { OBSTACLE_DEFAULTS, obstacleRect, type Obstacle } from '../../../core/logic/obstacles.ts';
 import { DEFAULT_BOSS, type BossConfig } from './boss.ts';
 import type { GatePair } from '../../../core/logic/gate-pairs.ts';
+import { addVehicle, vehicleStrength } from '../../../core/logic/vehicles.ts';
 import { STEER_RESPONSIVENESS, stepSteering, type SteeringState } from '../../../core/logic/steering.ts';
 import { LOGIC_STEP, createLevelRun, stepLevel, type LevelRun } from './level-run.ts';
 import { finaleStart, trackLength, type Track } from './track.ts';
@@ -406,10 +407,10 @@ describe('LevelRun: obstacles (#31)', () => {
     expect(obstacleRect(obstacles[0]!, level.shown.time)).toEqual(before);
   });
 
-  it('spare immune soldiers, and cost the level if nobody is left', () => {
+  it('spare helicopters, and cost the level if nobody is left', () => {
     const wall: Obstacle = { kind: 'abyss', z: 20, x: 0, phase: 0, ...OBSTACLE_DEFAULTS.abyss, width: 7 };
     const level = makeLevel(makeTrack({ obstacles: [wall] }), 20, 1e6);
-    level.immune = 5;
+    addVehicle(level.army.vehicles, 'helicopter');
     runUntil(level, () => level.army.distance > 40);
     expect(level.army.count).toBe(5);
     const lost = makeLevel(makeTrack({ obstacles: [wall] }), 20, 1e6);
@@ -494,5 +495,67 @@ describe('LevelRun: upgrades (#36)', () => {
     const gates = createLevelRun(makeTrack({ gatePair: { distance: 5, left: pistol, right: pistol } }), 10, 'rocket', DEFAULT_BOSS, CONFIG, boost);
     runUntil(gates, () => gates.army.distance > 5);
     expect(gates.armament).toMatchObject({ weapon: 'pistol', boost });
+  });
+});
+
+describe('LevelRun: vehicles (#29)', () => {
+  const tankCrate: Crate = { z: 15, x: 0, width: 1.6, hp: 5, content: { kind: 'vehicle', vehicle: 'tank' } };
+
+  it('join from a crate, count for their worth and are not multiplied by a gate', () => {
+    const track = makeTrack({ crates: [tankCrate], gatePair: { distance: 20, left: { op: 'mul', value: 3 }, right: { op: 'mul', value: 3 } } });
+    const level = makeLevel(track, 12, 1e6);
+    runUntil(level, () => level.army.vehicles.length > 0);
+    expect(level.army.count).toBe(22);
+    runUntil(level, () => level.army.distance > 21);
+    expect(level.army.count).toBe(66);
+    expect(level.army.vehicles).toHaveLength(1);
+  });
+
+  it('a red gate takes soldiers first, then the tank bit by bit', () => {
+    const level = makeLevel(makeTrack({ gatePair: { distance: 5, left: { op: 'div', value: 3 }, right: { op: 'div', value: 3 } } }), 22, 1e6);
+    addVehicle(level.army.vehicles, 'tank');
+    runUntil(level, () => level.army.distance > 6);
+    expect(level.army.count).toBe(7);
+    expect(level.army.vehicles).toMatchObject([{ kind: 'tank', strength: 7 }]);
+  });
+
+  it('a tank falls after exactly 10 enemies', () => {
+    const fight = (enemies: number) => {
+      const level = makeLevel(makeTrack({ enemies: [{ z: 3, count: enemies, speed: 0 }] }), 15, 1e6);
+      addVehicle(level.army.vehicles, 'tank');
+      addVehicle(level.army.vehicles, 'helicopter');
+      for (const v of level.army.vehicles) v.loaded = -1e6; // only the contact counts
+      runUntil(level, () => level.contacts.length > 0);
+      return { count: level.army.count, kinds: level.army.vehicles.map((v) => v.kind) };
+    };
+    expect(fight(9)).toEqual({ count: 6, kinds: ['tank', 'helicopter'] });
+    expect(fight(10)).toEqual({ count: 5, kinds: ['helicopter'] });
+    expect(fight(12)).toEqual({ count: 3, kinds: ['helicopter'] });
+  });
+
+  it('gives the same result at any frame rate, and the vehicles never count for more than the army', () => {
+    const track = makeTrack({ crates: [tankCrate], enemies: [{ z: 40, count: 90, speed: 3 }, { z: 58, count: 60, speed: 3 }] });
+    const results = [1 / 30, 1 / 60, 1 / 144].map((dt) => {
+      const level = makeLevel(track, 40, 400);
+      for (let i = 0; i < 20000 && level.outcome === null; i++) {
+        stepLevel(level, dt, 0);
+        if (vehicleStrength(level.army.vehicles) > level.army.count) throw new Error('vehicles count for more than the army');
+      }
+      return { outcome: level.outcome, count: level.army.count, vehicles: level.army.vehicles };
+    });
+    expect(results[0]!.outcome).toBe('victory');
+    expect(results[1]).toEqual(results[0]);
+    expect(results[2]).toEqual(results[0]);
+  });
+
+  it('tells the shots of a tank from those of the soldiers', () => {
+    const level = makeLevel(makeTrack({ enemies: [{ z: 32, count: 900, speed: 0 }] }), 50, 1e6);
+    addVehicle(level.army.vehicles, 'tank');
+    const by = new Set<string | undefined>();
+    runUntil(level, () => {
+      for (const h of level.hits) by.add(h.by);
+      return level.army.distance > 16;
+    });
+    expect(by).toEqual(new Set([undefined, 'tank']));
   });
 });

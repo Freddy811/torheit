@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createArmy, type Army } from './army.ts';
+import { TANK_WIDTH, addVehicle, type VehicleKind } from './vehicles.ts';
 import { FORMATION_SPACING, formationFor } from './formation.ts';
 import {
   OBSTACLE_DEFAULTS,
@@ -26,20 +27,21 @@ const block = (x: number, width: number, depth = 1) => obstacle('abyss', { x, wi
 
 interface Run {
   x?: number | ((army: Army) => number);
-  immune?: number;
+  vehicles?: readonly VehicleKind[];
   change?: (army: Army) => void;
 }
 
 /** Runs an army past the obstacle and returns what is left of it. */
-function pass(o: Obstacle, count: number, { x = 0, immune = 0, change }: Run = {}): number {
+function pass(o: Obstacle, count: number, { x = 0, vehicles = [], change }: Run = {}): number {
   const army = createArmy(count);
+  for (const kind of vehicles) addVehicle(army.vehicles, kind);
   const state = createObstacleState(o);
   for (let i = 1; army.distance < 60; i++) {
     army.distance = SPEED * STEP * i;
     army.x = typeof x === 'number' ? x : x(army);
     change?.(army);
     const before = army.count;
-    const lost = stepObstacle(state, army, i * STEP, FORMATION, immune);
+    const lost = stepObstacle(state, army, i * STEP, FORMATION);
     // No `expect` in here: thousands of steps per run.
     if (army.count !== before - lost || !Number.isInteger(lost) || lost < 0 || army.count < 0) {
       throw new Error(`lost ${lost} of ${before}, ${army.count} left`);
@@ -167,11 +169,34 @@ describe('armies that change on the way past', () => {
   });
 });
 
-describe('immune soldiers', () => {
-  it('never fall, the others do', () => {
-    expect(pass(block(0, 7), 20, { immune: 5 })).toBe(5);
-    expect(pass(block(0, 7), 5, { immune: 5 })).toBe(5);
-    expect(pass(block(0, 7), 3, { immune: 5 })).toBe(3);
+describe('vehicles', () => {
+  it('helicopters fly over, everyone else falls', () => {
+    for (const kind of KINDS) {
+      const wall = obstacle(kind, { width: 7, travel: 0, phase: 0, period: 1000 });
+      expect(pass(wall, 20, { vehicles: ['helicopter'] })).toBe(5);
+      expect(pass(wall, 5, { vehicles: ['helicopter'] })).toBe(5);
+      expect(pass(wall, 25, { vehicles: ['tank', 'helicopter', 'helicopter'] })).toBe(10);
+    }
+  });
+
+  it('a tank that is touched is gone with all it counts for, one that is not loses nothing', () => {
+    // Close beside the centre line, 1 to 3 soldiers around it stay clear.
+    const near = (gap: number) => block(-(TANK_WIDTH / 2 + gap + 1), 2);
+    expect(pass(near(-0.01), 11, { vehicles: ['tank'] })).toBe(1);
+    expect(pass(near(0.01), 11, { vehicles: ['tank'] })).toBe(11);
+  });
+
+  it('soldiers fall as without vehicles', () => {
+    for (const soldiers of [10, 30, 300]) {
+      const without = pass(block(2, 2), soldiers);
+      expect(without).toBeLessThan(soldiers);
+      expect(pass(block(2, 2), soldiers + 25, { vehicles: ['tank', 'tank', 'helicopter'] })).toBe(without + 25);
+    }
+  });
+
+  it('the second tank gets away if the army steers aside after the first', () => {
+    const steer = (army: Army) => (army.vehicles.some((v) => v.slot === 0) ? 0 : 5);
+    expect(pass(block(0, 1, 0.2), 20, { vehicles: ['tank', 'tank'], x: steer })).toBe(10);
   });
 });
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { bounceLoss, type Crate, type CrateState } from '../logic/crates.ts';
+import { bounceLoss, crateBonus, type Crate, type CrateState } from '../logic/crates.ts';
 import { WEAPONS, WEAPON_IDS, type WeaponId } from '../logic/weapons.ts';
 import { ImpactDelay } from './impact-delay.ts';
 import { colored, merge } from './instances.ts';
@@ -134,13 +134,12 @@ export class CratesView {
     this.shownHpValue = new Float64Array(n);
 
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    const count = (kind: Crate['content']['kind']) => crates.filter((c) => c.content.kind === kind).length;
     this.bodies = instanced(createCrateGeometry(), material, n);
     for (const weapon of WEAPON_IDS) {
       const n = crates.filter((c) => c.content.kind === 'weapon' && c.content.weapon === weapon).length;
       if (n > 0) this.guns.push({ weapon, mesh: instanced(createWeaponModel(weapon), material, n), shown: 0 });
     }
-    this.soldiers = instanced(createSoldierGeometry(), material, count('soldiers'));
+    this.soldiers = instanced(createSoldierGeometry(), material, crates.filter((c) => c.content.kind !== 'weapon').length);
 
     const splinterMaterial = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true });
     this.splinters = instanced(new THREE.BoxGeometry(1, 1, 1), splinterMaterial, SPLINTER_POOL_SIZE);
@@ -248,8 +247,9 @@ export class CratesView {
       if (crate.z < armyDistance - BEHIND_CULL) continue;
       if (shown === STANDING) {
         this.labels.add(String(this.shownHp(i)), crate.x, w + 0.8 + 0.45 * ls, z, (0.85 + 0.15 * this.punch[i]!) * ls);
-        if (crate.content.kind === 'soldiers') {
-          this.labels.add(`+${crate.content.amount}`, crate.x, w * 0.5, z + w / 2 + 0.3, w * 0.36);
+        if (crate.content.kind !== 'weapon') {
+          // A vehicle shows as the soldiers it counts for until it has its own look (#30).
+          this.labels.add(`+${crateBonus(crate.content)}`, crate.x, w * 0.5, z + w / 2 + 0.3, w * 0.36);
         } else {
           const { weapon } = crate.content;
           this.labels.add(WEAPON_ICONS[weapon], crate.x, w * 0.62, z + w / 2 + 0.3, w * 0.5, 0, w);

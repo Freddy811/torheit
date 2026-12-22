@@ -23,13 +23,17 @@
  * Places stay empty until the obstacle is passed: survivors do not move into
  * them and get caught in turn, however long the obstacle is.
  *
+ * Vehicles (#29): helicopters fly over obstacles. A tank is touched where it
+ * drives (`tankOffset`) and is then gone with all it counts for.
+ *
  * Pure logic: no DOM, no Three.js. Coordinates as in `army.ts`.
  */
 
 import type { Army } from './army.ts';
-import type { TrackRect } from './collision.ts';
+import { rectsOverlap, type TrackRect } from './collision.ts';
 import { MAX_FIGURES, type Formation } from './formation.ts';
 import { swingCycle, swingShift } from './swing.ts';
+import { TANK_LENGTH, TANK_WIDTH, soldierCount, tankOffset, type Vehicle } from './vehicles.ts';
 
 export type ObstacleKind = 'saw' | 'hammer' | 'abyss' | 'roller';
 
@@ -144,25 +148,23 @@ export function createObstacleState(obstacle: Obstacle): ObstacleState {
 const place = { x: 0, z: 0 };
 
 /**
- * One logic step: takes the soldiers the obstacle touches at `time` from
- * `army.count` and returns how many. Call it with steps of fixed length.
- *
- * `immune` soldiers of the army never fall here (helicopters fly over, GDD
- * "Einheiten"); the others stand in the formation without them.
+ * One logic step: takes the soldiers and tanks the obstacle touches at `time`
+ * from `army.count` (tanks from `army.vehicles`, too) and returns how much that
+ * was. Call it with steps of fixed length. The soldiers stand in the formation
+ * without the vehicles.
  */
 export function stepObstacle(
   state: ObstacleState,
   army: Army,
   time: number,
   formation: Formation,
-  immune = 0,
 ): number {
   const { obstacle, reach, fallen } = state;
   if (state.status === 'passed') return 0;
-  const ground = Math.max(0, army.count - immune);
+  const ground = soldierCount(army);
   const room = reach.depth / 2 + FIGURE_RADIUS;
   if (state.status === 'ahead') {
-    if (army.distance + formation.halfLength(ground) < reach.distance - room) return 0;
+    if (army.distance + reachAlong(army.vehicles, formation.halfLength(ground)) < reach.distance - room) return 0;
     state.status = 'passing';
   }
 
@@ -172,13 +174,14 @@ export function stepObstacle(
   while (state.alive > ground) if (!fallen[--state.places]) state.alive--;
 
   const size = Math.max(state.places, ground);
-  if (army.distance - formation.halfLength(size) > reach.distance + room) {
+  if (army.distance - reachAlong(army.vehicles, formation.halfLength(size)) > reach.distance + room) {
     state.status = 'passed';
     return 0;
   }
   if (hammerLift(obstacle, time) > 0) return 0;
 
   const rect = obstacleRect(obstacle, time);
+  const tanks = hitTanks(rect, army, formation.halfLength(size));
   const before = state.alive;
   for (let i = 0; i < state.places; i++) {
     if (fallen[i]) continue;
@@ -188,9 +191,36 @@ export function stepObstacle(
     fallen[i] = 1;
     state.alive--;
   }
-  if (state.alive === before) return 0;
+  if (state.alive === before) return tanks;
   // Never rounds to 0 while a place is taken, as there is at least one soldier per place.
   const lost = ground - Math.round((ground * state.alive) / before);
+  army.count -= lost;
+  return lost + tanks;
+}
+
+/** How far soldiers (`halfLength`) and tanks reach ahead of and behind the army's centre. */
+function reachAlong(vehicles: readonly Vehicle[], halfLength: number): number {
+  for (let i = 0; i < vehicles.length; i++) {
+    if (vehicles[i]!.kind === 'tank') return Math.max(halfLength, tankOffset(0, halfLength) + TANK_LENGTH / 2);
+  }
+  return halfLength;
+}
+
+const tank = { x: 0, distance: 0, width: TANK_WIDTH, depth: TANK_LENGTH };
+
+/** Takes the tanks touched by an obstacle covering `rect` out of the army and returns what they counted for. */
+function hitTanks(rect: TrackRect, army: Army, halfLength: number): number {
+  const { vehicles } = army;
+  let lost = 0;
+  for (let i = vehicles.length - 1; i >= 0; i--) {
+    const v = vehicles[i]!;
+    if (v.kind !== 'tank') continue;
+    tank.x = army.x;
+    tank.distance = army.distance + tankOffset(v.slot, halfLength);
+    if (!rectsOverlap(tank, rect)) continue;
+    lost += v.strength;
+    vehicles.splice(i, 1);
+  }
   army.count -= lost;
   return lost;
 }

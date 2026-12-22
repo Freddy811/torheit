@@ -1,3 +1,4 @@
+import { crateBonus } from '../../../core/logic/crates.ts';
 import * as THREE from 'three';
 import { armyWidth } from '../../../core/logic/army.ts';
 import type { EdgeSqueeze } from '../../../core/logic/edge-squeeze.ts';
@@ -223,7 +224,7 @@ export class LevelScene {
       if (!this.crateView.burstInFlight(i, crates[i]!)) continue;
       const content = crates[i]!.crate.content;
       if (content.kind === 'weapon') weaponInFlight = true;
-      else this.hiddenBonus += content.amount;
+      else this.hiddenBonus += crateBonus(content);
     }
     if (!weaponInFlight) this.shownWeapon = level.armament.weapon;
     this.shots.update(dt, this.shownWeapon, this.shownCount(), army.x, -army.distance, squeeze);
