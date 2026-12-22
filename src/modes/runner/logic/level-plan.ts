@@ -9,7 +9,7 @@
 import { SHIELD_ENEMY_HP, groupHalfLength } from '../../../core/logic/enemies.ts';
 import { FORMATION_SPACING } from '../../../core/logic/formation.ts';
 import type { Gate } from '../../../core/logic/gates.ts';
-import { DEFAULT_FINALE_LENGTH, type CrateData, type LevelData } from './level-format.ts';
+import { DEFAULT_FINALE_LENGTH, type CrateData, type LevelData, type ObstacleData } from './level-format.ts';
 import { RUN_SPEED } from './runner-config.ts';
 
 export { RUN_SPEED };
@@ -59,11 +59,17 @@ export interface CratePlan extends Omit<CrateData, 'at'> {
   readonly after: number;
 }
 
+export interface ObstaclePlan extends Omit<ObstacleData, 'at'> {
+  /** Distance behind the section's gate, before the next one (may lie in the next section). */
+  readonly after: number;
+}
+
 export interface SectionPlan {
   readonly left: Gate;
   readonly right: Gate;
   readonly crates?: readonly CratePlan[];
   readonly groups?: readonly GroupPlan[];
+  readonly obstacles?: readonly ObstaclePlan[];
 }
 
 /**
@@ -100,6 +106,15 @@ export function planLevel(
     }
   }
 
+  const obstacles = sections.map((): ObstacleData[] => []);
+  sections.forEach((section, i) => {
+    for (const { after, ...obstacle } of section.obstacles ?? []) {
+      const at = GATE_AT + after;
+      if (at < length) obstacles[i]!.push({ ...obstacle, at });
+      else obstacles[i + 1]!.push({ ...obstacle, at: at - length });
+    }
+  });
+
   return {
     name,
     startArmy: 1,
@@ -111,6 +126,7 @@ export function planLevel(
         const { meet: _, ...data } = group;
         return { ...data, ...placed.get(group)! };
       }),
+      ...(obstacles[i]!.length > 0 ? { obstacles: obstacles[i]! } : {}),
     })),
     finale: { boss: { ...boss, strike: { kind: 'fraction', fraction: 0.3 } } },
   };

@@ -23,7 +23,7 @@ const kinds = OBSTACLES_LEVEL.track.sections.flatMap((s) => (s.obstacles ?? []).
 const toward = (l: LevelRun, next: number) => (next < 0 ? 1 : Math.sign(l.obstacles[next]!.obstacle.x));
 
 describe('the test level for obstacles', () => {
-  it('shows all four kinds to a small and to a full army, and an abyss right before the better gate', () => {
+  it('shows all four kinds to a small and to a full army, and an abyss on the way to the better gate', () => {
     expect(kinds).toEqual(['saw', 'hammer', 'abyss', 'roller', 'saw', 'hammer', 'abyss', 'roller', 'abyss']);
     const { size } = play((l, next) => -toward(l, next));
     expect(Math.max(...size.slice(0, 4))).toBeLessThanOrEqual(30);
@@ -45,6 +45,17 @@ describe('the test level for obstacles', () => {
       stepLevel(level, 1 / 60, -toward(level, next) * limit);
       expect(level.obstacleHits).toEqual([]);
     }
+  });
+
+  it('punishes greed only if the army stays: the better gate costs nobody who changes sides in time (#135)', () => {
+    const best = checkLevel(OBSTACLES_LEVEL).best!;
+    expect(best.sides.at(-1)).toBe('right');
+    const { lost, size } = play((l, next) => (next === 8 ? 1 : -toward(l, next)));
+    expect(lost.slice(0, 8)).toEqual(Array(8).fill(0));
+    expect(lost[8]! / size[8]!).toBeGreaterThan(0.3);
+    expect(lost[8]! / size[8]!).toBeLessThan(0.6);
+    const early = checkLevel(OBSTACLES_LEVEL, { switchLead: 0.5 });
+    expect(early.best!.army).toBe(best.army);
   });
 
   it('is not one of the levels', () => {

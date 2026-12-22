@@ -17,13 +17,13 @@ function duePairs(n: number): number[] {
 describe('shootingGateInRange', () => {
   it('is first true in level 11, in front of its only shooting gate', () => {
     for (let n = 1; n <= 10; n++) expect(duePairs(n)).toEqual([]);
-    expect(duePairs(11)).toEqual([2]);
+    expect(duePairs(11)).toEqual([4]);
   });
 
   it('is true from shooting range on until the gate is passed', () => {
     const data = LEVELS[10]!;
     const level = createLevelRun(data.track, data.startArmy, 'pistol', data.boss, RUNNER_CONFIG);
-    const gate = level.gatePairs[2]!.distance;
+    const gate = level.gatePairs[4]!.distance;
     const due = [31, 30, 1, 0].map((ahead) => {
       level.army.distance = gate - ahead;
       return shootingGateInRange(level);

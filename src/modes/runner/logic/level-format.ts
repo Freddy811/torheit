@@ -67,9 +67,10 @@
  * side, movement included, so on a bridge of width 7 it reaches in at most
  * about 2 from the edge. Two obstacles on opposite sides are far enough apart
  * to change sides in between, and none reaches the army at the start or while
- * it fights the boss. An obstacle may stand right before a gate, so that this
- * gate costs soldiers and only the other one is free. As the army always runs
- * at the same speed, it meets a hammer at the same point of its cycle each time.
+ * it fights the boss. The next gate comes at least `OBSTACLE_GATE_GAP` behind
+ * an obstacle, so both its gates can be reached without a loss (#135). As the
+ * army always runs at the same speed, it meets a hammer at the same point of
+ * its cycle each time.
  *
  * A gliding gate is also met at the same point of its way each time. There
  * every army, also the widest, must be able to go through it and past it
@@ -103,6 +104,13 @@ export const DEFAULT_TRACK_WIDTH = 7;
 export const DEFAULT_SECTION_LENGTH = 60;
 export const DEFAULT_FINALE_LENGTH = 20;
 export const DEFAULT_CRATE_WIDTH = 1.6;
+/**
+ * From the end of all the ground an obstacle ever covers to the next gate
+ * line. The rear of the widest army is past the obstacle about 6 before the
+ * gate; that leaves every army at least 0.6 s in which it can start to change
+ * sides without a loss and still reach the gate (#135, measured for all kinds).
+ */
+export const OBSTACLE_GATE_GAP = 12;
 /** A gliding gate takes 3 s from one side to the other. */
 export const DEFAULT_GLIDE_PERIOD = 6;
 
@@ -423,6 +431,7 @@ function validateObstacles(sections: readonly SectionData[], halfWidth: number, 
   const needed = margin + 2 * maxHalfWidth + FIGURE_RADIUS + DODGE_SLACK;
   const round = (n: number) => Number(n.toFixed(2));
   const placed: { path: string; near: number; far: number; freeLeft: boolean }[] = [];
+  const gates: number[] = [];
   let start = 0;
   sections.forEach((s, i) => {
     (s.obstacles ?? []).forEach((data, j) => {
@@ -438,7 +447,9 @@ function validateObstacles(sections: readonly SectionData[], halfWidth: number, 
       }
       placed.push({ path, near: distance - depth / 2, far: distance + depth / 2, freeLeft: left > right });
     });
-    start += s.length ?? DEFAULT_SECTION_LENGTH;
+    const length = s.length ?? DEFAULT_SECTION_LENGTH;
+    gates.push(start + (s.gates.at ?? length / 2));
+    start += length;
   });
 
   placed.sort((a, b) => a.near - b.near);
@@ -447,6 +458,10 @@ function validateObstacles(sections: readonly SectionData[], halfWidth: number, 
     if (o.near < first) problems.push(`${o.path} must begin at least ${round(first)} behind the start, got ${round(o.near)}`);
     if (o.far > start - ARMY_REACH) {
       problems.push(`${o.path} must end at least ${round(ARMY_REACH)} before the finale, got ${round(start - o.far)}`);
+    }
+    const gate = gates.find((at) => at > o.near);
+    if (gate !== undefined && gate - o.far < OBSTACLE_GATE_GAP) {
+      problems.push(`${o.path} must end at least ${OBSTACLE_GATE_GAP} before the next gate, got ${round(gate - o.far)}`);
     }
     for (const before of placed.slice(0, i)) {
       const gap = 2 * ARMY_REACH + DODGE_RUN;

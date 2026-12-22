@@ -149,7 +149,8 @@ Das sind Startwerte, jedes Level kann eigene setzen. Für Hindernisse gilt (#31)
 - Wer berührt wird, fällt, aber höchstens einmal pro Hindernis. Bis 300 Soldaten zählt jede Figur einzeln, darüber steht jede Figur für den gleichen Anteil der Armee. Der Verlust ist also der Anteil der Formation, den das Hindernis überdeckt, egal wie groß die Armee ist.
 - Wer rechtzeitig wegzieht, verliert nur, was schon berührt wurde. Überlebende rücken erst hinter dem Hindernis in die Lücken nach: Ein langer Abgrund kostet nicht mehr als ein kurzer.
 - Jede Armee kommt an jedem Hindernis ohne Verlust vorbei. Auf einer Seite bleibt immer Platz für die breiteste Armee, deshalb reicht ein Hindernis samt Bewegung höchstens gut 2 vom Rand in die 7 breite Brücke. Zwischen Hindernissen auf verschiedenen Seiten ist Platz zum Wechseln. Das Level-Format prüft das.
-- Steht ein Hindernis kurz vor einem Tor, gibt es dieses Tor für größere Armeen nur mit Verlust. Frei ist dann das andere.
+- Vom Ende der Fläche, die ein Hindernis je bedeckt, bis zum nächsten Tor sind es mindestens 12 Einheiten (#135). So bleiben auch der größten Armee 0,6 Sekunden, in denen sie ohne Verlust auf die andere Seite wechseln kann. Das Level-Format prüft auch das.
+- Wer zu spät ausweicht, verliert wenig: eine große Armee bei 0,1–0,2 Sekunden Verspätung etwa 5–12 %, das verzeiht ein Level meist. Wer gar nicht ausweicht, verliert am Hammer etwa 20 %, an der Säge ein Drittel, an Walze und Abgrund 40–50 %, eine kleine Armee manchmal alles. Das kostet meist das Level.
 - Was gefährlich aussieht, trifft auch: Die gelb-schwarzen Warnstreifen zeigen, wo man berührt wird. Der Hammer schwingt sichtbar über den Brückenrand hoch, weg von der freien Seite (#32).
 - Getroffene fallen am Hindernis: in den Abgrund hinein, unter dem Hammer platt, sonst umgeworfen. Nahe einem Hindernis wird die Armee nicht gequetscht und zieht nicht nach, damit zu sehen ist, wer getroffen wird.
 - Hindernisse sind unzerstörbar. Schüsse gehen darüber hinweg auf das nächste Ziel.
@@ -244,7 +245,7 @@ Für den Prüfer gilt (#38):
 - Angenommen wird nur, wie der Spieler lenkt: Er wechselt gleich nach einem Tor auf die Seite des nächsten und bleibt dort. Schießtore bekommen so alle Treffer, die möglich sind.
 - Bei einem Wandertor probiert er beides: hindurch und vorbei. Für den Weg hindurch bleibt er die ganze Zeit vor dem Tor, für den Weg vorbei läuft er auf der Seite, die beim Durchlaufen frei ist (#25).
 - Ein späterer Seitenwechsel lässt sich einstellen. Er kostet nur vor Schießtoren etwas, und zwar ab etwa 3 Sekunden vor dem Tor.
-- Hindernissen weicht er eine halbe Sekunde vorher aus und kehrt danach zurück. In der letzten halben Sekunde vor einem Tor geht das Tor vor: Ist es von der freien Seite aus nicht zu erreichen, läuft er durch das Hindernis und verliert Soldaten (#31).
+- Hindernissen weicht er eine halbe Sekunde vorher aus und kehrt danach zurück. Weil das nächste Tor weit genug weg ist, erreicht er danach beide Tore ohne Verlust (#31, #135).
 - Tricks wie das Ausweichen vor einer Kiste zwischen zwei Toren probiert er nicht.
 
 Für den Generator gilt (#39):
@@ -255,6 +256,9 @@ Für den Generator gilt (#39):
 - Angenommen wird ein Level nur, wenn der geplante Weg der beste ist, 3 bis 4 der 64 Wege gewinnen (ab Level 15 genau 3) und die meisten Wege vor dem Boss enden. Dasselbe muss gelten, wenn der Spieler erst 1 Sekunde vor jedem Tor die Seite wechselt.
 - Kleine Fehler dürfen den Sieg nicht kosten: 1 Soldat mehr oder weniger nach dem ersten Tor oder 5 % nach einem späteren ändern die Restarmee höchstens um 15 % (#117). In den handgebauten Leveln 4–10 sind es höchstens 25 %.
 - Schon die erste Stufe der Hilfe nach Niederlagen (5 % kleinere Horden) muss mehr Wege gewinnen lassen.
+- Hindernisse stehen nie vor dem zweiten und nie hinter dem letzten Tor, zwischen zwei Toren höchstens eins (#135). Neue kommen einzeln: Level 11 Säge, 12 Hammer, 13 Walze, 14 Abgrund, jeweils zweimal. Ab Level 15 sind es drei verschiedene, eins davon als Falle „Gier bestraft“.
+- Die Horden hinter einem Hindernis sind so groß wie ohne. Sonst würde das Level für alle leichter, die ausweichen (#135).
+- Der Hammer schlägt genau dann zu, wenn die Armee unter ihm ist, damit er auch kleine Armeen trifft.
 - Ab Level 11 wachsen die Boss-HP pro Level um 4 %, der Boss schlägt schneller zu, und die Reserve der besten Armee im Bosskampf schrumpft.
 - Nach dem letzten Level geht es wieder bei Level 1 los. Kommen später Level dazu, geht es für alle, die zuletzt das letzte Level geschafft haben, mit dem ersten neuen weiter.
 
@@ -271,7 +275,7 @@ Die Ads leben davon, dass die offensichtliche Wahl falsch ist. Torheit baut solc
 - **Große Zahl, schlechte Wahl:** +50 neben ×3 bei 30 Soldaten. Das ×3 bringt 90, das +50 nur 80.
 - **Kleine Armee, falscher Multiplikator:** ×5 bei 2 Soldaten bringt weniger als +20.
 - **Rot ist nicht immer schlecht:** Ein Schießtor bei −10 wird mit dem Maschinengewehr schnell zu +25.
-- **Gier bestraft:** Das bessere Tor liegt hinter einem Sägeblatt.
+- **Gier bestraft:** Das bessere Tor liegt hinter einem Sägeblatt oder einem anderen Hindernis. Es verlangt Geschick, kostet aber keinen, der rechtzeitig wechselt (#135).
 - **Reihenfolge zählt:** Erst addieren, dann multiplizieren lohnt sich mehr als umgekehrt.
 
 ### Schwierigkeitskurve
@@ -414,7 +418,7 @@ Das MVP ist erreicht, wenn 10 Level von Anfang bis Ende spielbar sind und sich e
 
 - [x] Schießtore und Wandertore
 - [ ] Alle 5 Waffen, Panzer und Hubschrauber
-- [ ] Hindernisse
+- [x] Hindernisse
 - [ ] Bonus-Treppe, Münzen und Upgrade-Shop
 - [ ] Level-Generator mit Prüfer
 

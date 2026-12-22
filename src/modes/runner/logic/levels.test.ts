@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS, LEVEL_DATA } from './levels.ts';
 import { RUNNER_CONFIG } from './runner-config.ts';
-import { checkLevel } from './level-check.ts';
-import type { Level } from './level-format.ts';
+import { besideObstacles, checkLevel } from './level-check.ts';
+import { OBSTACLE_GATE_GAP, type Level } from './level-format.ts';
 import { createRandom } from '../../../core/logic/random.ts';
 import { createLevelRun, stepLevel, type LevelRun } from './level-run.ts';
 import { gateOf, gatePlaces } from '../../../core/logic/gate-pairs.ts';
 import { applyGate, hitShootingGate, type Gate, type GateOp } from '../../../core/logic/gates.ts';
 import { armyWidth } from '../../../core/logic/army.ts';
 import { GROUP_MAX_FIGURES, GROUP_MAX_HALF_WIDTH, SHIELD_ENEMY_HP, STANDARD_ENEMY_HP, groupHalfLength, isWaiting } from '../../../core/logic/enemies.ts';
+import { obstacleReach } from '../../../core/logic/obstacles.ts';
 import { MAX_SWING } from './level-generator.ts';
 import { shareAfter, smallMistakes } from './small-mistakes.ts';
 import { WEAPONS } from '../../../core/logic/weapons.ts';
-import { trackCrates, trackEnemies, trackGatePairs, trackLength } from './track.ts';
+import { trackCrates, trackEnemies, trackGatePairs, trackLength, trackObstacles } from './track.ts';
 
 const DT = 1 / 60;
 /** GDD "Eckdaten": Level-Dauer 30–60 Sekunden on the best route, levels 1–3 at most 45. */
@@ -39,6 +40,8 @@ interface PlayResult {
   /** Contact fights with enemy groups and the soldiers lost in them. */
   fights: number;
   fightLosses: number;
+  /** Soldiers lost at obstacles. */
+  obstacleLosses: number;
   /** Army size when the boss fight began (0: never got there). */
   atBoss: number;
   /** Most enemy figures drawn at once. */
@@ -70,7 +73,7 @@ function somethingHappened(level: LevelRun): boolean {
 
 /**
  * Plays a level from its start army, taking gate pair i on side `sides[i]`
- * (−1 left, 1 right). `frame` gives the length of each frame.
+ * (−1 left, 1 right), and dodging obstacles. `frame` gives the length of each frame.
  */
 function play(data: Level, sides: readonly number[], frame: number | (() => number) = DT): PlayResult {
   const level = createLevelRun(data.track, data.startArmy, 'pistol', data.boss, RUNNER_CONFIG);
@@ -83,6 +86,7 @@ function play(data: Level, sides: readonly number[], frame: number | (() => numb
   let longestIdle = 0;
   let fights = 0;
   let fightLosses = 0;
+  let obstacleLosses = 0;
   let atBoss = 0;
   let maxFigures = 0;
   let roomBehind = Infinity;
@@ -93,7 +97,8 @@ function play(data: Level, sides: readonly number[], frame: number | (() => numb
     // Steer towards the side of the next gate pair (or the centre after the last).
     const next = pairs.findIndex((p) => p.distance >= level.army.distance);
     const x = next < 0 ? 0 : sides[next]! * 1.5;
-    stepLevel(level, dt, x);
+    stepLevel(level, dt, () => besideObstacles(level, x));
+    for (const h of level.obstacleHits) obstacleLosses += h.lost;
     fights += level.contacts.length;
     for (const c of level.contacts) fightLosses += c.lost;
     if (level.enteredFinale) atBoss = level.army.count;
@@ -123,6 +128,7 @@ function play(data: Level, sides: readonly number[], frame: number | (() => numb
     longestIdle,
     fights,
     fightLosses,
+    obstacleLosses,
     atBoss,
     maxFigures,
     roomBehind,
@@ -253,7 +259,9 @@ describe('the 20 levels', () => {
       expect(check.beatable).toBe(true);
       expect(check.best!.army).toBe(bestRoute(i).army);
       expect(level.bestArmy, 'best-armies.json is out of date: run `npm run levels`').toBe(check.best!.army);
-      const key = (r: { outcome: string | null; army: number }) => `${r.outcome} ${r.army}`;
+      // While it dodges, the checker's army glides and this one jumps, so a shooting gate may get a few hits more or less.
+      const dodges = trackObstacles(level.track).length > 0;
+      const key = (r: { outcome: string | null; army: number }) => (dodges ? r.outcome : `${r.outcome} ${r.army}`);
       const checked = check.routes.map((r) => [r.sides.map((s) => (s === 'left' ? -1 : 1)).join(), key(r)]);
       expect(Object.fromEntries(checked)).toEqual(Object.fromEntries(RESULTS[i]!.map((r) => [r.sides.join(), key(r)])));
     });
@@ -361,11 +369,45 @@ describe('the 20 levels', () => {
         const from = g.z - Math.max(g.wake, CLEAR_AHEAD);
         if (!isWaiting(g, from - 1e-6) || g.wake >= CLEAR_AHEAD) continue;
         for (const p of trackGatePairs(level.track)) expect(Math.abs(p.distance - g.z)).toBeGreaterThan(half);
+        for (const o of trackObstacles(level.track)) expect(Math.abs(o.z - g.z)).toBeGreaterThan(half + obstacleReach(o).depth / 2);
         for (const other of extent) {
           if (other.g === g || other.g.wake >= CLEAR_AHEAD) continue;
           expect(Math.abs(other.g.z - g.z)).toBeGreaterThan(half + other.half);
         }
       }
+    });
+  });
+
+  it('have obstacles from 11 on, every kind first on its own, none before (#135)', () => {
+    const kinds = LEVELS.map((level) => trackObstacles(level.track).map((o) => o.kind));
+    kinds.slice(0, HAND_BUILT).forEach((list) => expect(list).toEqual([]));
+    expect(kinds.slice(10, 14)).toEqual([['saw', 'saw'], ['hammer', 'hammer'], ['roller', 'roller'], ['abyss', 'abyss']]);
+    for (const list of kinds.slice(14)) {
+      expect(list).toHaveLength(3);
+      expect(new Set(list).size).toBe(3);
+    }
+    expect(new Set(kinds.slice(14).flat()).size).toBe(4);
+  });
+
+  LEVELS.slice(HAND_BUILT).forEach((level, j) => {
+    const i = j + HAND_BUILT;
+    it(`${level.name}: obstacles stand between the second and the last gate and cost nobody who dodges (#135)`, () => {
+      const gates = trackGatePairs(level.track).map((p) => p.distance);
+      const obstacles = trackObstacles(level.track);
+      for (const o of obstacles) {
+        expect(o.z).toBeGreaterThan(gates[1]!);
+        expect(o.z).toBeLessThan(gates.at(-1)!);
+      }
+      // Only an army that loses most of its soldiers in a fight right beside one may touch it: what is left spreads out.
+      for (const r of RESULTS[i]!) if (r.outcome === 'victory') expect(r.obstacleLosses, r.sides.join()).toBe(0);
+      if (i < 14) return;
+      // "Gier bestraft": one is as close to a gate as allowed, on the side of the better one.
+      const greed = obstacles.filter((o) => {
+        const reach = obstacleReach(o);
+        const next = gates.findIndex((g) => g > o.z);
+        return gates[next]! - reach.distance - reach.depth / 2 < OBSTACLE_GATE_GAP + 0.01 && Math.sign(o.x) === bestRoute(i).sides[next];
+      });
+      expect(greed).toHaveLength(1);
     });
   });
 

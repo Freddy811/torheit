@@ -240,24 +240,24 @@ describe('loadLevel', () => {
 });
 
 describe('obstacles (#31)', () => {
-  // Sections of 60: from 11.5 behind the start to 6 before the finale.
+  // Sections of 60 with the gate at 30: from 11.5 behind the start to 6 before the finale, ending 12 before a gate.
   const withObstacles = (...lists: readonly (readonly ObstacleData[])[]): LevelData =>
     valid({ sections: [0, 1, 2].map((i) => section({ obstacles: lists[i] ?? [] })) });
   const problems = (...lists: readonly (readonly unknown[])[]) => validateLevel(withObstacles(...(lists as ObstacleData[][])));
 
   it('are placed on the track with the defaults of their kind', () => {
     const level = loadLevel(
-      withObstacles([], [{ kind: 'saw', at: 10, x: 2.5 }, { kind: 'hammer', at: 20, x: 2.5, width: 1.5, depth: 3, period: 2, phase: 0.5 }]),
+      withObstacles([], [{ kind: 'saw', at: 10, x: 2.5 }, { kind: 'hammer', at: 40, x: 2.5, width: 1.5, depth: 3, period: 2, phase: 0.5 }]),
     );
     expect(trackObstacles(level.track)).toEqual([
       { kind: 'saw', z: 70, x: 2.5, phase: 0, ...OBSTACLE_DEFAULTS.saw },
-      { kind: 'hammer', z: 80, x: 2.5, width: 1.5, depth: 3, travel: 0, period: 2, phase: 0.5 },
+      { kind: 'hammer', z: 100, x: 2.5, width: 1.5, depth: 3, travel: 0, period: 2, phase: 0.5 },
     ]);
   });
 
   it('every kind fits with its default size, on both sides', () => {
     for (const kind of ['saw', 'hammer', 'abyss', 'roller'] as const) {
-      for (const x of [-2.5, 2.5]) expect(problems([], [{ kind, at: 30, x }])).toEqual([]);
+      for (const x of [-2.5, 2.5]) expect(problems([], [{ kind, at: 45, x }])).toEqual([]);
     }
   });
 
@@ -277,19 +277,34 @@ describe('obstacles (#31)', () => {
   });
 
   it('must leave room for the widest army, movement included', () => {
-    expect(problems([], [{ kind: 'abyss', at: 30, x: 0, width: 1 }])[0]).toMatch(/must leave 4.92 free on one side/);
-    expect(problems([], [{ kind: 'saw', at: 30, x: 2.5, width: 1, travel: 0.5 }])).toEqual([]);
-    expect(problems([], [{ kind: 'saw', at: 30, x: 2.2, travel: 0.7 }])[0]).toMatch(/must leave/);
-    expect(problems([], [{ kind: 'abyss', at: 30, x: 3 }])[0]).toMatch(/must stay on the track/);
+    expect(problems([], [{ kind: 'abyss', at: 45, x: 0, width: 1 }])[0]).toMatch(/must leave 4.92 free on one side/);
+    expect(problems([], [{ kind: 'saw', at: 45, x: 2.5, width: 1, travel: 0.5 }])).toEqual([]);
+    expect(problems([], [{ kind: 'saw', at: 45, x: 2.2, travel: 0.7 }])[0]).toMatch(/must leave/);
+    expect(problems([], [{ kind: 'abyss', at: 45, x: 3 }])[0]).toMatch(/must stay on the track/);
   });
 
   it('must leave time to change sides', () => {
     const left = { kind: 'abyss', x: -2.5 } as const;
     const right = { kind: 'abyss', x: 2.5 } as const;
-    expect(problems([], [{ ...left, at: 20 }, { ...right, at: 35 }])[0]).toMatch(/obstacles\[1\] must be at least .* behind sections\[1\]\.obstacles\[0\]/);
-    expect(problems([], [{ ...left, at: 20 }, { ...left, at: 35 }])).toEqual([]);
-    expect(problems([], [{ ...left, at: 20 }, { ...right, at: 45 }])).toEqual([]);
+    expect(problems([], [{ ...left, at: 35 }, { ...right, at: 50 }])[0]).toMatch(/obstacles\[1\] must be at least .* behind sections\[1\]\.obstacles\[0\]/);
+    expect(problems([], [{ ...left, at: 35 }, { ...left, at: 50 }])).toEqual([]);
+    expect(problems([], [{ ...left, at: 15 }, { ...right, at: 40 }])).toEqual([]);
     expect(problems([], [{ ...left, at: 50 }], [{ ...right, at: 5 }])[0]).toMatch(/sections\[2\]/); // across sections
+  });
+
+  it('must end 12 before the next gate, movement included, so both gates can be reached without a loss (#135)', () => {
+    const at = (kind: string, at: number) => problems([], [{ kind, at, x: 2.5 }]);
+    // Half the depth, for the roller its way as well.
+    for (const [kind, end] of [['saw', 0.15], ['hammer', 0.9], ['abyss', 2], ['roller', 2.5]] as const) {
+      expect(at(kind, 18 - end), kind).toEqual([]);
+      expect(at(kind, 19 - end), kind).toEqual(['sections[1].obstacles[0] must end at least 12 before the next gate, got 11']);
+    }
+    // Under the gate line itself, before a gate in the next section, and behind the last one.
+    expect(at('abyss', 30)[0]).toMatch(/before the next gate/);
+    const early = section({ gates: { at: 5, left: { op: 'add', value: 1 }, right: { op: 'add', value: 1 } } });
+    const saw = section({ obstacles: [{ kind: 'saw', at: 55, x: 2.5 }] });
+    expect(validateLevel(valid({ sections: [section(), saw, early] }))[0]).toMatch(/before the next gate, got 9.85/);
+    expect(problems([], [], [{ kind: 'saw', at: 45, x: 2.5 }])).toEqual([]);
   });
 
   it('must not reach the army at the start or in the boss fight', () => {

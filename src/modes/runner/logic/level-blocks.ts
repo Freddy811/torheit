@@ -10,12 +10,16 @@
  *
  * To add something new to generated levels: give a new gate pattern to
  * `GATE_BLOCKS` or a new arrangement to `TARGET_BLOCKS`. A new kind of thing
- * on the track (obstacles, vehicles …) also needs its own `TargetPart`.
+ * on the track (vehicles …) also needs its own `TargetPart`.
+ *
+ * Obstacles (`OBSTACLE_BLOCKS`, #135) come on top of the targets: every army
+ * can dodge them, so the hordes behind them stay as big as without.
  *
  * Pure logic: no DOM, no Three.js.
  */
 
 import type { CountGate, ShootingGate } from '../../../core/logic/gates.ts';
+import type { ObstacleKind } from '../../../core/logic/obstacles.ts';
 import type { WeaponId } from '../../../core/logic/weapons.ts';
 import { add, div, mul, sub } from './level-plan.ts';
 
@@ -244,6 +248,28 @@ export const TARGET_BLOCKS: readonly TargetBlock[] = [
     parts: [{ kind: 'charge', meet: 13 }],
   },
 ];
+
+export interface ObstacleBlock {
+  readonly kind: ObstacleKind;
+  /** The level that introduces it. */
+  readonly from: number;
+  /** How far its middle is from the middle of the bridge; as in `?obstacles`. */
+  readonly x: number;
+}
+
+/** From the cheapest to the most expensive hit, each new in a level of its own. */
+export const OBSTACLE_BLOCKS: readonly ObstacleBlock[] = [
+  { kind: 'saw', from: 11, x: 2.5 },
+  { kind: 'hammer', from: 12, x: 2.6 },
+  { kind: 'roller', from: 13, x: 2.5 },
+  { kind: 'abyss', from: 14, x: 2.5 },
+];
+
+/** The obstacles level `number` may use: only the new one while they are introduced, then all. */
+export function obstaclesFor(number: number): readonly ObstacleBlock[] {
+  const fresh = OBSTACLE_BLOCKS.filter((b) => b.from === number);
+  return fresh.length > 0 ? fresh : OBSTACLE_BLOCKS.filter((b) => b.from < number);
+}
 
 /** The weapon a weapon crate holds. More weapons come with #26. */
 export const CRATE_WEAPON: WeaponId = 'machineGun';

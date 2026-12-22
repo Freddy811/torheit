@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { hammerLift } from '../../../core/logic/obstacles.ts';
 import { createRandom, mixSeed } from '../../../core/logic/random.ts';
-import { GATE_BLOCKS, TARGET_BLOCKS, blocksFor, round2 } from './level-blocks.ts';
+import { GATE_BLOCKS, TARGET_BLOCKS, blocksFor, obstaclesFor, round2 } from './level-blocks.ts';
 import { checkLevel } from './level-check.ts';
 import { loadLevel, validateLevel } from './level-format.ts';
 import { MAX_SWING, attemptLevel, difficulty, generateLevel } from './level-generator.ts';
+import { RUN_SPEED } from './runner-config.ts';
 import { worstSmallMistake } from './small-mistakes.ts';
+import { trackObstacles } from './track.ts';
 
 describe('the random numbers', () => {
   it('are the same for the same seed', () => {
@@ -24,14 +27,14 @@ describe('the random numbers', () => {
 });
 
 /** Needs only a few attempts, so the tests stay quick. */
-const SEED = 6;
+const SEED = 32;
 
 describe('generateLevel', () => {
   const level = generateLevel(12, SEED);
 
   it('makes the same level from the same number and seed, and another one from another seed', () => {
     expect(attemptLevel(12, SEED, level.attempt)).toEqual(level);
-    expect(generateLevel(12, 5).data).not.toEqual(level.data);
+    expect(generateLevel(12, 19).data).not.toEqual(level.data);
   }, 60_000);
 
   it('throws away attempts that do not pass and takes the first one that does', () => {
@@ -48,6 +51,15 @@ describe('generateLevel', () => {
       expect(check.wins).toBeGreaterThanOrEqual(minWins);
       expect(check.wins).toBeLessThanOrEqual(maxWins);
       expect(check.best!.sides).toEqual(level.route);
+    }
+  });
+
+  it('places the obstacles of the level, the hammer so that it strikes as the army is below it (#135)', () => {
+    const obstacles = trackObstacles(loadLevel(level.data).track);
+    expect(obstacles.map((o) => o.kind)).toEqual(['hammer', 'hammer']);
+    for (const o of obstacles) {
+      expect(hammerLift(o, o.z / RUN_SPEED + 0.01)).toBe(0);
+      expect(hammerLift(o, o.z / RUN_SPEED - 0.05)).toBeGreaterThan(0);
     }
   });
 
@@ -78,6 +90,7 @@ describe('the difficulty', () => {
       expect(b.fightLoss).toBeGreaterThanOrEqual(a.fightLoss);
       expect(b.pressure).toBeGreaterThanOrEqual(a.pressure);
       expect(b.maxWins).toBeLessThanOrEqual(a.maxWins);
+      expect(b.obstacles).toBeGreaterThanOrEqual(a.obstacles);
     }
   });
 });
@@ -105,6 +118,12 @@ describe('the blocks', () => {
       for (const gate of [gates.good, gates.bad]) if (gate.op === 'shoot') expect(gate.value, name).toBeLessThan(0);
       if (role === 'shoot') expect([gates.good.op, gates.bad.op], name).toContain('shoot');
     }
+  });
+
+  it('bring one new obstacle per level from 11 to 14, then all of them (#135)', () => {
+    const kinds = (number: number) => obstaclesFor(number).map((b) => b.kind);
+    expect([10, 11, 12, 13, 14].map(kinds)).toEqual([[], ['saw'], ['hammer'], ['roller'], ['abyss']]);
+    for (const n of [15, 20, 40]) expect(kinds(n)).toEqual(['saw', 'hammer', 'roller', 'abyss']);
   });
 
   it('use numbers that are quick to read', () => {

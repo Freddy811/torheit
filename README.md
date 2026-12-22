@@ -4,7 +4,7 @@ Torheit ist das Spiel, das die Fake-Ads versprechen: Du führst eine wachsende S
 
 Das vollständige Konzept steht im [Game Design Document](docs/GDD.md).
 
-**Status:** Phase 1 ist fertig: 10 handgebaute Level mit Rechen-Toren, Waffenkisten, Gegnerhorden und Boss. Phase 2 (Spieltiefe) läuft: Dazu kommen Level 11–20 aus dem Level-Generator mit Schießtoren.
+**Status:** Phase 1 ist fertig: 10 handgebaute Level mit Rechen-Toren, Waffenkisten, Gegnerhorden und Boss. Phase 2 (Spieltiefe) läuft: Dazu kommen Level 11–20 aus dem Level-Generator mit Schießtoren und Hindernissen.
 
 ## Spielen
 
@@ -31,7 +31,7 @@ Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Star
 | 2 | klein (bis 30) | Abgrund links | Walze rechts |
 | 3 | groß (über 500) | Sägeblatt links | Hammer rechts |
 | 4 | groß | Abgrund links | Walze rechts |
-| 5 | groß | Abgrund rechts, direkt vor dem besseren Tor (×2) | |
+| 5 | groß | Abgrund rechts, 12 Einheiten vor dem besseren Tor (×2): Wer danach gleich nach rechts wechselt, verliert niemanden | |
 
 `?weapons` spielt ein Testlevel, in dem jede Waffe einmal vorkommt, über Waffentore (violett, mit Symbol und Name der Waffe) und Kisten, etwa 35 Sekunden lang: <https://freddy811.github.io/torheit/?weapons>. Jeder Weg gewinnt. Mit `?weapons&weapon=rocket` beginnt es mit dem Raketenwerfer statt der Pistole. Der Spielstand bleibt unberührt.
 
@@ -78,7 +78,7 @@ Voraussetzung: Node.js 22 oder neuer (die CI nutzt die Version aus `.nvmrc`).
 | `npm run preview` | Den Build lokal ansehen |
 | `npm test` | Unit-Tests (Vitest) einmal ausführen; `npm run test:watch` im Watch-Modus |
 | `npm run typecheck` | TypeScript prüfen |
-| `npm run levels` | Level 11–20 und den Maßstab der Bonus-Treppe neu erzeugen (siehe unten), dauert etwa 3 bis 4 Minuten |
+| `npm run levels` | Level 11–20 und den Maßstab der Bonus-Treppe neu erzeugen (siehe unten), dauert etwa 10 Minuten |
 
 ### Aufbau von `src/`
 

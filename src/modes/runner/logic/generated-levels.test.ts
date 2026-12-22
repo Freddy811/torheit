@@ -10,7 +10,7 @@ const COUNT = 10;
 /** `npm run levels`: search the levels anew and write the files instead of comparing with them. */
 const WRITE = import.meta.env.MODE === 'levels';
 
-it('generated-levels.json is what the generator makes, and every level passes its checks', { timeout: WRITE ? 600_000 : 30_000 }, async () => {
+it('generated-levels.json is what the generator makes, and every level passes its checks', { timeout: WRITE ? 1_200_000 : 30_000 }, async () => {
   const levels: StoredLevel[] = [];
   for (let i = 0; i < COUNT; i++) {
     const number = FIRST_GENERATED_LEVEL + i;
