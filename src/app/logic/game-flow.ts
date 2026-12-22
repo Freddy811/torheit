@@ -32,7 +32,10 @@
  * of it goes through `closeShop`, after which the caller builds the level anew,
  * so they count from the next level start on.
  *
- * Progress (the level to play next, the coins, the upgrades) goes through a small
+ * Defeats are counted per level until it is won (#40): from the third on the
+ * hordes get smaller there (defeat-help.ts). Leaving for the menu is no defeat.
+ *
+ * Progress (the level to play next, the coins, the upgrades, the defeats) goes through a small
  * `ProgressStore` (save.ts), which puts it into localStorage.
  *
  * Pure logic: no DOM, no Three.js. Transitions that do not apply in the
@@ -41,6 +44,7 @@
 
 import { levelCoins } from '../../core/logic/coins.ts';
 import { buyStep, upgradeEffects, type UpgradeId, type UpgradeSteps } from '../../core/logic/upgrades.ts';
+import { addDefeat, clearDefeats, type DefeatCounts } from './defeat-help.ts';
 import type { ProgressStore } from './save.ts';
 
 export type Phase = 'menu' | 'confirmReset' | 'start' | 'run' | 'finale' | 'stairs' | 'paused' | 'result' | 'shop';
@@ -75,6 +79,8 @@ export interface GameFlow {
   upgrades: UpgradeSteps;
   /** Coin bonus in percent, from the upgrades. */
   coinBonus: number;
+  /** Defeats per level since its last victory, this one included. */
+  defeats: DefeatCounts;
   /** Seconds the ended level has been settled on screen. */
   settled: number;
   /** Phase to return to from `paused`. */
@@ -109,6 +115,7 @@ export function createGameFlow(levelCount: number, store: ProgressStore, startAr
     coinsWon: 0,
     upgrades: saved.upgrades,
     coinBonus: upgradeEffects(saved.upgrades).coinBonus,
+    defeats: saved.defeats,
     settled: 0,
     resumePhase: 'run',
     shopFrom: 'menu',
@@ -139,7 +146,8 @@ export function enterFinale(flow: GameFlow): boolean {
  * The logic decided the level (boss down, or army at 0). The phase stays
  * until the screen has caught up (`updateFlow`). A victory pays its coins and
  * saves them with the next level right away, so that a reload or leaving for the
- * menu during the last effects or on the stairs keeps both.
+ * menu during the last effects or on the stairs keeps both. A defeat is counted
+ * and saved right away, too.
  * `multiplier`: the step of the bonus stairs `armyLeft` is enough for; the mode
  * knows the rule.
  */
@@ -152,8 +160,12 @@ export function endLevel(flow: GameFlow, outcome: Outcome, armyLeft: number, mul
   if (outcome === 'victory') {
     flow.coinsWon = levelCoins(flow.level, flow.multiplier, flow.coinBonus);
     flow.coins += flow.coinsWon;
-    flow.store.save({ level: flow.level + 1, coins: flow.coins }); // past the last level: all done (createGameFlow)
+    flow.defeats = clearDefeats(flow.defeats, flow.level);
+    flow.store.save({ level: flow.level + 1, coins: flow.coins, defeats: flow.defeats }); // past the last level: all done (createGameFlow)
     flow.hasProgress = true;
+  } else {
+    flow.defeats = addDefeat(flow.defeats, flow.level);
+    flow.store.save({ defeats: flow.defeats });
   }
   return true;
 }
@@ -224,7 +236,7 @@ export function cancelReset(flow: GameFlow): boolean {
   return true;
 }
 
-/** confirmReset → menu: deletes the whole saved progress, coins and upgrades too, back to the first level. */
+/** confirmReset → menu: deletes the whole saved progress, coins, upgrades and defeats too, back to the first level. */
 export function resetProgress(flow: GameFlow): boolean {
   if (flow.phase !== 'confirmReset') return false;
   flow.store.clear();
@@ -233,6 +245,7 @@ export function resetProgress(flow: GameFlow): boolean {
   flow.coins = 0;
   flow.upgrades = {};
   flow.coinBonus = 0;
+  flow.defeats = {};
   flow.phase = 'menu';
   return true;
 }

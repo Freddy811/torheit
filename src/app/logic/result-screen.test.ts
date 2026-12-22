@@ -16,6 +16,7 @@ import {
   createContinueGate,
   defeatQuip,
   formatCount,
+  helpLine,
   resultContent,
   stepContinueGate,
   victoryQuip,
@@ -35,6 +36,18 @@ function ended(outcome: Outcome, armyLeft: number, level = 0): GameFlow {
 }
 
 describe('resultContent', () => {
+  it('tells about the help from the third defeat in a level on, instead of the quip', () => {
+    const quips = [2, 3, 6].map((defeats) => {
+      const flow = createGameFlow(10, memoryProgressStore({ level: 4, defeats: { 4: defeats - 1 } }));
+      startLevel(flow);
+      endLevel(flow, 'defeat', 0);
+      updateFlow(flow, 1, true);
+      return resultContent(flow)!.quip;
+    });
+    expect(quips).toEqual([defeatQuip(4), helpLine(5), helpLine(20)]);
+    expect(helpLine(5)).toBe('Die Horden werden müde: 5\u00a0% kleiner.');
+  });
+
   it('is null outside the result phase', () => {
     const flow = createGameFlow(3, memoryProgressStore());
     expect(resultContent(flow)).toBeNull();

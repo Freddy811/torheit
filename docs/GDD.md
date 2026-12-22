@@ -286,7 +286,12 @@ Zu den Gegnergruppen gilt (#98):
 - Die Hordengrößen richten sich nach der Armee auf dem besten Weg. Wer ein Tor, eine Kiste oder eine Waffe ändert, muss alle Horden dahinter nachziehen.
 - Ein Kampf geht bei jeder Bildrate gleich aus.
 
-Nach drei Niederlagen im selben Level senkt das Spiel die Boss-HP leicht, damit niemand festhängt.
+Damit niemand festhängt, hilft das Spiel nach drei Niederlagen im selben Level (#40):
+
+- Nach der dritten Niederlage sind alle Horden in diesem Level 5 % kleiner, mit jeder weiteren Niederlage 5 Prozentpunkte mehr, höchstens 20 %. Vorher ändert sich nichts.
+- Statt des Spruchs steht dann auf dem Niederlagen-Bildschirm, um wie viel die Horden kleiner werden.
+- Gezählt wird pro Level und über einen Neustart hinweg. Ein Sieg setzt den Zähler des Levels zurück. Ein Abbruch ins Hauptmenü zählt nicht als Niederlage.
+- Münzen und Bonus-Treppe bleiben gleich. Auch der Maßstab der Treppe ist weiter die Restarmee auf dem besten Weg ohne Hilfe.
 
 ## Meta-Progression und Ökonomie
 
@@ -422,4 +427,5 @@ Zweiter Spielmodus mit fester Kanone und anstürmenden Gegnern. Beschrieben im e
 - **Fahrzeuge:** Tore vervielfachen sie nicht, sonst wären es nach wenigen Toren Dutzende. Soldaten fallen zuerst, sonst wäre ein Panzer meist nach dem ersten Nahkampf weg (#29).
 - **Upgrades:** Hohe Preise, weil das Spiel nicht leichter werden soll. Schaden +10 % statt +1, weil +1 die Pistole verdoppelt und dem Raketenwerfer fast nichts bringt (#36).
 - **Shop:** Auch nach einer Niederlage und im Hauptmenü, nicht nur nach einem Sieg. Wer festhängt, braucht ein Upgrade am ehesten (#37).
-- **Fortschritt zurücksetzen:** Löscht immer den ganzen Speicherstand, auch Münzen und Upgrades (#101, #35).
+- **Fortschritt zurücksetzen:** Löscht immer den ganzen Speicherstand, auch Münzen, Upgrades und gezählte Niederlagen (#101, #35, #40).
+- **Hilfe nach Niederlagen:** Kleinere Horden statt weniger Boss-HP. Die meisten falschen Wege enden vor dem Boss, deshalb halfen selbst 99 % weniger Boss-HP kaum, 5 % kleinere Horden dagegen deutlich (#40).
