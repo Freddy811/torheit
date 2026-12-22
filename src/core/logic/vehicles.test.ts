@@ -148,8 +148,16 @@ describe('shots of the vehicles', () => {
 
   it('gets the boost from the shop', () => {
     const field = { crates: [crate(10, 10000)], enemies: [] };
-    shoot(armyOf(0, 'tank'), field, 10, { damage: 50, fireRate: 100 });
+    shoot(armyOf(0, 'tank'), field, 10, { damage: 50, fireRate: 100, range: 0 });
     expect(field.crates[0]!.hp).toBe(10000 - 10 * 90);
+  });
+
+  it('gets more range from a crate (#27)', () => {
+    const far = () => ({ crates: [crate(35, 1000)], enemies: [] });
+    for (const kind of ['tank', 'helicopter'] as const) {
+      expect(shoot(armyOf(0, kind), far(), 4), kind).toEqual([]);
+      expect(shoot(armyOf(0, kind), far(), 4, { damage: 0, fireRate: 0, range: 20 }).length, kind).toBeGreaterThan(0);
+    }
   });
 
   it('a vehicle from a crate joins the army, whoever bursts it', () => {

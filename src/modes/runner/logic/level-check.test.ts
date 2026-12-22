@@ -215,8 +215,8 @@ describe('checkLevel: obstacles (#31)', () => {
 describe('checkLevel with upgrades (#36)', () => {
   it('takes the boost into account', () => {
     expect(checkLevel(makeLevel(305, SUMS)).beatable).toBe(false);
-    expect(checkLevel(makeLevel(305, SUMS), { boost: { damage: 10, fireRate: 0 } }).beatable).toBe(true);
-    expect(checkLevel(makeLevel(305, SUMS), { boost: { damage: 0, fireRate: 5 } }).beatable).toBe(true);
+    expect(checkLevel(makeLevel(305, SUMS), { boost: { damage: 10, fireRate: 0, range: 0 } }).beatable).toBe(true);
+    expect(checkLevel(makeLevel(305, SUMS), { boost: { damage: 0, fireRate: 5, range: 0 } }).beatable).toBe(true);
   });
 
   it('every start weapon can win every level with a weapon crate, a stronger one on more routes (#154)', () => {

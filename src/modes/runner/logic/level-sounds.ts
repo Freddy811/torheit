@@ -22,7 +22,7 @@ import type { LevelRun } from './level-run.ts';
 
 /** An obstacle takes soldiers in every frame; their fall is heard at most this often (seconds). */
 const LOSS_PAUSE = 0.15;
-/** The new weapon is heard this long after its crate bursts. */
+/** The new weapon or upgrade is heard this long after its crate bursts. */
 const AFTER_BURST = 0.12;
 
 export interface LevelSounds {
@@ -59,7 +59,8 @@ export function levelCues(
     if (target.kind !== 'crate' || !destroyed) continue;
     const delay = flightTime(by ?? weapon, z - army.distance);
     cues.push({ sound: 'crate', delay });
-    if (level.field.crates[target.index]!.crate.content.kind === 'weapon') cues.push({ sound: 'weapon', delay: delay + AFTER_BURST });
+    const { kind } = level.field.crates[target.index]!.crate.content;
+    if (kind === 'weapon' || kind === 'boost') cues.push({ sound: 'weapon', delay: delay + AFTER_BURST });
   }
 
   sounds.lossWait -= dt;

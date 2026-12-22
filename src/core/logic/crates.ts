@@ -13,13 +13,15 @@ import type { Army } from './army.ts';
 import { armyHits, type TrackRect } from './collision.ts';
 import { hpLeft } from './hp.ts';
 import { VEHICLES, type VehicleKind } from './vehicles.ts';
-import type { WeaponBoost, WeaponId } from './weapons.ts';
+import type { BoostKind, WeaponBoost, WeaponId } from './weapons.ts';
 
 /** What a crate releases when it bursts. */
 export type CrateContent =
   | { readonly kind: 'weapon'; readonly weapon: WeaponId }
   | { readonly kind: 'soldiers'; readonly amount: number }
-  | { readonly kind: 'vehicle'; readonly vehicle: VehicleKind };
+  | { readonly kind: 'vehicle'; readonly vehicle: VehicleKind }
+  /** An upgrade until the end of the level (#27), `CRATE_BOOSTS` says how much. */
+  | { readonly kind: 'boost'; readonly boost: BoostKind };
 
 /** A crate as placed in a track section (level data). */
 export interface Crate {
@@ -47,7 +49,7 @@ export interface CrateState {
   /** HP left, never below 0. */
   readonly hp: number;
   readonly status: CrateStatus;
-  /** What the army got instead of the weapon in this burst crate, as its own was at least as strong (#154). */
+  /** What the army's weapons got from this burst crate: its upgrade (#27), or instead of a weapon no stronger than the army's own (#154). */
   readonly boost?: WeaponBoost;
 }
 
@@ -109,6 +111,7 @@ export function hitCrate(state: CrateState, damage: number, army: CrateArmy): Cr
 export function crateBonus(content: CrateContent): number {
   switch (content.kind) {
     case 'weapon':
+    case 'boost':
       return 0;
     case 'soldiers':
       return content.amount;
@@ -117,7 +120,7 @@ export function crateBonus(content: CrateContent): number {
   }
 }
 
-/** Applies a crate's content to the army's number. Weapon and vehicle themselves join in `stepShooting` (`findWeapon`, `addVehicle`). */
+/** Applies a crate's content to the army's number. Weapon, upgrade and vehicle themselves join in `stepShooting` (`findWeapon`, `addBoost`, `addVehicle`). */
 export function applyCrateContent(army: CrateArmy, content: CrateContent): CrateArmy {
   return { ...army, count: army.count + crateBonus(content) };
 }

@@ -93,7 +93,7 @@ export function upgradeEffects(steps: UpgradeSteps): UpgradeEffects {
   return {
     extraSoldiers: total('startArmy'),
     startWeapon: WEAPON_IDS[total('startWeapon')] ?? STARTING_WEAPON,
-    boost: { damage: total('damage'), fireRate: total('fireRate') },
+    boost: { damage: total('damage'), fireRate: total('fireRate'), range: 0 },
     coinBonus: total('coinBonus'),
   };
 }

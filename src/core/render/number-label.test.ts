@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { stubCanvas } from './canvas-stub.ts';
-import { WEAPON_ICONS } from './weapon-icons.ts';
+import { ICONS, WEAPON_ICONS } from './weapon-icons.ts';
 import { MAX_LABEL_SHARE, NumberLabels, fitHeight } from './number-label.ts';
 
 const outlines = stubCanvas();
@@ -68,8 +68,8 @@ describe('number labels fit the picture', () => {
     }
   });
 
-  it('draws every weapon symbol twice as wide as high (#28)', () => {
-    for (const icon of Object.values(WEAPON_ICONS)) {
+  it('draws every symbol twice as wide as high (#28)', () => {
+    for (const icon of Object.values(ICONS)) {
       const { height, width } = shown(icon, 40, 1);
       expect(width).toBeCloseTo(2 * height);
     }

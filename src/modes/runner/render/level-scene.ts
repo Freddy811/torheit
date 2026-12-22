@@ -1,5 +1,6 @@
 import { crateBonus } from '../../../core/logic/crates.ts';
 import * as THREE from 'three';
+import { BOOST_LABELS } from '../../../core/render/weapon-icons.ts';
 import { armyWidth } from '../../../core/logic/army.ts';
 import type { EdgeSqueeze } from '../../../core/logic/edge-squeeze.ts';
 import { GROUP_MAX_HALF_WIDTH, groupHalfLength, isWaiting } from '../../../core/logic/enemies.ts';
@@ -9,7 +10,7 @@ import { trackCrates, trackEnemies, trackObstacles } from '../logic/track.ts';
 import type { LevelRun } from '../logic/level-run.ts';
 import type { Shooter } from '../../../core/logic/sound-cues.ts';
 import { VEHICLES, VEHICLE_KINDS, type VehicleKind } from '../../../core/logic/vehicles.ts';
-import { WEAPONS, groupLine, type WeaponBoost, type WeaponId } from '../../../core/logic/weapons.ts';
+import { BOOST_KINDS, WEAPONS, groupLine, type WeaponBoost, type WeaponId } from '../../../core/logic/weapons.ts';
 import { ARMY_FORMATION, FORMATION_SPACING } from '../../../core/render/army-view.ts';
 import { BossView } from './boss-view.ts';
 import { CratesView } from '../../../core/render/crates-view.ts';
@@ -27,7 +28,7 @@ import { Track } from './track.ts';
 const LOSS_EFFECT_TIME = 1.1;
 /** The "−N" of an obstacle that keeps taking soldiers waits here (share of its time) until it is done. */
 const LOSS_EFFECT_HOLD = 0.2;
-/** How long the boost for a weapon the army has no use for stays up (#154): two lines to read. */
+/** How long an upgrade from a crate (#27), also one instead of a weapon (#154), stays up: two lines to read. */
 const BOOST_EFFECT_TIME = 1.6;
 /** An army this close (track units) to an obstacle runs in plain formation, see `nearObstacle`. */
 const OBSTACLE_NEAR = 4;
@@ -78,8 +79,9 @@ export class LevelScene {
   /** "−N" of the last boss strike or obstacle and how long it has been up. */
   private lossText = '';
   private lossSince = Infinity;
-  /** Fire rate the army just got instead of a weapon, and how long that has been up. */
+  /** The upgrade the army just got, how much and of what, and how long that has been up. */
   private boostText = '';
+  private boostName = '';
   private boostSince = Infinity;
   /** Crates whose boost has been shown. */
   private readonly boostsShown = new Set<number>();
@@ -284,7 +286,7 @@ export class LevelScene {
       // Higher than a "−N", so both can be read.
       const y = 3.5 + (this.boostSince / BOOST_EFFECT_TIME) * 0.6;
       this.labels.add(this.boostText, army.x, y * labelScale, -army.distance, 0.6 * labelScale);
-      this.labels.add('FEUERRATE', army.x, (y - 0.45) * labelScale, -army.distance, 0.34 * labelScale);
+      this.labels.add(this.boostName, army.x, (y - 0.45) * labelScale, -army.distance, 0.34 * labelScale);
     }
     this.boostSince += dt;
     const playingOut = this.enemyView.armyContactPending() + this.bossView.armyStrikePending() > 0;
@@ -292,9 +294,11 @@ export class LevelScene {
     this.shots.update(dt, this.shownWeapon, this.shownSoldiers(), army.x, -army.distance, squeeze);
   }
 
-  /** What the army got instead of a weapon rises above it. */
+  /** An upgrade the army got rises above it. */
   private showBoost(boost: WeaponBoost): void {
-    this.boostText = `+${boost.fireRate} %`;
+    const kind = BOOST_KINDS.find((k) => boost[k] > 0) ?? 'fireRate';
+    this.boostText = `+${boost[kind]} %`;
+    this.boostName = BOOST_LABELS[kind];
     this.boostSince = 0;
   }
 

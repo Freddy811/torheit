@@ -12,7 +12,7 @@
  */
 
 import { VEHICLES, type Gun, type Vehicle } from './vehicles.ts';
-import { boostedGun, fireAt, selectTarget, type Armament, type Battlefield, type HitEvent, type ShootingArmy, type TargetRef } from './weapons.ts';
+import { boostedGun, boostedRange, fireAt, selectTarget, type Armament, type Battlefield, type HitEvent, type ShootingArmy, type TargetRef, type WeaponBoost } from './weapons.ts';
 
 /** Loads `vehicle` for `dt` seconds and returns how many shots it has ready. */
 export function loadGun(vehicle: Vehicle, armament: Armament, dt: number): number {
@@ -39,7 +39,7 @@ export function stepVehicleShooting(armament: Armament, army: ShootingArmy, fiel
     let gun: Gun | null = null;
     let left = ready;
     while (left > 0) {
-      const target = vehicleTarget(vehicle, army, field);
+      const target = vehicleTarget(vehicle, armament.boost, army, field);
       if (!target) break;
       gun ??= boostedGun(VEHICLES[vehicle.kind].gun, armament.boost);
       const first = events.length;
@@ -50,8 +50,8 @@ export function stepVehicleShooting(armament: Armament, army: ShootingArmy, fiel
   }
 }
 
-function vehicleTarget({ kind }: Vehicle, army: ShootingArmy, field: Battlefield): TargetRef | null {
-  const { range } = VEHICLES[kind].gun;
+function vehicleTarget({ kind }: Vehicle, boost: WeaponBoost, army: ShootingArmy, field: Battlefield): TargetRef | null {
+  const range = boostedRange(VEHICLES[kind].gun, boost);
   return kind === 'tank' ? selectTarget(field, army.distance, range, army.x) : nearestCrate(field, army.distance, range);
 }
 

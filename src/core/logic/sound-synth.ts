@@ -117,7 +117,7 @@ const RECIPES = {
     const second = glide(175, 98, 0.12);
     return (t) => low(t < 0.17 ? saw(first(t)) * Math.min(1, (0.17 - t) / 0.02) : saw(second(t - 0.17)) * decay(t - 0.17, 0.16));
   }),
-  /** A new weapon or a higher fire rate. */
+  /** A new weapon or an upgrade for it. */
   weapon: recipe(0.6, () => (t) => {
     let sum = 0;
     POWER_UP.forEach((hz, i) => {

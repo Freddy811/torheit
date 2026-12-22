@@ -1,17 +1,18 @@
 import * as THREE from 'three';
 import { bounceLoss, type Crate, type CrateContent, type CrateState } from '../logic/crates.ts';
-import { WEAPONS } from '../logic/weapons.ts';
+import { CRATE_BOOSTS, WEAPONS, type BoostKind } from '../logic/weapons.ts';
 import { ImpactDelay } from './impact-delay.ts';
 import { colored, merge } from './instances.ts';
 import type { NumberLabels } from './number-label.ts';
 import { createVehicleIcon } from './vehicle-models.ts';
-import { ICONS, VEHICLE_LABELS, createWeaponModel, type IconId } from './weapon-icons.ts';
+import { ICONS, VEHICLE_LABELS, createIconModel, type IconId } from './weapon-icons.ts';
 
 /**
  * Weapon crates (GDD "Mechaniken > Waffenkisten", "Look & Feel"): a low-poly
  * wooden crate with its HP number above it and its content floating on top
  * (a model of the weapon or vehicle, with its symbol and name on the crate's
- * front, or a blue soldier with "+N").
+ * front, or a blue soldier with "+N"). A crate with an upgrade (#27) is painted in
+ * the colour of its kind, with symbol and "+15 %" on the front.
  *
  * What is shown follows the visible shots, not the logic: hits are reported
  * with the tracers' flight time (`hit`), the HP number counts down as they
@@ -20,9 +21,9 @@ import { ICONS, VEHICLE_LABELS, createWeaponModel, type IconId } from './weapon-
  * rises for the soldiers lost.
  *
  * Draw calls: crate bodies, the models of each weapon and vehicle, soldier icons and
- * splinters are one InstancedMesh each (a mesh with nothing to show is hidden);
- * the numbers go into the shared `NumberLabels` batch. At most 3 plus the
- * different weapons and vehicles in crates in sight, however many crates.
+ * splinters are one InstancedMesh each, the painted crates another (a mesh with nothing to show is hidden);
+ * the numbers go into the shared `NumberLabels` batch. At most 4 plus the
+ * different weapons, vehicles and upgrades in crates in sight, however many crates.
  *
  * Coordinates: the logic runs along +distance, the scene towards −z.
  */
@@ -45,28 +46,35 @@ const BEHIND_CULL = 6;
 const WOOD = new THREE.Color('#d29a4e');
 const WOOD_DARK = new THREE.Color('#8a5523');
 const SOLDIER = new THREE.Color('#2f6bff');
+/** The painted crates: none of the colours of the gates (blue, red, violet). */
+const PAINT: Readonly<Record<BoostKind, THREE.Color>> = {
+  fireRate: new THREE.Color('#ffc61a'),
+  damage: new THREE.Color('#ff7a1a'),
+  range: new THREE.Color('#12c4b4'),
+};
+/** Painted boards and beams, multiplied with the paint. Above 1: the front is in the shade, and orange would look like wood there. */
+const PAINTED = new THREE.Color().setScalar(1.6);
+const PAINTED_DARK = new THREE.Color().setScalar(0.75);
 
 /** Shown state per crate. */
 const STANDING = 0;
 const BURST = 1;
 const BOUNCED = 2;
 
-/** Unit crate standing on y = 0: light boards inside a dark frame of 12 beams. */
-function createCrateGeometry(): THREE.BufferGeometry {
-  const parts = [colored(new THREE.BoxGeometry(0.9, 0.9, 0.9).translate(0, 0.5, 0), WOOD)];
+/** Unit crate standing on y = 0: light boards inside a dark frame of 12 beams, `brace`: and one across the front. */
+function createCrateGeometry(light: THREE.Color, dark: THREE.Color, brace: boolean): THREE.BufferGeometry {
+  const parts = [colored(new THREE.BoxGeometry(0.9, 0.9, 0.9).translate(0, 0.5, 0), light)];
   const t = 0.14;
   const h = 0.5 - t / 2;
   for (const a of [-h, h]) {
     for (const b of [-h, h]) {
-      parts.push(colored(new THREE.BoxGeometry(1, t, t).translate(0, 0.5 + a, b), WOOD_DARK));
-      parts.push(colored(new THREE.BoxGeometry(t, 1, t).translate(a, 0.5, b), WOOD_DARK));
-      parts.push(colored(new THREE.BoxGeometry(t, t, 1).translate(a, 0.5 + b, 0), WOOD_DARK));
+      parts.push(colored(new THREE.BoxGeometry(1, t, t).translate(0, 0.5 + a, b), dark));
+      parts.push(colored(new THREE.BoxGeometry(t, 1, t).translate(a, 0.5, b), dark));
+      parts.push(colored(new THREE.BoxGeometry(t, t, 1).translate(a, 0.5 + b, 0), dark));
     }
   }
-  // A diagonal brace across the front, as on a classic wooden crate.
-  parts.push(
-    colored(new THREE.BoxGeometry(1.15, 0.1, 0.06).rotateZ(Math.PI / 4).translate(0, 0.5, 0.47), WOOD_DARK),
-  );
+  // Diagonal, as on a classic wooden crate.
+  if (brace) parts.push(colored(new THREE.BoxGeometry(1.15, 0.1, 0.06).rotateZ(Math.PI / 4).translate(0, 0.5, 0.47), dark));
   return merge(parts);
 }
 
@@ -91,13 +99,21 @@ function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, cap
 /** What floats above a crate with this content, null for soldiers. */
 function modelOf(content: CrateContent): IconId | null {
   if (content.kind === 'soldiers') return null;
+  if (content.kind === 'boost') return content.boost;
   return content.kind === 'weapon' ? content.weapon : content.vehicle;
+}
+
+/** What the front of a crate says below the symbol. */
+function frontText(content: Exclude<CrateContent, { kind: 'soldiers' }>): string {
+  if (content.kind === 'boost') return `+${CRATE_BOOSTS[content.boost]} %`;
+  return content.kind === 'weapon' ? WEAPONS[content.weapon].label : VEHICLE_LABELS[content.vehicle];
 }
 
 export class CratesView {
   readonly group = new THREE.Group();
 
   private readonly bodies: THREE.InstancedMesh;
+  private readonly painted: THREE.InstancedMesh;
   /** Only the weapons and vehicles that are in crates of this level. */
   private readonly models: { readonly id: IconId; readonly mesh: THREE.InstancedMesh; shown: number }[] = [];
   private readonly soldiers: THREE.InstancedMesh;
@@ -125,6 +141,7 @@ export class CratesView {
   private seed = 7;
 
   private readonly dummy = new THREE.Object3D();
+  private readonly color = new THREE.Color();
   private readonly onLand = (key: number): void => {
     this.punch[key] = 1;
   };
@@ -141,20 +158,20 @@ export class CratesView {
     this.shownHpValue = new Float64Array(n);
 
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    this.bodies = instanced(createCrateGeometry(), material, n);
+    this.bodies = instanced(createCrateGeometry(WOOD, WOOD_DARK, true), material, n);
+    this.painted = instanced(createCrateGeometry(PAINTED, PAINTED_DARK, false), material, crates.filter((c) => c.content.kind === 'boost').length);
     for (const id of Object.keys(ICONS) as IconId[]) {
       const n = crates.filter((c) => modelOf(c.content) === id).length;
       if (n === 0) continue;
-      const geometry = id === 'tank' || id === 'helicopter' ? createVehicleIcon(id) : createWeaponModel(id);
+      const geometry = id === 'tank' || id === 'helicopter' ? createVehicleIcon(id) : createIconModel(id);
       this.models.push({ id, mesh: instanced(geometry, material, n), shown: 0 });
     }
     this.soldiers = instanced(createSoldierGeometry(), material, crates.filter((c) => c.content.kind === 'soldiers').length);
 
     const splinterMaterial = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true });
     this.splinters = instanced(new THREE.BoxGeometry(1, 1, 1), splinterMaterial, SPLINTER_POOL_SIZE);
-    for (let i = 0; i < SPLINTER_POOL_SIZE; i++) this.splinters.setColorAt(i, i % 3 === 0 ? WOOD_DARK : WOOD);
 
-    this.group.add(this.bodies, ...this.models.map((g) => g.mesh), this.soldiers, this.splinters);
+    this.group.add(this.bodies, this.painted, ...this.models.map((g) => g.mesh), this.soldiers, this.splinters);
     this.reset();
   }
 
@@ -193,6 +210,7 @@ export class CratesView {
     this.impacts.update(dt, this.onLand);
 
     let bodies = 0;
+    let painted = 0;
     for (const g of this.models) g.shown = 0;
     let soldiers = 0;
     for (let i = 0; i < this.crates.length; i++) {
@@ -231,7 +249,10 @@ export class CratesView {
         this.dummy.rotation.set(-t * 1.4, 0, 0);
         this.dummy.scale.set(w * (1 + 0.07 * p) * shrink, w * (1 - 0.1 * p) * shrink, w * (1 + 0.07 * p) * shrink);
         this.dummy.updateMatrix();
-        this.bodies.setMatrixAt(bodies++, this.dummy.matrix);
+        if (crate.content.kind === 'boost') {
+          this.painted.setColorAt(painted, PAINT[crate.content.boost]);
+          this.painted.setMatrixAt(painted++, this.dummy.matrix);
+        } else this.bodies.setMatrixAt(bodies++, this.dummy.matrix);
       }
 
       // Content icon: floats and turns above the crate; after a burst it flies up and vanishes.
@@ -261,14 +282,15 @@ export class CratesView {
         if (content.kind === 'soldiers') {
           this.labels.add(`+${content.amount}`, crate.x, w * 0.5, z + w / 2 + 0.3, w * 0.36);
         } else {
-          const name = content.kind === 'weapon' ? WEAPONS[content.weapon].label : VEHICLE_LABELS[content.vehicle];
           this.labels.add(ICONS[modelOf(content)!], crate.x, w * 0.62, z + w / 2 + 0.3, w * 0.5, 0, w);
-          this.labels.add(name, crate.x, w * 0.24, z + w / 2 + 0.3, w * 0.3, 0, w);
+          this.labels.add(frontText(content), crate.x, w * 0.24, z + w / 2 + 0.3, w * (content.kind === 'boost' ? 0.36 : 0.3), 0, w);
         }
       }
     }
 
     this.finish(this.bodies, bodies);
+    this.finish(this.painted, painted);
+    if (painted > 0) this.painted.instanceColor!.needsUpdate = true;
     for (const g of this.models) this.finish(g.mesh, g.shown);
     this.finish(this.soldiers, soldiers);
     this.updateSplinters(dt);
@@ -295,8 +317,10 @@ export class CratesView {
 
   private burstSplinters(crate: Crate, count: number, power: number): void {
     const w = crate.width;
+    const paint = crate.content.kind === 'boost' ? PAINT[crate.content.boost] : null;
     for (let k = 0; k < count && this.splinterCount < SPLINTER_POOL_SIZE; k++) {
       const i = this.splinterCount++;
+      this.splinters.setColorAt(i, paint ?? (i % 3 === 0 ? WOOD_DARK : WOOD));
       const a = this.random() * Math.PI * 2;
       const out = (2 + this.random() * 3) * power;
       this.sp[i * 3] = crate.x + Math.cos(a) * w * 0.3;
@@ -339,6 +363,7 @@ export class CratesView {
       i++;
     }
     this.finish(this.splinters, this.splinterCount);
+    if (this.splinterCount > 0) this.splinters.instanceColor!.needsUpdate = true;
   }
 
   /** Swaps the last splinter into slot `i`. */
@@ -350,6 +375,8 @@ export class CratesView {
       this.sv[i * 3 + c] = this.sv[last * 3 + c]!;
       this.sr[i * 3 + c] = this.sr[last * 3 + c]!;
     }
+    this.splinters.getColorAt(last, this.color);
+    this.splinters.setColorAt(i, this.color);
     this.ss[i] = this.ss[last]!;
     this.sl[i] = this.sl[last]!;
   }

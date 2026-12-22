@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import type { VehicleKind } from '../logic/vehicles.ts';
-import type { WeaponId } from '../logic/weapons.ts';
+import type { BoostKind, WeaponId } from '../logic/weapons.ts';
 import { colored, merge } from './instances.ts';
 
 /**
- * The weapons and vehicles as symbols (#28, #30): flat silhouettes for gates and crates, drawn
+ * The weapons, vehicles and upgrades as symbols (#28, #30, #27): flat silhouettes for gates and crates, drawn
  * into the glyph atlas of the number labels, and low-poly models that float
  * above the crates (vehicles: vehicle-models.ts).
  */
@@ -21,16 +21,42 @@ export const WEAPON_ICONS: Readonly<Record<WeaponId, string>> = {
 /** The same for the vehicles. */
 export const VEHICLE_ICONS: Readonly<Record<VehicleKind, string>> = { tank: '\ue006', helicopter: '\ue007' };
 
+/** The same for the upgrades from crates: double arrow, explosion, crosshair. */
+export const BOOST_ICONS: Readonly<Record<BoostKind, string>> = { fireRate: '\ue008', damage: '\ue009', range: '\ue00a' };
+
+/** What rises above the army with the percentage. */
+export const BOOST_LABELS: Readonly<Record<BoostKind, string>> = { fireRate: 'FEUERRATE', damage: 'SCHADEN', range: 'REICHWEITE' };
+
 /** Names on the crates, short enough for their front. */
 export const VEHICLE_LABELS: Readonly<Record<VehicleKind, string>> = { tank: 'PANZER', helicopter: 'HELI' };
 
-export type IconId = WeaponId | VehicleKind;
-export const ICONS: Readonly<Record<IconId, string>> = { ...WEAPON_ICONS, ...VEHICLE_ICONS };
+export type IconId = WeaponId | VehicleKind | BoostKind;
+export const ICONS: Readonly<Record<IconId, string>> = { ...WEAPON_ICONS, ...VEHICLE_ICONS, ...BOOST_ICONS };
 
 /** Corners x0, y0, x1, y1 …; x from 0 to 2, y from 0 (top) to 1. */
 type Polygon = readonly number[];
 
-/** Every silhouette points to the right. Few, thick shapes: on a phone a gate far away is only some 40 px wide. */
+/** Corners of a star with `points` tips around (1, 0.5). */
+function star(points: number, outer: number, inner: number): number[] {
+  return Array.from({ length: 2 * points }, (_, i) => {
+    const a = (i * Math.PI) / points;
+    const r = i % 2 === 0 ? outer : inner;
+    return [1 + r * Math.sin(a), 0.5 - r * Math.cos(a)];
+  }).flat();
+}
+
+/** A ring around (1, 0.5) in quarters that overlap a little, so no seam shows. */
+function ring(outer: number, inner: number): number[][] {
+  const steps = 6;
+  const arc = (from: number, r: number) =>
+    Array.from({ length: steps + 1 }, (_, i) => {
+      const a = from + (i / steps) * (Math.PI / 2 + 0.05);
+      return [1 + r * Math.cos(a), 0.5 + r * Math.sin(a)];
+    });
+  return [0, 1, 2, 3].map((q) => [...arc((q * Math.PI) / 2, outer), ...arc((q * Math.PI) / 2, inner).reverse()].flat());
+}
+
+/** The weapons and vehicles point to the right. Few, thick shapes: on a phone a gate far away is only some 40 px wide. */
 const SHAPES: Readonly<Record<IconId, readonly Polygon[]>> = {
   // A slide over a short, slanted grip.
   pistol: [
@@ -78,6 +104,19 @@ const SHAPES: Readonly<Record<IconId, readonly Polygon[]>> = {
     [0.46, 0.08, 1.88, 0.08, 1.88, 0.19, 0.46, 0.19],
     [0.84, 0.84, 1.66, 0.84, 1.66, 0.93, 0.84, 0.93],
   ],
+  // Points up, so its turning model never points back.
+  fireRate: [
+    [1, 0.05, 1.5, 0.35, 1.5, 0.57, 1, 0.27, 0.5, 0.57, 0.5, 0.35],
+    [1, 0.43, 1.5, 0.73, 1.5, 0.95, 1, 0.65, 0.5, 0.95, 0.5, 0.73],
+  ],
+  damage: [star(8, 0.45, 0.24)],
+  range: [
+    ...ring(0.33, 0.23),
+    [0.95, 0.04, 1.05, 0.04, 1.05, 0.38, 0.95, 0.38],
+    [0.95, 0.62, 1.05, 0.62, 1.05, 0.96, 0.95, 0.96],
+    [0.54, 0.45, 0.88, 0.45, 0.88, 0.55, 0.54, 0.55],
+    [1.12, 0.45, 1.46, 0.45, 1.46, 0.55, 1.12, 0.55],
+  ],
 };
 
 /** Draws the silhouette into a cell twice as wide as high, its top left corner at (left, top): `fill` with a dark `outline`. */
@@ -118,6 +157,7 @@ const WOOD = new THREE.Color('#a5562a');
 const OLIVE = new THREE.Color('#5f7a4a');
 const WHITE = new THREE.Color('#f2f4f8');
 const GREEN = new THREE.Color('#12e05a');
+const TURQUOISE = new THREE.Color('#12c4b4');
 
 const box = (color: THREE.Color, w: number, h: number, d: number, x: number, y: number, tilt = 0) =>
   colored(new THREE.BoxGeometry(w, h, d).rotateZ(tilt).translate(x, y, 0), color);
@@ -126,7 +166,7 @@ const rod = (color: THREE.Color, r: number, length: number, x: number, y: number
   colored(new THREE.CylinderGeometry(rEnd, r, length, 6).rotateZ(-Math.PI / 2).translate(x, y, 0), color);
 
 /** The parts of the models: about 1 unit long along x, centred on the origin. */
-const MODELS: Readonly<Record<WeaponId, () => THREE.BufferGeometry[]>> = {
+const MODELS: Readonly<Record<WeaponId | BoostKind, () => THREE.BufferGeometry[]>> = {
   pistol: () => [
     box(DARK, 0.7, 0.2, 0.16, 0.05, 0.08),
     box(YELLOW, 0.2, 0.36, 0.14, -0.2, -0.16, -0.25),
@@ -161,8 +201,29 @@ const MODELS: Readonly<Record<WeaponId, () => THREE.BufferGeometry[]>> = {
     rod(WHITE, 0.11, 0.05, 0.3, 0.02),
     colored(new THREE.IcosahedronGeometry(0.11, 0).translate(0.5, 0.02, 0), GREEN),
   ],
+  fireRate: () =>
+    [-0.2, 0.16].flatMap((y) => [
+      box(YELLOW, 0.5, 0.17, 0.2, -0.17, y, Math.PI / 5),
+      box(YELLOW, 0.5, 0.17, 0.2, 0.17, y, -Math.PI / 5),
+    ]),
+  damage: () => [
+    colored(new THREE.IcosahedronGeometry(0.27, 0), YELLOW),
+    ...Array.from({ length: 8 }, (_, i) =>
+      colored(new THREE.ConeGeometry(0.12, 0.3, 4).translate(0, 0.37, 0).rotateZ((i * Math.PI) / 4), ORANGE),
+    ),
+    ...[1, -1].map((side) => colored(new THREE.ConeGeometry(0.12, 0.3, 4).translate(0, 0.37, 0).rotateX((side * Math.PI) / 2), ORANGE)),
+  ],
+  range: () => [
+    colored(new THREE.TorusGeometry(0.34, 0.07, 4, 16), TURQUOISE),
+    box(DARK, 0.1, 0.3, 0.1, 0, 0.36),
+    box(DARK, 0.1, 0.3, 0.1, 0, -0.36),
+    box(DARK, 0.3, 0.1, 0.1, 0.36, 0),
+    box(DARK, 0.3, 0.1, 0.1, -0.36, 0),
+    colored(new THREE.IcosahedronGeometry(0.09, 0), ORANGE),
+  ],
 };
 
-export function createWeaponModel(weapon: WeaponId): THREE.BufferGeometry {
-  return merge(MODELS[weapon]());
+/** The model of a weapon or an upgrade. */
+export function createIconModel(id: WeaponId | BoostKind): THREE.BufferGeometry {
+  return merge(MODELS[id]());
 }
