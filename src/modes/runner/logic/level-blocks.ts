@@ -88,23 +88,14 @@ const choice = (good: CountGate | null, bad: CountGate | null): GateChoice | nul
 
 export const GATE_BLOCKS: readonly GateBlock[] = [
   {
-    name: 'Opening with ×',
-    from: 1,
+    // Never ×: it would multiply the soldiers bought in the shop, and with them every army after it (#164).
+    name: 'Opening with two +',
+    from: 7,
     role: 'opening',
     trap: false,
     build({ army, growth, rival }) {
       const n = factor(growth);
-      return choice(mul(n), addTo(army, army * n * rival));
-    },
-  },
-  {
-    name: 'Opening with +',
-    from: 1,
-    role: 'opening',
-    trap: false,
-    build({ army, growth, rival }) {
-      const n = factor(growth);
-      return choice(add(n), mulTo(army, (army + n) * rival));
+      return choice(add(n), addTo(army, (army + n) * rival));
     },
   },
   {

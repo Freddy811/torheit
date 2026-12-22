@@ -3,7 +3,7 @@
  * Used by levels-1-10.test.ts and so on; what concerns all levels together is in levels.test.ts.
  */
 
-import { MAX_GAP_SECONDS, PLAY_LANE, glideSide, sideOf, somethingHappened } from '../logic/idle-time.ts';
+import { MAX_GAP_SECONDS, PLAY_LANE, glideSide, sideOf, somethingHappened } from '../logic/replay.ts';
 import { describe, expect, it } from 'vitest';
 import { LEVELS, LEVEL_DATA } from '../logic/levels.ts';
 import { RUNNER_CONFIG } from '../logic/runner-config.ts';

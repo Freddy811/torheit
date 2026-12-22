@@ -1,7 +1,8 @@
 /**
- * How long nothing happens in a level: on every route that wins, something has
- * to come all the time (GDD "Aufbau einer Strecke"). For the level generator and
- * the balancing tests.
+ * Plays one route of a level like a player and watches what the level checker
+ * does not: how long nothing happens (GDD "Aufbau einer Strecke") and whether
+ * someone who dodges every obstacle loses soldiers all the same (#135). For the
+ * level generator and the balancing tests.
  *
  * Pure logic: no DOM, no Three.js.
  */
@@ -44,19 +45,28 @@ export function somethingHappened(level: LevelRun): boolean {
   );
 }
 
-/** Plays `route` to its end: the most seconds in a row in which nothing happened. */
-export function longestGap(data: Level, route: readonly GateWay[]): number {
+export interface Replay {
+  /** The most seconds in a row in which nothing happened. */
+  readonly longestGap: number;
+  /** Soldiers lost to obstacles, though the player dodges them. */
+  readonly obstacleLosses: number;
+}
+
+/** Plays `route` to its end. */
+export function replay(data: Level, route: readonly GateWay[]): Replay {
   const level = createLevelRun(data.track, data.startArmy, STARTING_WEAPON, data.boss, RUNNER_CONFIG);
   const sides = route.map((way, i) => sideOf(level.gatePairs[i]!, way));
   let gap = 0;
-  let longest = 0;
+  let longestGap = 0;
+  let obstacleLosses = 0;
   while (level.outcome === null && gap < 60) {
     const next = level.gatePairs.findIndex((p) => p.distance >= level.army.distance);
     const x = next < 0 ? 0 : sides[next]! * PLAY_LANE;
     stepLevel(level, FRAME, () => besideObstacles(level, x));
     gap += FRAME;
-    longest = Math.max(longest, gap);
+    longestGap = Math.max(longestGap, gap);
+    for (const h of level.obstacleHits) obstacleLosses += h.lost;
     if (somethingHappened(level)) gap = 0;
   }
-  return longest;
+  return { longestGap, obstacleLosses };
 }

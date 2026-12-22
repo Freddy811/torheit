@@ -58,7 +58,7 @@ describe('generateLevel', () => {
 
   it('places the obstacles of the level, the hammer so that it strikes as the army is below it (#135)', () => {
     // If the generator changes: `npm run levels -- 12 12 --seed 12 --dry`.
-    const obstacles = trackObstacles(loadLevel(attemptLevel(12, 12, 1677)!.data).track);
+    const obstacles = trackObstacles(loadLevel(attemptLevel(12, 12, 2755)!.data).track);
     expect(obstacles.map((o) => o.kind)).toEqual(['hammer', 'hammer']);
     for (const o of obstacles) {
       expect(hammerLift(o, o.z / RUN_SPEED + 0.01)).toBe(0);
@@ -72,7 +72,7 @@ describe('generateLevel', () => {
 
   describe('far beyond the levels of today (#51)', () => {
     // The first attempt that passes with this seed. If the generator changes: `npm run levels -- 40 40 --seed 3 --dry`.
-    const far = attemptLevel(40, 3, 2315)!;
+    const far = attemptLevel(40, 3, 6673)!;
 
     it('makes a valid level with everything that level 40 has (#146)', () => {
       expect(far).not.toBeNull();
@@ -125,7 +125,8 @@ describe('the difficulty', () => {
 describe('the blocks', () => {
   it('appear from the level on that the GDD "Schwierigkeitskurve" names', () => {
     const roles = (number: number) => new Set(GATE_BLOCKS.filter((b) => b.from <= number).map((b) => b.role));
-    expect(roles(3)).toEqual(new Set(['opening', 'growth']));
+    expect(roles(3)).toEqual(new Set(['growth']));
+    expect(roles(7)).toContain('opening');
     expect(roles(4)).toContain('red');
     expect(roles(10)).not.toContain('shoot');
     expect(roles(11)).toContain('shoot');
@@ -144,6 +145,19 @@ describe('the blocks', () => {
       expect(after(gates.good), name).toBeGreaterThan(after(gates.bad));
       for (const gate of [gates.good, gates.bad]) if (gate.op === 'shoot') expect(gate.value, name).toBeLessThan(0);
       if (role === 'shoot') expect([gates.good.op, gates.bad.op], name).toContain('shoot');
+    }
+  });
+
+  it('open with two similar +, so that soldiers from the shop are not multiplied (#164)', () => {
+    const openings = GATE_BLOCKS.filter((b) => b.role === 'opening');
+    expect(openings).toHaveLength(1);
+    const random = createRandom(1);
+    for (let growth = 7; growth <= 15; growth++) {
+      const { good, bad } = openings[0]!.build({ army: 1, growth, hits: 0, rival: 0.75, random })!;
+      expect([good.op, bad.op]).toEqual(['add', 'add']);
+      expect(good.value).toBe(growth);
+      expect(bad.value).toBeGreaterThanOrEqual(growth / 2);
+      expect(bad.value).toBeLessThan(growth);
     }
   });
 

@@ -49,7 +49,7 @@ import {
   type TargetPart,
   type TargetRole,
 } from './level-blocks.ts';
-import { MAX_GAP_SECONDS, longestGap } from './idle-time.ts';
+import { MAX_GAP_SECONDS, replay } from './replay.ts';
 import { besideObstacles, checkLevel, type LevelCheck } from './level-check.ts';
 import {
   DEFAULT_CRATE_WIDTH,
@@ -135,6 +135,8 @@ const LANE = 1;
  */
 const CLOSE_RIVAL = [0.86, 0.92] as const;
 const CLEAR_RIVAL = [0.45, 0.8] as const;
+/** The two + of the first gate are similar on purpose (#164). */
+const OPENING_RIVAL = [0.65, 0.85] as const;
 /** Where a gliding gate is as the army gets there, to one side of the middle: near the edge it is about as hard to hit as to miss. */
 const GLIDE_X = [1.25, 1.7] as const;
 /**
@@ -256,7 +258,12 @@ export function attemptLevel(number: number, seed: number, attempt: number): Gen
   if (checkLevel(helped).wins <= check.wins) return null;
   // Whoever bought the MP must not get stuck either.
   if (!checkLevel(level, { startWeapon: 'mp' }).beatable) return null;
-  if (check.routes.some(({ outcome, sides }) => outcome === 'victory' && longestGap(level, sides) > MAX_GAP_SECONDS)) return null;
+  const fine = check.routes.every(({ outcome, sides }) => {
+    if (outcome !== 'victory') return true;
+    const { longestGap, obstacleLosses } = replay(level, sides);
+    return longestGap <= MAX_GAP_SECONDS && obstacleLosses === 0;
+  });
+  if (!fine) return null;
   return { ...draft, attempt, check, lateCheck };
 }
 
@@ -316,8 +323,8 @@ function draftLevel(number: number, rules: Difficulty, random: () => number): Dr
   if (rules.features && !features) return null;
 
   const close = new Set<number>();
-  /** Beside a gliding gate and at a weapon gate the wrong way is always a clear mistake. */
-  const single = (i: number) => ['catch', 'dodge', 'arms'].includes(gateRoles[i]!);
+  /** Beside a gliding gate and at a weapon gate the wrong way is always a clear mistake, and the first gate has a rule of its own. */
+  const single = (i: number) => ['opening', 'catch', 'dodge', 'arms'].includes(gateRoles[i]!);
   while (close.size < rules.closeGates) {
     const i = Math.floor(random() * rules.sections);
     if (!single(i)) close.add(i);
@@ -376,7 +383,7 @@ function draftLevel(number: number, rules: Difficulty, random: () => number): Dr
       good = { op: 'weapon', weapon: choice.good };
       bad = { op: 'weapon', weapon: choice.bad };
     } else {
-      const [least, most] = close.has(i) ? CLOSE_RIVAL : CLEAR_RIVAL;
+      const [least, most] = role === 'opening' ? OPENING_RIVAL : close.has(i) ? CLOSE_RIVAL : CLEAR_RIVAL;
       const rival = between(least, most);
       const context = { army: army.count, growth, hits: lateHits, rival, random };
       const fitting = blocksFor(GATE_BLOCKS, number, role).flatMap(({ name, build }) => {

@@ -287,6 +287,7 @@ Für den Generator gilt (#39):
 - Hindernisse stehen nie vor dem zweiten und nie hinter dem letzten Tor, zwischen zwei Toren höchstens eins (#135). Neue kommen einzeln: Level 11 Säge, 12 Hammer, 13 Walze, 14 Abgrund, jeweils zweimal. Ab Level 15 sind es drei verschiedene, eins davon als Falle „Gier bestraft“.
 - Die Horden hinter einem Hindernis sind so groß wie ohne. Sonst würde das Level für alle leichter, die ausweichen (#135).
 - Der Hammer schlägt genau dann zu, wenn die Armee unter ihm ist, damit er auch kleine Armeen trifft.
+- Das erste Tor hat ab Level 7 zwei ähnliche Pluswerte, etwa +12 neben +8, und nie einen Multiplikator (#164). Sonst würde es die gekauften Startsoldaten vervielfachen: Aus 5 wurden bis zu 75, und der Boss fiel nach etwa einer Sekunde.
 - Waffen kommen nach und nach (#164): Level 7–10 haben ein Tor mit Schrotflinte oder Maschinengewehr, Level 11–14 dazu eine Waffenkiste, Level 15–20 dazu ein Tor mit Raketenwerfer oder Laser. Damit die Armee trotzdem genauso wächst, haben Level ab 15 ein siebtes Tor.
 - Zwischen Schrotflinte und Maschinengewehr kostet die falsche Wahl allein nie das Level: Auf dem besten Weg gewinnt auch die andere Waffe, sie lässt aber höchstens 90 % der Soldaten übrig. Zwischen Raketenwerfer und Laser darf sie das Level kosten, denn dort steht über dem Tor, was kommt.
 - Dieses Zeichen ist ein Schild mit den HP der nächsten Schildträger: „140“ heißt Raketenwerfer, „40“ heißt Laser. Es erscheint nur, wenn die Schilde mindestens 25 HP haben.
