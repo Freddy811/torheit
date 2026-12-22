@@ -10,7 +10,13 @@ import {
 } from './enemies.ts';
 import { createGateRun, type GatePair } from './gate-pairs.ts';
 import {
+  SPARE_WEAPON_BOOST,
   STARTING_WEAPON,
+  WEAPON_IDS,
+  addBoost,
+  boostedWeapon,
+  findWeapon,
+  passWeaponGate,
   WEAPONS,
   createArmament,
   damagePerSecond,
@@ -207,6 +213,39 @@ describe('weapon switch', () => {
     expect(armament.weapon).toBe('machineGun');
     expect(f.crates[0]!.status).toBe('burst');
     expect(totalDamage(stepShooting(armament, army, f, 1))).toBe(30);
+  });
+
+  it('a crate with a weapon that is not stronger leaves the own one and makes it faster', () => {
+    for (const own of WEAPON_IDS) {
+      for (const found of WEAPON_IDS) {
+        const armament = createArmament(own, { damage: 20, fireRate: 5 });
+        const f = field([crate(105, 1, { kind: 'weapon', weapon: found })]);
+        for (let i = 0; i < 240; i++) stepShooting(armament, { count: 10, distance: 100 }, f, 1 / 60);
+        const better = WEAPON_IDS.indexOf(found) > WEAPON_IDS.indexOf(own);
+        expect(armament.weapon, `${own} finds ${found}`).toBe(better ? found : own);
+        expect(armament.boost).toEqual({ damage: 20, fireRate: better ? 5 : 15 });
+        expect(f.crates[0]!.boost).toEqual(better ? undefined : SPARE_WEAPON_BOOST);
+      }
+    }
+  });
+
+  it('boosts add up, whatever their size, and stay when the weapon changes', () => {
+    const armament = createArmament('pistol');
+    findWeapon(armament, 'pistol');
+    findWeapon(armament, 'pistol');
+    addBoost(armament, { damage: 0, fireRate: 25 });
+    expect(boostedWeapon(armament).fireRate).toBeCloseTo(1.45);
+    findWeapon(armament, 'machineGun');
+    expect(boostedWeapon(armament).fireRate).toBeCloseTo(3 * 1.45);
+    expect(createArmament().boost).toEqual({ damage: 0, fireRate: 0 }); // the next level starts without
+  });
+
+  it('a weapon gate always gives its weapon, only the own one gives the boost', () => {
+    const armament = createArmament('laser');
+    expect(passWeaponGate(armament, 'laser')).toEqual(SPARE_WEAPON_BOOST);
+    expect(armament).toMatchObject({ weapon: 'laser', boost: SPARE_WEAPON_BOOST });
+    expect(passWeaponGate(armament, 'shotgun')).toBeNull();
+    expect(armament).toMatchObject({ weapon: 'shotgun', boost: SPARE_WEAPON_BOOST });
   });
 
   it('a bursting crate with soldiers raises the army count', () => {

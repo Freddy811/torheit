@@ -79,7 +79,7 @@ const TEXTS: Readonly<Record<UpgradeId, ShopText>> = {
   },
   startWeapon: {
     name: 'Startwaffe',
-    note: 'Gilt, bis du im Level eine Waffe findest. Die ersetzt sie immer.',
+    note: 'Nur bessere Waffen aus Kisten ersetzen sie. Andere bringen Feuerrate.',
     effect: (steps) => WEAPONS[upgradeEffects(steps).startWeapon].name,
   },
 };

@@ -1,3 +1,4 @@
+import { SPARE_WEAPON_BOOST } from '../../../core/logic/weapons.ts';
 import { describe, expect, it } from 'vitest';
 import type { Crate } from '../../../core/logic/crates.ts';
 import { groupHalfLength, type EnemyGroupInit } from '../../../core/logic/enemies.ts';
@@ -449,10 +450,10 @@ describe('LevelRun: weapon gates (#26)', () => {
   it('the new weapon shoots from then on', () => {
     const level = makeLevel(track, 10);
     runUntil(level, () => level.army.distance > 30, 1);
-    // Laser from the gate on: 10 beams of 2 per second.
+    // Laser from the gate on: 10 beams of 4 per second.
     const before = level.field.crates[0]!.hp;
     runUntil(level, () => level.army.distance > 36, 1);
-    expect(before - level.field.crates[0]!.hp).toBe(2 * 10 * 1);
+    expect(before - level.field.crates[0]!.hp).toBe(4 * 10 * 1);
   });
 });
 
@@ -484,17 +485,25 @@ describe('LevelRun: upgrades (#36)', () => {
     expect(crateTime(0) - crateTime(50)).toBeCloseTo(1, 1); // 3 s of shooting become 2 s
   });
 
-  it('a found weapon always replaces the start weapon, and the boost stays', () => {
-    const boost = { damage: 20, fireRate: 10 };
+  it('a crate never makes the start weapon weaker, a weapon gate may; the boost stays (#154)', () => {
+    const boost = { damage: 20, fireRate: 5 };
     const track = makeTrack({ crates: [crate(20, { kind: 'weapon', weapon: 'machineGun' })] });
     const fromCrate = createLevelRun(track, 10, 'laser', DEFAULT_BOSS, CONFIG, boost);
     runUntil(fromCrate, () => fromCrate.field.crates[0]!.status !== 'standing');
-    expect(fromCrate.armament).toMatchObject({ weapon: 'machineGun', boost });
+    expect(fromCrate.armament).toMatchObject({ weapon: 'laser', boost: { damage: 20, fireRate: 15 } });
+    const better = createLevelRun(track, 10, 'shotgun', DEFAULT_BOSS, CONFIG, boost);
+    runUntil(better, () => better.field.crates[0]!.status !== 'standing');
+    expect(better.armament).toMatchObject({ weapon: 'machineGun', boost });
 
     const pistol = { op: 'weapon', weapon: 'pistol' } as const;
     const gates = createLevelRun(makeTrack({ gatePair: { distance: 5, left: pistol, right: pistol } }), 10, 'rocket', DEFAULT_BOSS, CONFIG, boost);
     runUntil(gates, () => gates.army.distance > 5);
     expect(gates.armament).toMatchObject({ weapon: 'pistol', boost });
+
+    const own = createLevelRun(makeTrack({ gatePair: { distance: 5, left: pistol, right: pistol } }), 10, 'pistol', DEFAULT_BOSS, CONFIG, boost);
+    runUntil(own, () => own.army.distance > 5);
+    expect(own.armament).toMatchObject({ weapon: 'pistol', boost: { damage: 20, fireRate: 15 } });
+    expect(own.gateEvents).toMatchObject([{ type: 'gate', boost: SPARE_WEAPON_BOOST }]);
   });
 });
 

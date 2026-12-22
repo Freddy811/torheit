@@ -101,7 +101,7 @@ Schießtore sind das Markenzeichen der Ads: Wer genügend Feuerkraft hat, macht 
 
 Die Zahl eines Tors ist nie breiter als das Tor (#129).
 
-Ein Waffentor (#26) ändert die Armee nicht, sondern gibt allen Soldaten ab sofort seine Waffe. Es ist violett, weil es weder gut noch schlecht ist, und trägt statt einer Zahl das Symbol der Waffe (#28) und darunter ihren Kurznamen: PISTOLE, MG, SCHROT, RAKETE oder LASER. Meist steht es neben einem anderen Waffentor oder einem normalen Tor: Der Spieler wählt dann zwischen zwei Waffen oder zwischen Waffe und Soldaten.
+Ein Waffentor (#26) ändert die Armee nicht, sondern gibt allen Soldaten ab sofort seine Waffe. Es ist violett, weil es weder gut noch schlecht ist, und trägt statt einer Zahl das Symbol der Waffe (#28) und darunter ihren Kurznamen: PISTOLE, MG, SCHROT, RAKETE oder LASER. Es steht immer neben einem Tor ohne Waffe oder allein als Wandertor, damit niemand zu einer schwächeren Waffe gezwungen ist (#154). Der Spieler wählt also zwischen Waffe und Soldaten.
 
 Für Wandertore gilt (#25):
 
@@ -198,28 +198,33 @@ Ein Panzer ist damit etwa so viel wert wie 10 Soldaten, ein Hubschrauber etwas w
 | Waffe | Schaden | Feuerrate | Reichweite | Besonderheit | Stärke |
 | --- | --- | --- | --- | --- | --- |
 | Pistole | 1 | niedrig (1 Schuss/s) | 30 | – | Startwaffe |
-| Maschinengewehr | 1 | hoch (3 Schüsse/s) | 30 | – | Schießtore schnell hochzählen |
 | Schrotflinte | 3 pro Kugel, 5 Kugeln | niedrig (1 Schuss/s) | 24 | Streuung | Nahe Gegnergruppen |
-| Raketenwerfer | 20 | sehr niedrig (0,4 Schüsse/s) | 30 | Explosion, Radius 1 | Kisten und Bosse |
-| Laser | 2 | niedrig (1 Schuss/s) | 30 | durchdringt 4 Ziele | Lange Gegnerreihen |
+| Maschinengewehr | 1 | hoch (3 Schüsse/s) | 30 | – | Schießtore schnell hochzählen |
+| Raketenwerfer | 20 | niedrig (0,7 Schüsse/s) | 30 | Explosion, Radius 1 | Kisten und Bosse |
+| Laser | 4 | niedrig (1 Schuss/s) | 30 | durchdringt 4 Ziele | Lange Gegnerreihen |
 
 Die Werte sind Startpunkte fürs Balancing, keine festen Zahlen. Für die Besonderheiten gilt (#26):
 
-- **Streuung:** Bis 8 Einheiten Abstand trifft jede Kugel der Schrotflinte, und zwar jede einen anderen Gegner. Weiter weg trifft nur der Anteil (8 ÷ Abstand)², bei 16 also ein Viertel.
+- **Streuung:** Bis 9 Einheiten Abstand trifft jede Kugel der Schrotflinte, und zwar jede einen anderen Gegner. Weiter weg trifft nur der Anteil (9 ÷ Abstand)², bei 18 also ein Viertel.
 - **Explosion:** Eine Rakete tötet in einer Horde alle Gegner im Halbkreis ihres Radius hinter der Front, beim Radius 1 sind das 5. Gezählt wird nach Plätzen in der Formation, nicht danach, für wie viele Gegner eine gezeichnete Figur einer großen Horde steht. Sonst würden wenige Raketen eine Horde von Tausenden auslöschen. Andere Kisten, Horden und der Boss im Radius bekommen den vollen Schaden mit.
 - **Durchdringung:** Ein Laserstrahl trifft bis zu 4 Ziele hintereinander: jeden Gegner, durch den er geht, höchstens so viele, wie in der Horde hintereinander stehen, außerdem Kisten, Schießtore und den Boss. Bei einer Horde ab etwa 15 Gegnern reicht ein Strahl für 4.
 
-Leistung pro Soldat im Vergleich: Jede Waffe ist in ihrem Feld die beste, keine in allen (Tests in `weapon-traits.test.ts`).
+Die Tabelle ist nach Stärke geordnet (#154): Über ganze Level gewinnt jede Waffe mehr Tor-Wege als die davor. Für den Weg dorthin gilt:
+
+- **Kiste:** Eine Waffenkiste macht die Armee nie schwächer. Ist die gefundene Waffe stärker, ersetzt sie die eigene. Sonst behält die Armee ihre und schießt bis zum Levelende 10 % schneller, die Fahrzeuge auch. Über der Armee steigt dann „+10 % FEUERRATE“ auf. Mehrere Boni addieren sich, auch mit der Feuerrate aus dem Shop.
+- **Waffentor:** Hier wählt der Spieler, deshalb gibt das Tor immer seine Waffe, auch eine schwächere. Neben einem Waffentor ist immer ein Weg ohne Waffenwechsel frei. Zeigt es die eigene Waffe, gibt es denselben Bonus wie aus der Kiste.
+
+Leistung pro Soldat im Vergleich: Jede Waffe außer der Pistole ist in ihrem Feld die beste, keine in allen (Tests in `weapon-traits.test.ts`).
 
 | Waffe | Schaden/s, ein Ziel nah | Schaden/s auf den Boss (20 entfernt) | Tote/s, Gruppe nah (6 entfernt) | Tote/s, lange Horde (20 entfernt) | Schießtor-Treffer/s (20 entfernt) |
 | --- | --- | --- | --- | --- | --- |
 | Pistole | 1 | 1 | 1 | 1 | 1 |
+| Schrotflinte | 15 | 3 | **5** | 1 | 1 |
 | Maschinengewehr | 3 | 3 | 3 | 3 | **3** |
-| Schrotflinte | 15 | 2,4 | **5** | 0,8 | 0,8 |
-| Raketenwerfer | 8 | **8** | 2 | 2 | 0,4 |
-| Laser | 2 | 2 | bis 4 | **4** | 1 |
+| Raketenwerfer | 14 | **14** | 3,5 | 3,5 | 0,7 |
+| Laser | 4 | 4 | bis 4 | **4** | 1 |
 
-Die Schrotflinte macht aus der Nähe den meisten Schaden, die Armee ist aber nur kurz so nah an einer Kiste. Über die ganze Anfahrt bis zum Aufprall bekommt eine Kiste pro Soldat von der Rakete etwa 22 ab, von der Schrotflinte 16 bis 18, vom Maschinengewehr 8, vom Laser 5 und von der Pistole 3.
+Die Schrotflinte macht aus der Nähe den meisten Schaden, die Armee ist aber nur kurz so nah an einer Kiste. Über die ganze Anfahrt bis zum Aufprall bekommt eine Kiste pro Soldat von der Rakete etwa 39 ab, von der Schrotflinte 18 bis 20, vom Laser 11, vom Maschinengewehr 8 und von der Pistole 3.
 
 ### Upgrades im Lauf
 
@@ -317,15 +322,15 @@ Für die Münzen gilt (#35):
 | Feuerrate | +5 % | 20 | 1000 |
 | Schaden | +10 % des Waffenschadens | 10 | 300 |
 | Münzbonus | +10 % Münzen | 10 | 300 |
-| Startwaffe | Nächste Waffe aus der Liste als Start | 4 | 2500 |
+| Startwaffe | Nächste Waffe aus der Liste als Start | 4 | 2000 |
 
 Für die Upgrades gilt (#36):
 
-- Preis der nächsten Stufe = Grundpreis × 1,3^(gekaufte Stufen), auf 10 gerundet. So verteilen sich Upgrades breit.
+- Preis der nächsten Stufe = Grundpreis × 1,3^(gekaufte Stufen), auf 10 gerundet. So verteilen sich Upgrades breit. Nur die Startwaffe verdoppelt ihren Preis: 2000, 4000, 8000, 16000, weil jede Waffe deutlich mehr Wege gewinnt als die davor (#154).
 - Startarmee und Feuerrate sind am teuersten, weil schon eine Stufe deutlich mehr falsche Tore verzeiht. Auf dem besten Weg bleiben damit am Ende im Mittel 5–20 % mehr Soldaten übrig (#117).
 - Schaden wirkt anteilig, damit jede Waffe gleich viel davon hat. Er hilft gegen Kisten und Bosse, aber nicht gegen normale Gegner mit 1 HP. Gegen Schilde hilft er mit Pistole und Maschinengewehr ab Stufe 3 (4 statt 5 Treffer) und noch einmal ab Stufe 7 (3 Treffer).
 - Prozente zählen vom Grundwert der Waffe und addieren sich: 3 Stufen Feuerrate sind +15 %. Sie gelten im ganzen Level für jede Waffe.
-- Die Startwaffe gilt bis zum ersten Fund: Eine Waffe aus einer Kiste oder einem Waffentor ersetzt sie immer, auch wenn sie in der Liste weiter vorne steht. Die Level sind auf die Waffen ausgelegt, die sie verteilen.
+- Die Startwaffe gilt, bis die Armee in einer Kiste eine stärkere findet oder durch ein Waffentor läuft. Eine Kiste mit einer Waffe, die nicht stärker ist, bringt stattdessen 10 % Feuerrate (#154).
 - Gekauft wird nur zwischen den Leveln. Ein Kauf gilt ab dem nächsten Levelstart und wird sofort gespeichert.
 
 Für den Shop gilt (#37):
@@ -333,7 +338,7 @@ Für den Shop gilt (#37):
 - Der Knopf „Shop“ steht auf dem Ergebnis, nach Sieg und nach Niederlage, und im Hauptmenü, dort nur, wenn es Fortschritt gibt. „Weiter“ bzw. „Nochmal“ bleibt der große Knopf: Wer den Shop ignoriert, braucht keinen Tipp mehr.
 - Vom Ergebnis führt der Shop direkt zum nächsten Level (nach einer Niederlage zum selben), vom Hauptmenü zurück ins Menü.
 - Jede Zeile zeigt Stufe, Wirkung jetzt und nach dem Kauf, einen Satz Erklärung und den Preis. Ist der Preis zu hoch, ist der Knopf grau und darunter steht, wie viel fehlt. Ein voll ausgebautes Upgrade hat statt des Knopfes „Voll ausgebaut“ in Gold.
-- Der Shop sagt, dass Schaden für Kisten und Bosse zählt und erst ab Stufe 3 auch gegen Schilde, und dass eine gefundene Waffe die Startwaffe ersetzt.
+- Der Shop sagt, dass Schaden für Kisten und Bosse zählt und erst ab Stufe 3 auch gegen Schilde, und dass nur bessere Waffen aus Kisten die Startwaffe ersetzen.
 - Kaufen geht erst eine halbe Sekunde nach dem Öffnen, damit ein Doppeltipp nichts kauft.
 
 Außerdem:
@@ -434,6 +439,7 @@ Zweiter Spielmodus mit fester Kanone und anstürmenden Gegnern. Beschrieben im e
 - **Bestenlisten:** Nur lokale Bestwerte im Browser (localStorage), keine Online-Bestenliste, kein Server (#56).
 - **Fahrzeuge:** Tore vervielfachen sie nicht, sonst wären es nach wenigen Toren Dutzende. Soldaten fallen zuerst, sonst wäre ein Panzer meist nach dem ersten Nahkampf weg (#29).
 - **Upgrades:** Hohe Preise, weil das Spiel nicht leichter werden soll. Schaden +10 % statt +1, weil +1 die Pistole verdoppelt und dem Raketenwerfer fast nichts bringt (#36).
+- **Waffen:** Klare Reihenfolge nach Stärke statt fünf gleich guter Waffen, weil nach dem Maschinengewehr alles schwächer war. Der Kistenbonus ist nur 10 %, damit das Spiel mit gekaufter Waffe nicht zu leicht wird. Ohne Einkäufe ändert sich nichts (#154).
 - **Shop:** Auch nach einer Niederlage und im Hauptmenü, nicht nur nach einem Sieg. Wer festhängt, braucht ein Upgrade am ehesten (#37).
 - **Fortschritt zurücksetzen:** Löscht immer den ganzen Speicherstand, auch Münzen, Upgrades und gezählte Niederlagen (#101, #35, #40).
 - **Hilfe nach Niederlagen:** Kleinere Horden statt weniger Boss-HP. Die meisten falschen Wege enden vor dem Boss, deshalb halfen selbst 99 % weniger Boss-HP kaum, 5 % kleinere Horden dagegen deutlich (#40).

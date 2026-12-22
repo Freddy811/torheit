@@ -56,7 +56,7 @@ import {
   WEAPONS,
   createArmament,
   stepShooting,
-  switchWeapon,
+  passWeaponGate,
   type Armament,
   type Battlefield,
   type HitEvent,
@@ -310,9 +310,9 @@ function stepOnce(level: LevelRun, dt: number, steerX: number): void {
   moved.distance = army.distance - before;
   moved.x = army.x - beforeX;
   for (const e of updateGatePairs(level.gatePairs, level.gates, before, army.distance, army.x, undefined, time)) {
-    level.gateEvents.push(e);
     // A weapon gate changes the weapon from the next shot on (#26).
-    if (e.type === 'gate' && e.gate.op === 'weapon') switchWeapon(level.armament, e.gate.weapon);
+    const boost = e.type === 'gate' && e.gate.op === 'weapon' ? passWeaponGate(level.armament, e.gate.weapon) : null;
+    level.gateEvents.push(e.type === 'gate' && boost ? { ...e, boost } : e);
   }
   settleVehicles(army);
 
@@ -375,7 +375,7 @@ function stepOnce(level: LevelRun, dt: number, steerX: number): void {
   const crates = field.crates;
   for (let i = 0; i < crates.length; i++) {
     if (!touchesCrate(crates[i]!, army, width, depth)) continue;
-    const result = contactCrate(crates[i]!, { count: army.count, weapon: level.armament.weapon });
+    const result = contactCrate(crates[i]!, { count: army.count });
     crates[i] = result.state;
     level.bounces.push({ index: i, lost: army.count - result.army.count });
     army.count = result.army.count;

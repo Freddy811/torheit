@@ -39,8 +39,20 @@ describe('the test level for weapons', () => {
     for (const weapon of ['shotgun', 'rocket', 'laser']) expect(fromCrates, weapon).toContain(weapon);
   });
 
+  it('has a way without a weapon beside every weapon gate', () => {
+    for (const { gatePair } of WEAPONS_LEVEL.track.sections) {
+      const ops = gatePair ? gatePlaces(gatePair).map((place) => gateOf(gatePair, place).op) : [];
+      expect(ops.filter((op) => op === 'weapon').length).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('weapons that are no better give fire rate: shotgun gate, laser crate and rocket crate', () => {
+    expect(play(['left', 'left', 'left', 'left', 'left']).level.armament.boost.fireRate).toBe(30);
+    expect(play(['right', 'right', 'right', 'right', 'right']).level.armament.boost.fireRate).toBe(10);
+  });
+
   it('the weapons change as planned on the way', () => {
-    expect(play(['left', 'left', 'left', 'left', 'left']).weapons).toEqual(['pistol', 'shotgun', 'laser', 'shotgun', 'laser', 'rocket']);
-    expect(play(['right', 'right', 'right', 'right', 'right']).weapons).toEqual(['pistol', 'shotgun', 'rocket', 'machineGun', 'laser', 'rocket', 'shotgun']);
+    expect(play(['left', 'left', 'left', 'left', 'left']).weapons).toEqual(['pistol', 'shotgun', 'laser', 'rocket']);
+    expect(play(['right', 'left', 'right', 'right', 'right']).weapons).toEqual(['pistol', 'shotgun', 'laser', 'machineGun', 'laser']);
   });
 });

@@ -21,8 +21,12 @@ import { addVehicle, soldierCount, type Gun, type VehicleKind } from './vehicles
 
 export type WeaponId = 'pistol' | 'machineGun' | 'shotgun' | 'rocket' | 'laser';
 
-/** Every weapon, in the order of the GDD table. */
-export const WEAPON_IDS: readonly WeaponId[] = ['pistol', 'machineGun', 'shotgun', 'rocket', 'laser'];
+/**
+ * Every weapon, from the weakest to the strongest (#154): over whole levels
+ * each one wins more gate routes than the one before. The start weapon from
+ * the shop goes up this list, and a weapon crate never takes the army down it.
+ */
+export const WEAPON_IDS: readonly WeaponId[] = ['pistol', 'shotgun', 'machineGun', 'rocket', 'laser'];
 
 export interface Weapon {
   readonly id: WeaponId;
@@ -66,16 +70,17 @@ const PLAIN = { pellets: 1, spreadFrom: Infinity, blastRadius: 0, pierce: 1 } as
  * several times its size and contact fights were all or nothing (#98).
  * Most weapons reach about 3 s of running in the runner mode.
  *
- * Each of the other three leads in a field of its own (#26), per soldier:
+ * The machine gun leads at shooting gates, which count hits. Each of the other
+ * three leads in a field of its own (#26, #154), per soldier:
  *
  * - Shotgun: volleys of 5 pellets of 3. Up close every pellet hits an enemy
  *   of its own: 5 kills per second, more than any other weapon. Further away
  *   the pellets spread and fewer hit, and it reaches only 24.
- * - Rocket launcher: one shot of 20 every 2.5 s, 8 damage per second on a
+ * - Rocket launcher: 0.7 shots of 20 per second, 14 damage per second on a
  *   single target (crates, boss), and its blast takes 5 enemies at once.
- * - Laser: 1 beam of 2 per second that goes through up to 4 enemies or
- *   targets one behind the other: 4 kills per second in a long horde, but
- *   only 2 damage per second on a single target.
+ * - Laser: 1 beam of 4 per second that goes through up to 4 enemies or
+ *   targets one behind the other: 4 kills per second in a long horde, and
+ *   4 damage per second on a single target.
  *
  * `damage`, `fireRate` and `range` match the fields of `EncounterConfig`
  * (enemies.ts), so `{ ...WEAPONS[id], armyZ, contactDistance }` is a complete
@@ -93,10 +98,10 @@ export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = {
     range: 24,
     ...PLAIN,
     pellets: 5,
-    spreadFrom: 8,
+    spreadFrom: 9,
   },
-  rocket: { id: 'rocket', name: 'Raketenwerfer', label: 'RAKETE', damage: 20, fireRate: 0.4, range: 30, ...PLAIN, blastRadius: 1 },
-  laser: { id: 'laser', name: 'Laser', label: 'LASER', damage: 2, fireRate: 1, range: 30, ...PLAIN, pierce: 4 },
+  rocket: { id: 'rocket', name: 'Raketenwerfer', label: 'RAKETE', damage: 20, fireRate: 0.7, range: 30, ...PLAIN, blastRadius: 1 },
+  laser: { id: 'laser', name: 'Laser', label: 'LASER', damage: 4, fireRate: 1, range: 30, ...PLAIN, pierce: 4 },
 };
 
 /** True for the id of a weapon in the table, e.g. to check level data or a URL switch. */
@@ -147,7 +152,7 @@ export function groupLine(count: number): number {
   return Math.max(1, Math.round((2 * groupHalfLength(count, FORMATION_SPACING)) / FORMATION_SPACING));
 }
 
-/** What the permanent upgrades (#36) add to every weapon, in percent of the weapon's own value: 10 for +10 %. */
+/** What upgrades from the shop (#36) or found on the way add to every weapon, in percent of the weapon's own value: 10 for +10 %. */
 export interface WeaponBoost {
   readonly damage: number;
   readonly fireRate: number;
@@ -155,11 +160,14 @@ export interface WeaponBoost {
 
 export const NO_BOOST: WeaponBoost = { damage: 0, fireRate: 0 };
 
+/** What the army gets for a weapon it has no use for (#154). */
+export const SPARE_WEAPON_BOOST: WeaponBoost = { damage: 0, fireRate: 10 };
+
 /** The army's weapon and the part of a shot not yet fired. */
 export interface Armament {
   weapon: WeaponId;
-  /** Holds for every weapon the army carries, also after `switchWeapon`. */
-  readonly boost: WeaponBoost;
+  /** Holds for every weapon the army carries, also after `switchWeapon`, and for its vehicles. Grows with `addBoost`. */
+  boost: WeaponBoost;
   /** Fractional shots carried over between steps, in [0, 1). */
   shotCarry: number;
 }
@@ -184,13 +192,42 @@ export function boostedGun<T extends Gun>(gun: T, boost: WeaponBoost): T {
 }
 
 /**
- * Switches the weapon at runtime (crate content, weapon gate), always to the
- * one found, even if the start weapon from the shop is further down the table:
- * the levels are built for what they hand out (#36). Takes effect
- * from the next step; the carried fraction of a shot is kept.
+ * Switches the weapon at runtime. Takes effect from the next step; the carried
+ * fraction of a shot is kept.
  */
 export function switchWeapon(armament: Armament, weapon: WeaponId): void {
   armament.weapon = weapon;
+}
+
+/** Adds `more` to the boost until the end of the level. Percentages add up, also with those from the shop. */
+export function addBoost(armament: Armament, more: WeaponBoost): void {
+  const { damage, fireRate } = armament.boost;
+  armament.boost = { damage: damage + more.damage, fireRate: fireRate + more.fireRate };
+}
+
+/**
+ * The army finds `weapon` in a crate: a stronger one than its own replaces it.
+ * Otherwise it keeps its own and gets `SPARE_WEAPON_BOOST`, so a crate never
+ * makes it weaker (#154). Returns the boost it got, or null if it switched.
+ */
+export function findWeapon(armament: Armament, weapon: WeaponId): WeaponBoost | null {
+  if (WEAPON_IDS.indexOf(weapon) > WEAPON_IDS.indexOf(armament.weapon)) {
+    switchWeapon(armament, weapon);
+    return null;
+  }
+  addBoost(armament, SPARE_WEAPON_BOOST);
+  return SPARE_WEAPON_BOOST;
+}
+
+/**
+ * The army goes through the gate of `weapon`: it always gets what the gate
+ * says, also a weaker weapon, as the player chose it. The gate of its own
+ * weapon gives `SPARE_WEAPON_BOOST`. Returns that boost, or null if it switched.
+ */
+export function passWeaponGate(armament: Armament, weapon: WeaponId): WeaponBoost | null {
+  if (weapon === armament.weapon) return findWeapon(armament, weapon);
+  switchWeapon(armament, weapon);
+  return null;
 }
 
 /**
@@ -357,8 +394,8 @@ export type ShootingArmy = Pick<Army, 'count' | 'distance'> & Partial<Pick<Army,
  * Shots go to the selected target (see `selectTarget`). Shots beyond what
  * destroys it spill over to the next target in range in the same step; if
  * none is left they are lost. A crate that bursts applies its content right
- * away: a soldier bonus or vehicle raises `army.count`, a weapon switches
- * `armament` (both count from the next step; this step's shots were already fired).
+ * away: a soldier bonus or vehicle raises `army.count`, a weapon goes to
+ * `armament` (`findWeapon`; both count from the next step; this step's shots were already fired).
  *
  * The traits (see `Weapon`):
  * - Shotgun: every pellet is a hit of its own, on a crate as on a shooting
@@ -522,13 +559,16 @@ function blast(
 
 /** Deals `damage` to crate `index`; if it bursts, its content goes to the army. Returns whether it burst. */
 function damageCrate(index: number, damage: number, armament: Armament, army: ShootingArmy, field: Battlefield): boolean {
-  const result = hitCrate(field.crates[index]!, damage, { count: army.count, weapon: armament.weapon });
+  const result = hitCrate(field.crates[index]!, damage, { count: army.count });
   field.crates[index] = result.state;
   if (result.burst) {
     army.count = result.army.count;
     const { content } = result.state.crate;
     if (content.kind === 'vehicle' && army.vehicles) addVehicle(army.vehicles, content.vehicle);
-    if (result.army.weapon !== armament.weapon) switchWeapon(armament, result.army.weapon);
+    if (content.kind === 'weapon') {
+      const boost = findWeapon(armament, content.weapon);
+      if (boost) field.crates[index] = { ...result.state, boost };
+    }
   }
   return result.burst;
 }

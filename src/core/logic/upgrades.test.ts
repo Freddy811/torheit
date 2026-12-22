@@ -14,7 +14,7 @@ describe('the upgrade table', () => {
   });
 
   it('starts at the decided prices', () => {
-    expect(UPGRADE_IDS.map((id) => upgradePrice({}, id))).toEqual([1000, 1000, 300, 300, 2500]);
+    expect(UPGRADE_IDS.map((id) => upgradePrice({}, id))).toEqual([1000, 1000, 300, 300, 2000]);
   });
 });
 
@@ -22,6 +22,10 @@ describe('upgradePrice', () => {
   it('grows by 30 % per step, rounded to 10', () => {
     expect([0, 1, 2, 3, 4].map((n) => upgradePrice({ startArmy: n }, 'startArmy'))).toEqual([1000, 1300, 1690, 2200, 2860]);
     expect([0, 1, 2, 3, 4].map((n) => upgradePrice({ damage: n }, 'damage'))).toEqual([300, 390, 510, 660, 860]);
+  });
+
+  it('doubles per step for the start weapon (#154)', () => {
+    expect([0, 1, 2, 3].map((n) => upgradePrice({ startWeapon: n }, 'startWeapon'))).toEqual([2000, 4000, 8000, 16000]);
   });
 
   it('is null at the maximum', () => {
@@ -66,11 +70,11 @@ describe('upgradeEffects', () => {
   it('adds up the steps', () => {
     expect(upgradeEffects({ startArmy: 3, fireRate: 2, damage: 4, coinBonus: 5, startWeapon: 1 })).toEqual({
       extraSoldiers: 3,
-      startWeapon: 'machineGun',
+      startWeapon: 'shotgun',
       boost: { damage: 40, fireRate: 10 },
       coinBonus: 50,
     });
-    expect([2, 3, 4].map((startWeapon) => upgradeEffects({ startWeapon }).startWeapon)).toEqual(['shotgun', 'rocket', 'laser']);
+    expect([2, 3, 4].map((startWeapon) => upgradeEffects({ startWeapon }).startWeapon)).toEqual(['machineGun', 'rocket', 'laser']);
   });
 
   it('ignores unknown ids and counts a step above the maximum as the maximum', () => {

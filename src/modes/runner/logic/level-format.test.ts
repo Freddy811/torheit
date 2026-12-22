@@ -77,9 +77,9 @@ describe('validateLevel', () => {
       gates({ op: 'weapon' }, { op: 'add', value: 5 }),
     ];
     expect(problemsOf(valid({ sections }))).toEqual([
-      'sections[1].gates.left.weapon must be one of pistol, machineGun, shotgun, rocket, laser, got "bazooka"',
+      'sections[1].gates.left.weapon must be one of pistol, shotgun, machineGun, rocket, laser, got "bazooka"',
       'sections[1].gates.right.value must be left out (a weapon gate has no number), got 3',
-      'sections[2].gates.left.weapon must be one of pistol, machineGun, shotgun, rocket, laser, got nothing',
+      'sections[2].gates.left.weapon must be one of pistol, shotgun, machineGun, rocket, laser, got nothing',
     ]);
   });
 
@@ -140,7 +140,7 @@ describe('validateLevel', () => {
     ];
     expect(problemsOf(valid({ sections: [section({ crates } as never), section(), section()] }))).toEqual([
       'sections[0].crates[0].hp must be an integer ≥ 1, got 0',
-      'sections[0].crates[0].content.weapon must be one of pistol, machineGun, shotgun, rocket, laser, got "flamethrower"',
+      'sections[0].crates[0].content.weapon must be one of pistol, shotgun, machineGun, rocket, laser, got "flamethrower"',
       'sections[0].crates[1].content.amount must be an integer ≥ 1, got -2',
       'sections[0].crates[2].content.kind must be "weapon", "soldiers" or "vehicle", got "gold"',
     ]);

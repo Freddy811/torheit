@@ -12,7 +12,7 @@ Die aktuelle Version von `main` läuft auf GitHub Pages: <https://freddy811.gith
 
 Steuerung: Maus oder Finger ziehen, alternativ A/D oder Pfeiltasten. Tippen (oder Enter) startet ein Level und geht nach dem Ergebnis weiter; P oder Esc pausiert, von dort geht es auch ins Hauptmenü. Im Shop (nach jedem Level und im Hauptmenü) gibt es für Münzen dauerhafte Upgrades. Level, Münzen und Upgrades werden im Browser gespeichert und lassen sich im Hauptmenü zurücksetzen. Nach Level 20 beginnt das Spiel wieder bei Level 1.
 
-Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Start-Armee, `?mg` Start mit Maschinengewehr, `?weapon=laser` Start mit dieser Waffe (`pistol`, `machineGun`, `shotgun`, `rocket`, `laser`), `?level=2` direkt dieses Level (ein Sieg bringt Münzen, setzt den gespeicherten Level-Stand aber nie zurück), `?gates` Testlevel mit Schießtoren, `?obstacles` Testlevel mit Hindernissen, `?weapons` Testlevel mit allen Waffen, `?moving` Testlevel mit Wandertoren, `?vehicles` Testlevel mit Panzern und Hubschraubern, `?stumble` etwa alle zwei Sekunden stolpert ein Soldat (sonst nur alle 8–15 Sekunden), `?stress` Leistungsmessung.
+Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Start-Armee, `?mg` Start mit Maschinengewehr, `?weapon=laser` Start mit dieser Waffe (`pistol`, `shotgun`, `machineGun`, `rocket`, `laser`), `?level=2` direkt dieses Level (ein Sieg bringt Münzen, setzt den gespeicherten Level-Stand aber nie zurück), `?gates` Testlevel mit Schießtoren, `?obstacles` Testlevel mit Hindernissen, `?weapons` Testlevel mit allen Waffen, `?moving` Testlevel mit Wandertoren, `?vehicles` Testlevel mit Panzern und Hubschraubern, `?stumble` etwa alle zwei Sekunden stolpert ein Soldat (sonst nur alle 8–15 Sekunden), `?stress` Leistungsmessung.
 
 `?gates` spielt statt der echten Level ein kurzes Testlevel mit Schießtoren, etwa 25 Sekunden lang: <https://freddy811.github.io/torheit/?gates>. Wer erst kurz vor dem ersten Tor die Seite wechselt, verliert, weil dann kein Tor genug Treffer hat. Der Spielstand bleibt unberührt. Der Hinweis „Draufschießen!“, den es sonst nur beim allerersten Schießtor gibt, erscheint hier nach jedem Neuladen.
 
@@ -37,11 +37,11 @@ Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Star
 
 | Abschnitt | Waffe | Linkes Tor | Rechtes Tor | Danach |
 | --- | --- | --- | --- | --- |
-| 1 | Pistole, gleich eine Kiste mit der Schrotflinte | +30 | ×3 | eine Horde stürmt heran: Die Schrotflinte trifft aus der Nähe mit jeder Kugel |
-| 2 | Schrotflinte | Laser | Raketenwerfer | eine zähe Kiste (+40) und eine lange Horde: Raketen sprengen die Kiste, der Laser geht durch sie hindurch in die Horde |
-| 3 | Laser oder Raketenwerfer | Schrotflinte | Maschinengewehr | eine Kiste mit dem Laser |
-| 4 | Laser | Schießtor | +50 | jeder Strahl zählt das Tor um 1 hoch und trifft die Kiste mit dem Raketenwerfer dahinter |
-| 5 | Raketenwerfer | Raketenwerfer | Schrotflinte | Boss: Mit dem Raketenwerfer fällt er schnell, mit der Schrotflinte dauert es, weil die Kugeln auf 20 Abstand streuen |
+| 1 | Pistole, gleich eine Kiste mit der Schrotflinte | Schrotflinte: Die hat die Armee schon, also „+10 % FEUERRATE“ | ×3 | eine Horde stürmt heran: Die Schrotflinte trifft aus der Nähe mit jeder Kugel |
+| 2 | Schrotflinte | Laser | +40 | eine zähe Kiste (+40) und eine lange Horde: Der Laser geht durch die Kiste hindurch in die Horde |
+| 3 | Laser oder Schrotflinte | ×2 | Maschinengewehr, für den Laser ein Rückschritt | eine Kiste mit dem Laser: Wer ihn noch hat, bekommt +10 % Feuerrate |
+| 4 | Laser | Schießtor | +50 | jeder Strahl zählt das Tor um 1 hoch und trifft die Kiste mit dem Raketenwerfer dahinter. Der ist nicht besser: Der Laser bleibt, +10 % Feuerrate |
+| 5 | Laser | Raketenwerfer | +100 | Boss: Mit dem Raketenwerfer fällt er schneller |
 
 `?moving` spielt ein Testlevel mit sechs Wandertoren, etwa 35 Sekunden lang: <https://freddy811.github.io/torheit/?moving>. Es gibt keine Gegner vor dem Boss, und jeder Weg gewinnt. Der Spielstand bleibt unberührt.
 

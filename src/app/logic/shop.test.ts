@@ -46,13 +46,13 @@ describe('shopContent', () => {
     expect(row(flow, 'fireRate')).toMatchObject({ now: '+10 %', next: '+15 %' });
     expect(row(flow, 'damage')).toMatchObject({ now: '+30 %', next: '+40 %' });
     expect(row(flow, 'coinBonus')).toMatchObject({ now: '+0 %', next: '+10 %', step: 'Stufe 0 von 10' });
-    expect(row(flow, 'startWeapon')).toMatchObject({ now: 'Pistole', next: 'Maschinengewehr' });
+    expect(row(flow, 'startWeapon')).toMatchObject({ now: 'Pistole', next: 'Schrotflinte' });
   });
 
   it('is honest about damage and the start weapon', () => {
     const flow = shop(0);
     expect(row(flow, 'damage').note).toMatch(/Kisten und Bosse, ab Stufe 3 auch gegen Schilde/);
-    expect(row(flow, 'startWeapon').note).toMatch(/ersetzt/);
+    expect(row(flow, 'startWeapon').note).toMatch(/Nur bessere Waffen aus Kisten ersetzen sie/);
   });
 
   it('tells how many coins are missing', () => {

@@ -19,8 +19,10 @@ export type UpgradeId = 'startArmy' | 'fireRate' | 'damage' | 'coinBonus' | 'sta
 export type UpgradeSteps = Readonly<Record<string, number>>;
 
 export interface Upgrade {
-  /** Coins for the first step; every further one costs `PRICE_GROWTH` times as much. */
+  /** Coins for the first step; every further one costs `priceGrowth` times as much. */
   readonly basePrice: number;
+  /** Default `PRICE_GROWTH`. */
+  readonly priceGrowth?: number;
   readonly maxStep: number;
   /** What one step adds: soldiers, percent, or places in the weapon table. */
   readonly perStep: number;
@@ -39,7 +41,8 @@ export const UPGRADES: Readonly<Record<UpgradeId, Upgrade>> = {
   // A share of the weapon's own damage: +1 would double the pistol and do next to nothing for the rocket launcher.
   damage: { basePrice: 300, maxStep: 10, perStep: 10 },
   coinBonus: { basePrice: 300, maxStep: 10, perStep: 10 },
-  startWeapon: { basePrice: 2500, maxStep: WEAPON_IDS.length - 1, perStep: 1 },
+  // Every weapon wins far more than the one before (#154), so the price doubles.
+  startWeapon: { basePrice: 2000, priceGrowth: 2, maxStep: WEAPON_IDS.length - 1, perStep: 1 },
 };
 
 export const PRICE_GROWTH = 1.3;
@@ -55,10 +58,10 @@ export function upgradeStep(steps: UpgradeSteps, id: UpgradeId): number {
 
 /** Coins for the next step of `id`, or null if it is at its maximum. */
 export function upgradePrice(steps: UpgradeSteps, id: UpgradeId): number | null {
-  const { basePrice, maxStep } = UPGRADES[id];
+  const { basePrice, priceGrowth = PRICE_GROWTH, maxStep } = UPGRADES[id];
   const step = upgradeStep(steps, id);
   if (step >= maxStep) return null;
-  return Math.round((basePrice * PRICE_GROWTH ** step) / PRICE_UNIT) * PRICE_UNIT;
+  return Math.round((basePrice * priceGrowth ** step) / PRICE_UNIT) * PRICE_UNIT;
 }
 
 /** True if there is a next step of `id` and `coins` are enough for it. */

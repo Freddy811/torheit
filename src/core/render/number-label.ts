@@ -39,7 +39,7 @@ export const GLIDE_CROSSHAIR = `◀${CROSSHAIR}▶`;
 /** Drawn by hand: the font's own looks like a "+" from afar (#145). */
 const DIVIDE = '÷';
 /** Characters the atlas can draw; anything else becomes a gap. Capitals for weapon names on gates and crates (#26). */
-const CHARS = `0123456789+−×${DIVIDE}-${GLIDE_ARROWS}${CROSSHAIR}ABCDEFGHIJKLMNOPQRSTUVWXYZ`;
+const CHARS = `0123456789+−×${DIVIDE}-%${GLIDE_ARROWS}${CROSSHAIR}ABCDEFGHIJKLMNOPQRSTUVWXYZ`;
 const COLS = 8;
 const CELL = 128; // px per atlas cell (square)
 const FONT_PX = 100;

@@ -641,13 +641,13 @@ describe('buyUpgrade', () => {
   });
 
   it('changes nothing with too few coins or at the maximum', () => {
-    const store = memoryProgressStore({ coins: 2400, upgrades: { damage: 10 } });
+    const store = memoryProgressStore({ coins: 1900, upgrades: { damage: 10 } });
     const flow = createGameFlow(3, store);
     openShop(flow);
     const before = store.saved;
     expect(buyUpgrade(flow, 'startWeapon')).toBe(false);
     expect(buyUpgrade(flow, 'damage')).toBe(false);
-    expect(flow.coins).toBe(2400);
+    expect(flow.coins).toBe(1900);
     expect(store.saved).toBe(before);
   });
 

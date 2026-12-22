@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyCrateContent, createCrateState, hitCrate, type Crate } from './crates.ts';
+import { createCrateState, type Crate } from './crates.ts';
 import { createEnemyGroup, type EnemyGroupInit } from './enemies.ts';
 import { createGateRun, type GatePair } from './gate-pairs.ts';
 import { applyGate, gateLabel, isGoodGate } from './gates.ts';
@@ -52,7 +52,7 @@ const shootingPair = (distance: number, value = -100, max = 100): GatePair => ({
 
 describe('the weapon table', () => {
   it('has all five weapons of the GDD, each keyed by its id', () => {
-    expect(WEAPON_IDS).toEqual(['pistol', 'machineGun', 'shotgun', 'rocket', 'laser']);
+    expect(WEAPON_IDS).toEqual(['pistol', 'shotgun', 'machineGun', 'rocket', 'laser']);
     for (const id of WEAPON_IDS) {
       expect(WEAPONS[id].id).toBe(id);
       expect(WEAPONS[id].label).toMatch(/^[A-Z]+$/);
@@ -62,10 +62,10 @@ describe('the weapon table', () => {
     expect(isWeaponId(undefined)).toBe(false);
   });
 
-  it('keeps the GDD damage: 3 per pellet with 5 pellets, 20 per rocket, 2 per beam', () => {
+  it('keeps the GDD damage: 3 per pellet with 5 pellets, 20 per rocket, 4 per beam', () => {
     expect(WEAPONS.shotgun).toMatchObject({ damage: 3, pellets: 5 });
     expect(WEAPONS.rocket.damage).toBe(20);
-    expect(WEAPONS.laser.damage).toBe(2);
+    expect(WEAPONS.laser.damage).toBe(4);
   });
 });
 
@@ -77,9 +77,9 @@ describe('shotgun: spread', () => {
   });
 
   it('further away the pellets spread and fewer hit', () => {
-    expect(hitRate(WEAPONS.shotgun, 8)).toBe(5);
-    expect(hitRate(WEAPONS.shotgun, 16)).toBe(5 / 4);
-    const f = field([], [{ z: 116, count: 50, speed: 0 }]);
+    expect(hitRate(WEAPONS.shotgun, 9)).toBe(5);
+    expect(hitRate(WEAPONS.shotgun, 18)).toBe(5 / 4);
+    const f = field([], [{ z: 118, count: 50, speed: 0 }]);
     expect(kills(shoot('shotgun', 4, f))).toBe(5);
   });
 
@@ -107,7 +107,7 @@ describe('rocket launcher: area damage', () => {
   it('a blast kills several enemies of the group it hits', () => {
     expect(blastEnemies(WEAPONS.rocket)).toBe(5);
     const f = field([], [{ z: 110, count: 100, speed: 0 }]);
-    const events = shoot('rocket', 5, f); // 5 × 0.4 = 2 rockets
+    const events = shoot('rocket', 3, f); // 3 × 0.7 = 2 rockets
     expect(events.reduce((sum, e) => sum + e.shots, 0)).toBe(2);
     expect(kills(events)).toBe(2 * 5);
   });
@@ -120,7 +120,7 @@ describe('rocket launcher: area damage', () => {
 
   it('hits other targets within the radius as well, not those further away', () => {
     const f = field([crate(110.8, 100), crate(112, 100)], [{ z: 110, count: 100, speed: 0 }]);
-    const events = shoot('rocket', 5, f);
+    const events = shoot('rocket', 3, f);
     expect(f.crates[0]!.hp).toBe(100 - 2 * 20);
     expect(f.crates[1]!.hp).toBe(100);
     expect(events.map((e) => e.target.kind)).toEqual(['enemy', 'crate', 'enemy', 'crate']);
@@ -129,16 +129,16 @@ describe('rocket launcher: area damage', () => {
   it('deals the most damage per second on a single target', () => {
     const f = field([crate(110, 1000)]);
     shoot('rocket', 10, f);
-    expect(f.crates[0]!.hp).toBe(1000 - 4 * 20);
+    expect(f.crates[0]!.hp).toBe(1000 - 7 * 20);
   });
 
   it('counts 1 per rocket on a shooting gate; blasts do not raise gates', () => {
     const gateOnly = field([], [], [shootingPair(110)]);
-    shoot('rocket', 5, gateOnly, 1);
+    shoot('rocket', 3, gateOnly, 1);
     expect(gateOnly.gates![0]!.gate.value).toBe(-100 + 2);
 
     const crateBefore = field([crate(109.5, 1000)], [], [shootingPair(110)]);
-    shoot('rocket', 5, crateBefore, 1);
+    shoot('rocket', 3, crateBefore, 1);
     expect(crateBefore.crates[0]!.hp).toBe(1000 - 2 * 20);
     expect(crateBefore.gates![0]!.gate.value).toBe(-100);
   });
@@ -156,26 +156,26 @@ describe('laser: piercing', () => {
     const f = field([crate(108, 10)], [{ z: 105, count: 1, speed: 0 }]);
     const events = shoot('laser', 1, f);
     expect(f.enemies[0]!.count).toBe(0);
-    expect(f.crates[0]!.hp).toBe(10 - 2);
+    expect(f.crates[0]!.hp).toBe(10 - 4);
     expect(events.map((e) => e.target.kind)).toEqual(['enemy', 'crate']);
   });
 
   it('raises a shooting gate by 1 per beam and hits what is behind it', () => {
-    const f = field([crate(115, 10)], [], [shootingPair(110)]);
+    const f = field([crate(115, 20)], [], [shootingPair(110)]);
     shoot('laser', 3, f, 1);
     expect(f.gates![0]!.gate.value).toBe(-100 + 3);
-    expect(f.crates[0]!.hp).toBe(10 - 3 * 2);
+    expect(f.crates[0]!.hp).toBe(20 - 3 * 4);
   });
 
   it('stops after its pierce: targets further back stay untouched', () => {
     const crates = [crate(104, 50), crate(105, 50), crate(106, 50), crate(107, 50), crate(108, 50)];
     const f = field(crates);
     shoot('laser', 1, f);
-    expect(f.crates.map((c) => c.hp)).toEqual([48, 48, 48, 48, 50]);
+    expect(f.crates.map((c) => c.hp)).toEqual([46, 46, 46, 46, 50]);
   });
 
-  it('deals only 2 damage per second on a single target', () => {
-    expect(damagePerSecond(1, WEAPONS.laser)).toBe(2);
+  it('deals 4 damage per second on a single target, far less than the rocket launcher', () => {
+    expect(damagePerSecond(1, WEAPONS.laser)).toBe(4);
   });
 });
 
@@ -212,19 +212,11 @@ describe('each weapon leads in its own field (per soldier)', () => {
 });
 
 describe('weapons from crates and gates', () => {
-  it('a crate can hold any weapon and switches to it when it bursts', () => {
-    for (const weapon of WEAPON_IDS) {
-      expect(applyCrateContent({ count: 5, weapon: 'pistol' }, { kind: 'weapon', weapon }).weapon).toBe(weapon);
-      const state = createCrateState(crate(110, 3, { kind: 'weapon', weapon }));
-      expect(hitCrate(state, 3, { count: 5, weapon: 'pistol' }).army.weapon).toBe(weapon);
-    }
-  });
-
-  it('a rocket crate shot open by the laser switches the army to the rocket launcher', () => {
-    const armament = createArmament('laser');
-    const f = field([crate(105, 2, { kind: 'weapon', weapon: 'rocket' })]);
-    stepShooting(armament, { count: 1, distance: ARMY_AT }, f, 1);
-    expect(armament.weapon).toBe('rocket');
+  it('a laser crate shot open by rockets switches the army to the laser', () => {
+    const armament = createArmament('rocket');
+    const f = field([crate(105, 2, { kind: 'weapon', weapon: 'laser' })]);
+    stepShooting(armament, { count: 2, distance: ARMY_AT }, f, 1);
+    expect(armament.weapon).toBe('laser');
   });
 
   it('a weapon gate keeps the army size, is never red and shows its weapon', () => {

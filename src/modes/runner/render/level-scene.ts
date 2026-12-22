@@ -8,7 +8,7 @@ import { obstacleRect } from '../../../core/logic/obstacles.ts';
 import { trackCrates, trackEnemies, trackObstacles } from '../logic/track.ts';
 import type { LevelRun } from '../logic/level-run.ts';
 import { VEHICLES, VEHICLE_KINDS, type VehicleKind } from '../../../core/logic/vehicles.ts';
-import { WEAPONS, groupLine, type WeaponId } from '../../../core/logic/weapons.ts';
+import { WEAPONS, groupLine, type WeaponBoost, type WeaponId } from '../../../core/logic/weapons.ts';
 import { ARMY_FORMATION, FORMATION_SPACING } from '../../../core/render/army-view.ts';
 import { BossView } from './boss-view.ts';
 import { CratesView } from '../../../core/render/crates-view.ts';
@@ -26,6 +26,8 @@ import { Track } from './track.ts';
 const LOSS_EFFECT_TIME = 1.1;
 /** The "−N" of an obstacle that keeps taking soldiers waits here (share of its time) until it is done. */
 const LOSS_EFFECT_HOLD = 0.2;
+/** How long the boost for a weapon the army has no use for stays up (#154): two lines to read. */
+const BOOST_EFFECT_TIME = 1.6;
 /** An army this close (track units) to an obstacle runs in plain formation, see `nearObstacle`. */
 const OBSTACLE_NEAR = 4;
 /** Width over which shots at a shooting gate land. */
@@ -75,6 +77,11 @@ export class LevelScene {
   /** "−N" of the last boss strike or obstacle and how long it has been up. */
   private lossText = '';
   private lossSince = Infinity;
+  /** Fire rate the army just got instead of a weapon, and how long that has been up. */
+  private boostText = '';
+  private boostSince = Infinity;
+  /** Crates whose boost has been shown. */
+  private readonly boostsShown = new Set<number>();
   /** The last obstacle that took soldiers, and how many. */
   private lossIndex = -1;
   private lossSum = 0;
@@ -113,6 +120,7 @@ export class LevelScene {
     const { level } = this;
     const army = level.army;
     this.gateView.handle(level.gateEvents, time);
+    for (const e of level.gateEvents) if (e.type === 'gate' && e.boost) this.showBoost(e.boost);
     const weapon = this.shownWeapon;
     // Tracers fly to the middle of their target; rockets and shells explode at its front and beams flash there.
     const beams = this.beams;
@@ -257,16 +265,36 @@ export class LevelScene {
     this.hiddenBonus = 0;
     for (const kind of VEHICLE_KINDS) this.hiddenVehicles[kind] = 0;
     for (let i = 0; i < crates.length; i++) {
-      if (!this.crateView.burstInFlight(i, crates[i]!)) continue;
+      const { boost } = crates[i]!;
+      if (!this.crateView.burstInFlight(i, crates[i]!)) {
+        if (boost && !this.boostsShown.has(i)) {
+          this.boostsShown.add(i);
+          this.showBoost(boost);
+        }
+        continue;
+      }
       const content = crates[i]!.crate.content;
       if (content.kind === 'weapon') weaponInFlight = true;
       else this.hiddenBonus += crateBonus(content);
       if (content.kind === 'vehicle') this.hiddenVehicles[content.vehicle]++;
     }
     if (!weaponInFlight) this.shownWeapon = level.armament.weapon;
+    if (this.boostSince < BOOST_EFFECT_TIME) {
+      // Higher than a "−N", so both can be read.
+      const y = 3.5 + (this.boostSince / BOOST_EFFECT_TIME) * 0.6;
+      this.labels.add(this.boostText, army.x, y * labelScale, -army.distance, 0.6 * labelScale);
+      this.labels.add('FEUERRATE', army.x, (y - 0.45) * labelScale, -army.distance, 0.34 * labelScale);
+    }
+    this.boostSince += dt;
     const playingOut = this.enemyView.armyContactPending() + this.bossView.armyStrikePending() > 0;
     this.vehicles.sync(level.army.vehicles, this.hiddenVehicles, playingOut, this.shownCount(), level.obstacleHits.length > 0, this.hole);
     this.shots.update(dt, this.shownWeapon, this.shownSoldiers(), army.x, -army.distance, squeeze);
+  }
+
+  /** What the army got instead of a weapon rises above it. */
+  private showBoost(boost: WeaponBoost): void {
+    this.boostText = `+${boost.fireRate} %`;
+    this.boostSince = 0;
   }
 
   /** A "−N" above the army, rising since `since` seconds. */

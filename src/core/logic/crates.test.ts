@@ -27,7 +27,7 @@ const bonusCrate = (hp = 150, amount = 10): Crate => ({
   hp,
   content: { kind: 'soldiers', amount },
 });
-const army = (count: number): CrateArmy => ({ count, weapon: 'pistol' });
+const army = (count: number): CrateArmy => ({ count });
 
 /** Fires `shots` hits of `damage` each, threading crate and army through. */
 function shoot(state: CrateState, a: CrateArmy, shots: number, damage = 1) {
@@ -78,16 +78,15 @@ describe('hitCrate', () => {
     expect(crateLabel(r.state)).toBe('148');
   });
 
-  it('150 HP crate bursts after exactly 150 pistol hits and hands out the machine gun', () => {
+  it('150 HP crate bursts after exactly 150 pistol hits', () => {
     const before = shoot(createCrateState(mgCrate()), army(20), 149);
     expect(before.state.status).toBe('standing');
-    expect(before.army.weapon).toBe('pistol');
 
     const r = hitCrate(before.state, 1, before.army);
     expect(r.burst).toBe(true);
     expect(r.state.hp).toBe(0);
     expect(r.state.status).toBe('burst');
-    expect(r.army).toEqual({ count: 20, weapon: 'machineGun' });
+    expect(r.army).toEqual({ count: 20 });
   });
 
   it('overkill clamps HP at 0', () => {
@@ -122,18 +121,12 @@ describe('hitCrate', () => {
 });
 
 describe('applyCrateContent', () => {
-  it('weapon content switches the weapon, keeps the count', () => {
-    expect(applyCrateContent(army(7), { kind: 'weapon', weapon: 'machineGun' })).toEqual({
-      count: 7,
-      weapon: 'machineGun',
-    });
+  it('soldier content adds soldiers', () => {
+    expect(applyCrateContent(army(7), { kind: 'soldiers', amount: 8 })).toEqual({ count: 15 });
   });
 
-  it('soldier content adds soldiers, keeps the weapon', () => {
-    expect(applyCrateContent(army(7), { kind: 'soldiers', amount: 8 })).toEqual({
-      count: 15,
-      weapon: 'pistol',
-    });
+  it('weapon content keeps the count', () => {
+    expect(applyCrateContent(army(7), { kind: 'weapon', weapon: 'machineGun' })).toEqual({ count: 7 });
   });
 });
 
@@ -144,7 +137,7 @@ describe('contactCrate – bounce', () => {
 
     const r = contactCrate(shot.state, shot.army);
     expect(r.lost).toBe(4);
-    expect(r.army).toEqual({ count: 26, weapon: 'pistol' });
+    expect(r.army).toEqual({ count: 26 });
     expect(r.state.status).toBe('bounced');
     expect(r.defeated).toBe(false);
   });
@@ -153,7 +146,7 @@ describe('contactCrate – bounce', () => {
     const shot = shoot(createCrateState(mgCrate()), army(30), 150);
     const r = contactCrate(shot.state, shot.army);
     expect(r.lost).toBe(0);
-    expect(r.army).toEqual({ count: 30, weapon: 'machineGun' });
+    expect(r.army).toEqual({ count: 30 });
     expect(r.state.status).toBe('burst');
   });
 
@@ -177,7 +170,6 @@ describe('contactCrate – bounce', () => {
     const r = contactCrate(shot.state, shot.army);
     expect(r.lost).toBe(0);
     expect(r.state.status).toBe('bounced');
-    expect(r.army.weapon).toBe('pistol');
   });
 
   it('crate is gone after bouncing: no second loss, no more hits', () => {
@@ -188,7 +180,6 @@ describe('contactCrate – bounce', () => {
 
     const hit = hitCrate(first.state, 200, first.army);
     expect(hit.burst).toBe(false);
-    expect(hit.army.weapon).toBe('pistol');
   });
 
   it('bounce down to exactly 0 → defeat', () => {
@@ -221,7 +212,7 @@ describe('crate collision', () => {
   });
 
   it('a crate that is gone is not touched', () => {
-    const army: CrateArmy = { count: 10, weapon: 'pistol' };
+    const army: CrateArmy = { count: 10 };
     const gone = contactCrate(createCrateState(mgCrate()), army).state;
     expect(touchesCrate(gone, { x: 0, distance: 40 }, 1)).toBe(false);
   });
