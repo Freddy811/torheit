@@ -71,6 +71,8 @@ export interface ArmyGround {
   readonly fit: number;
   /** The soldier at scene position (x, z) leaves the army here. Nobody falls. */
   leave(x: number, z: number): void;
+  /** Nearest scene z to `z` at which something that reaches `half` ahead and behind stands wholly on the step the army is leaving. */
+  restZ(z: number, half: number): number;
 }
 
 const NO_SQUEEZE: Readonly<EdgeSqueeze> = createEdgeSqueeze();

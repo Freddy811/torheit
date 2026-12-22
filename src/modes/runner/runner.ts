@@ -166,7 +166,9 @@ export class Runner {
     labels.begin(); // crates, enemies and the finale target add their numbers
     scene.update(dt, time, camera.zoom, squeeze);
     ground?.update(labels);
-    army.update(climb?.count ?? scene.shownSoldiers(), armyX, armyZ, time, dt, squeeze, this.trail, edge, scene.falling, scene.armyObstacles, ground);
+    if (climb) scene.vehicles.climb(climb.count, this.stairs);
+    const soldiers = climb ? Math.max(0, climb.count - scene.vehicles.strength) : scene.shownSoldiers();
+    army.update(soldiers, armyX, armyZ, time, dt, squeeze, this.trail, edge, scene.falling, scene.armyObstacles, ground);
     scene.vehicles.update(dt, time, army, armyX, armyZ, labels, camera.zoom, this.stage.camera.position.x, ground);
     ground?.updateStaying(time);
     scene.falling.update(dt); // both sides have reported who fell

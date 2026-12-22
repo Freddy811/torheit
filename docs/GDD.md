@@ -181,6 +181,7 @@ Für Fahrzeuge gilt (#29):
 - **Waffen:** Fahrzeuge haben eigene Waffen, ein Waffenfund ändert sie nicht. Feuerrate und Schaden aus dem Shop gelten auch für sie. Sie laden ständig nach und schießen, sobald ein Ziel in Reichweite ist.
 - **Ziele:** Der Panzer schießt auf dasselbe Ziel wie die Soldaten, an einem Schießtor zählt sein Schuss 1. Der Hubschrauber schießt nur auf die nächste Kiste, auch über Horden hinweg, und tut im Bosskampf nichts.
 - **Darstellung (#30):** Fahrzeuge tragen eine kleine Zahl mit dem, was sie gerade zählen. So ist zu sehen, warum die Armee-Zahl höher ist als die sichtbaren Soldaten. Ein beschädigtes Fahrzeug ist zusätzlich dunkler. Der Panzer steht genau dort, wo ihn ein Hindernis trifft, die Soldaten machen ihm Platz. Hubschrauber schweben links und rechts über dem hinteren Teil der Armee und verdecken nichts, was vor ihr liegt.
+- **Bonus-Treppe:** Fahrzeuge steigen mit. Auf den unteren Stufen bleiben zuerst Soldaten zurück, dann Panzer, zuletzt Hubschrauber, wie bei Verlusten. Wer zurückbleibt, bleibt auf seiner Stufe stehen. Multiplikator und Münzen hängen nur von der Armee-Zahl ab (#30).
 - **Höchstzahl:** Ein Level enthält höchstens 2 Panzer und 2 Hubschrauber, das Level-Format prüft das.
 
 | Fahrzeug | Schaden | Feuerrate | Reichweite | Wirkung |

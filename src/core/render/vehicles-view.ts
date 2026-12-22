@@ -38,6 +38,16 @@ const WRECK = 0.22;
 const KICK_RATE = 5;
 const KICK = 0.12;
 
+/**
+ * A vehicle left on the stairs is in its place after about 1/n seconds. A tank
+ * stays in the gap the soldiers left for it, where it is easy to see; only if
+ * another one still has to get past, it goes this far aside.
+ */
+const PARK_RATE = 7;
+const PARK_ASIDE = 1.2;
+/** A helicopter hovers this high there, just above the heads. */
+const PARK_Y = 1.5;
+
 /** A wreck: seconds until it is gone, share of that in which it shrinks away. */
 const WRECK_TIME = 1;
 const WRECK_SHRINK = 0.35;
@@ -55,6 +65,12 @@ interface ShownVehicle extends Vehicle {
   active: boolean;
   /** Seconds since it joined. */
   age: number;
+  /** How dark it is: 1, or less if it was damaged in a fight. */
+  shade: number;
+  /** It stays behind on the stairs, where it goes to (`x`, `z`). */
+  parked: boolean;
+  parkX: number;
+  parkZ: number;
   /** 1 right after a shot, decays to 0. */
   kick: number;
   /** Where it was drawn last, scene coordinates. */
@@ -115,13 +131,14 @@ export class VehiclesView {
   private readonly rotor = new THREE.Object3D();
   private readonly rotorMatrix = new THREE.Matrix4();
   private readonly tint = new THREE.Color();
+  private climbing = false;
   private speed = 0;
   private lastZ = NaN;
 
   /** `onWreck`: a vehicle fell at (x, z), scene coordinates; shows a blast of `radius` there. */
   constructor(private readonly onWreck: (x: number, z: number, radius: number) => void = () => {}) {
     this.places = VEHICLE_KINDS.flatMap((kind) =>
-      Array.from({ length: MAX_PER_KIND }, (_, slot) => ({ kind, slot, strength: 0, loaded: 0, active: false, age: 0, kick: 0, x: 0, y: 0, z: 0 })),
+      Array.from({ length: MAX_PER_KIND }, (_, slot) => ({ kind, slot, strength: 0, loaded: 0, active: false, age: 0, shade: 1, parked: false, parkX: 0, parkZ: 0, kick: 0, x: 0, y: 0, z: 0 })),
     );
     for (let i = 0; i < MAX_WRECKS; i++) {
       this.wrecks.push({ kind: 'tank', age: WRECK_TIME, x: 0, y: 0, z: 0, vy: 0, vz: 0, roll: 0, side: 1, drops: false });
@@ -172,6 +189,7 @@ export class VehiclesView {
     atObstacle = false,
     hole: TrackRect | null = null,
   ): void {
+    if (this.climbing) return;
     for (const place of this.places) {
       const v = visible(vehicles, place, hidden[place.kind]);
       if (!place.active) {
@@ -190,6 +208,33 @@ export class VehiclesView {
     this.shown.count = count;
     settleVehicles(this.shown);
     for (const place of this.places) if (place.active && place.strength <= 0) this.fall(place, null);
+  }
+
+  /**
+   * The army climbs the bonus stairs and `count` still go on (logic/climb.ts of
+   * the runner). As with losses, soldiers stay behind first, then tanks, then
+   * helicopters; those stay in sight on the step the army is leaving. Call
+   * every frame before the army is drawn; from the first call on `sync` does nothing.
+   */
+  climb(count: number, ground: ArmyGround): void {
+    this.climbing = true;
+    this.shown.count = count;
+    settleVehicles(this.shown);
+    for (const place of this.places) {
+      if (!place.active || place.strength > 0) continue;
+      this.remove(place);
+      place.parked = true;
+      const tank = place.kind === 'tank';
+      place.parkX = place.x + (tank && this.count('tank') > 0 ? PARK_ASIDE : 0);
+      place.parkZ = ground.restZ(place.z, TANK_LENGTH / 2);
+    }
+  }
+
+  /** How many stayed behind on the stairs. */
+  get parked(): number {
+    let n = 0;
+    for (const place of this.places) if (place.parked) n++;
+    return n;
   }
 
   /** The vehicle of `kind` that shot last, i.e. has loaded least, kicks and writes its muzzle to `out`. False if none is shown. */
@@ -227,6 +272,7 @@ export class VehiclesView {
     for (const place of this.places) {
       if (!place.active) {
         if (place.kind === 'tank') army.tankRoom[place.slot] = 0;
+        if (place.parked && ground) this.drawParked(place, dt, time, ground);
         continue;
       }
       place.age += dt;
@@ -267,11 +313,12 @@ export class VehiclesView {
         roll = Math.sin(phase * 0.7) * 0.06;
         number = HELICOPTER_NUMBER;
       }
-      const worth = VEHICLES[place.kind].worth;
-      const shade = place.strength >= worth ? 1 : DAMAGED + ((1 - DAMAGED) * 0.7 * place.strength) / worth;
+      const { worth } = VEHICLES[place.kind];
+      // On the stairs the number goes down because others stay behind: that is no damage.
+      if (!this.climbing) place.shade = place.strength >= worth ? 1 : DAMAGED + ((1 - DAMAGED) * 0.7 * place.strength) / worth;
       dummy.position.set(place.x, place.y, place.z);
       dummy.rotation.set(pitch, 0, roll);
-      this.draw(place.kind, size, shade, time * ROTOR_SPIN + place.slot);
+      this.draw(place.kind, size, place.shade, time * ROTOR_SPIN + place.slot);
       labels.add(String(place.strength), place.x, place.y + number.y, place.z + number.z, numberHeight, 0, Infinity, NUMBER_FRONT);
     }
     for (const w of this.wrecks) if (w.age < WRECK_TIME) this.drawWreck(w, dt);
@@ -281,6 +328,18 @@ export class VehiclesView {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.instanceColor!.needsUpdate = true;
     }
+  }
+
+  /** One that stayed behind on the stairs: a tank makes way for the next one, a helicopter comes lower. */
+  private drawParked(place: ShownVehicle, dt: number, time: number, ground: ArmyGround): void {
+    const t = 1 - Math.exp(-PARK_RATE * dt);
+    const height = ground.heightAt(place.parkZ) + (place.kind === 'tank' ? 0 : PARK_Y);
+    place.x += (place.parkX - place.x) * t;
+    place.y += (height - place.y) * t;
+    place.z += (place.parkZ - place.z) * t;
+    this.dummy.position.set(place.x, place.y, place.z);
+    this.dummy.rotation.set(0, 0, 0);
+    this.draw(place.kind, 1, place.shade, time * ROTOR_SPIN);
   }
 
   private drawWreck(w: Wreck, dt: number): void {

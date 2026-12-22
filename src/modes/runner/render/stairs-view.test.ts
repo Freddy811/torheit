@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ArmyView } from '../../../core/render/army-view.ts';
+import { TANK_LENGTH, addVehicle, type Vehicle } from '../../../core/logic/vehicles.ts';
 import type { NumberLabels } from '../../../core/render/number-label.ts';
-import { STAIRS_AHEAD, STEP_DEPTH, STEP_HEIGHT, climbDone, climbPose, createClimb, createClimbPose, stepClimb, stepMiddle } from '../logic/climb.ts';
+import { VehiclesView } from '../../../core/render/vehicles-view.ts';
+import { STAIRS_AHEAD, STEP_DEPTH, STEP_HEIGHT, climbDone, climbPose, createClimb, createClimbPose, stepClimb, stepMiddle, type Climb } from '../logic/climb.ts';
 import { STAIRS } from '../logic/stairs.ts';
 import { StairsView } from './stairs-view.ts';
 
@@ -41,6 +43,62 @@ const color = (view: StairsView, i: number): string => {
   view.steps.getColorAt(i, c);
   return c.getHexString();
 };
+
+/** The same with vehicles in the army; `armyLeft` counts them, too. */
+function climbWithVehicles(armyLeft: number, bestArmy: number) {
+  const labels = { add: () => {} } as unknown as NumberLabels;
+  const vehicles: Vehicle[] = [];
+  for (const kind of ['tank', 'tank', 'helicopter', 'helicopter'] as const) addVehicle(vehicles, kind);
+  const army = new ArmyView();
+  const view = new StairsView();
+  const shown = new VehiclesView();
+  shown.sync(vehicles, { tank: 0, helicopter: 0 }, false, armyLeft);
+  let time = 0;
+  for (; time < 2; time += 1 / 60) {
+    army.update(armyLeft - 30, 0, -300, time);
+    shown.update(1 / 60, time, army, 0, -300, labels);
+  }
+  const climb = createClimb(armyLeft, bestArmy, 0, 300);
+  view.start(climb);
+  const pose = createClimbPose();
+  while (!climbDone(climb)) {
+    time += 1 / 60;
+    stepClimb(climb, 1 / 60);
+    climbPose(climb, pose);
+    view.update(labels);
+    shown.climb(pose.count, view);
+    army.update(pose.count - shown.strength, pose.x, -pose.distance, time, 1 / 60, undefined, undefined, Infinity, undefined, undefined, view);
+    shown.update(1 / 60, time, army, pose.x, -pose.distance, labels, 1, 0, view);
+    expect(army.figures + shown.strength).toBe(pose.count);
+    expect(shown.count('tank') + shown.count('helicopter') + shown.parked).toBe(4);
+  }
+  return { climb, shown };
+}
+
+describe('StairsView with vehicles (#30)', () => {
+  const step = (climb: Climb, z: number) => Math.floor((-z - climb.base) / STEP_DEPTH);
+
+  it('takes them all to the top while enough soldiers can stay behind', () => {
+    const { climb, shown } = climbWithVehicles(200, 200);
+    expect(shown.parked).toBe(0);
+    const last = climb.counts.length - 1;
+    for (const p of [...positions(shown.tanks), ...positions(shown.helicopters)]) expect(step(climb, p.z)).toBe(last);
+    // Both tanks stand wholly on the step.
+    for (const { z } of positions(shown.tanks)) expect(Math.abs(-z - stepMiddle(climb, last))).toBeLessThanOrEqual((STEP_DEPTH - TANK_LENGTH) / 2);
+  });
+
+  it('leaves tanks behind before helicopters, in sight on a lower step', () => {
+    const { climb, shown } = climbWithVehicles(40, 50); // exactly enough for the last step: nearly all stay behind
+    expect(climb.counts.at(-1)).toBe(1);
+    expect(shown.count('tank')).toBe(0);
+    expect(shown.count('helicopter')).toBe(1);
+    expect(positions(shown.tanks)).toHaveLength(2);
+    for (const { y, z } of positions(shown.tanks)) {
+      expect(step(climb, z)).toBeLessThan(climb.counts.length - 1);
+      expect(y).toBeCloseTo((step(climb, z) + 1) * STEP_HEIGHT, 1);
+    }
+  });
+});
 
 describe('StairsView', () => {
   it('leaves nobody out: whoever does not climb on stands on a step below', () => {
