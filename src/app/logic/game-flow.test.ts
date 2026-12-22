@@ -22,6 +22,7 @@ import {
   updateFlow,
   type GameFlow,
 } from './game-flow.ts';
+import { hordeCut } from './defeat-help.ts';
 import { memoryProgressStore, storageProgressStore } from './save.ts';
 import { fakeStorage } from './storage-stub.ts';
 
@@ -661,5 +662,67 @@ describe('buyUpgrade', () => {
 
   it('counts a saved step above the maximum as the maximum', () => {
     expect(createGameFlow(3, memoryProgressStore({ upgrades: { coinBonus: 99 } })).coinBonus).toBe(100);
+  });
+});
+
+describe('defeats per level (#40)', () => {
+  const lose = (flow: GameFlow): void => {
+    startLevel(flow);
+    endLevel(flow, 'defeat', 0);
+  };
+
+  it('are counted and saved at once, and survive a reload', () => {
+    const storage = fakeStorage();
+    for (let i = 1; i <= 3; i++) {
+      const flow = createGameFlow(5, storageProgressStore(storage));
+      lose(flow);
+      expect(endLevel(flow, 'defeat', 0)).toBe(false); // counts only once
+      expect(flow.defeats).toEqual({ 0: i });
+    }
+    const flow = createGameFlow(5, storageProgressStore(storage));
+    expect(hordeCut(flow.defeats, flow.level)).toBe(5);
+    expect(flow.hasProgress).toBe(false); // still nothing won
+  });
+
+  it('go on counting through "Nochmal" and the shop', () => {
+    const flow = createGameFlow(5, memoryProgressStore({ level: 2 }));
+    lose(flow);
+    settle(flow);
+    nextLevel(flow);
+    lose(flow);
+    settle(flow);
+    openShop(flow);
+    closeShop(flow);
+    lose(flow);
+    expect(flow.defeats).toEqual({ 2: 3 });
+  });
+
+  it('are forgotten for a level once it is won', () => {
+    const store = memoryProgressStore({ level: 2, defeats: { 2: 6, 4: 1 } });
+    const flow = createGameFlow(5, store);
+    startLevel(flow);
+    endLevel(flow, 'victory', 10, 5);
+    expect(flow.defeats).toEqual({ 4: 1 });
+    expect(store.saved.defeats).toEqual({ 4: 1 });
+    expect(flow.coinsWon).toBe(350); // full coins with help
+  });
+
+  it('do not count leaving for the menu', () => {
+    const store = memoryProgressStore({ level: 2 });
+    const flow = createGameFlow(5, store);
+    startLevel(flow);
+    pause(flow);
+    toMenu(flow);
+    expect(flow.defeats).toEqual({});
+    expect(store.saved.defeats).toEqual({});
+  });
+
+  it('are deleted with the progress', () => {
+    const store = memoryProgressStore({ level: 2, defeats: { 2: 4 } });
+    const flow = createGameFlow(5, store);
+    askReset(flow);
+    resetProgress(flow);
+    expect(flow.defeats).toEqual({});
+    expect(store.saved.defeats).toEqual({});
   });
 });

@@ -19,6 +19,7 @@ import { createLevelRun, stepLevel, type LevelRun } from './logic/level-run.ts';
 import type { Level } from './logic/level-format.ts';
 import { RUNNER_CONFIG } from './logic/runner-config.ts';
 import { STAIRS, reachedStep } from './logic/stairs.ts';
+import { withSmallerHordes } from './logic/smaller-hordes.ts';
 import { lateralLimit } from './logic/track.ts';
 import { CameraRig } from './render/camera-rig.ts';
 import { LevelScene } from './render/level-scene.ts';
@@ -38,6 +39,8 @@ export interface RunnerOptions {
   readonly startWeapon: WeaponId | null;
   /** The upgrades bought so far; asked whenever a level is built. */
   readonly upgrades: () => UpgradeSteps;
+  /** Percent by which the hordes of a level are smaller (#40); asked whenever a level is built. */
+  readonly hordeCut: (levelIndex: number) => number;
   /** Seconds of running between two stumbles of a soldier (#121); default: rarely. */
   readonly stumblePause?: StumblePause;
 }
@@ -182,10 +185,10 @@ export class Runner {
 
   private createLevel(index: number): LevelRun {
     const data = this.options.levels[index]!;
-    this.bestArmy = data.bestArmy; // stays the measure without upgrades (#33)
+    this.bestArmy = data.bestArmy; // stays the measure without upgrades (#33) and help (#40)
     const { extraSoldiers, startWeapon, boost } = upgradeEffects(this.options.upgrades());
     return createLevelRun(
-      data.track,
+      withSmallerHordes(data.track, this.options.hordeCut(index)),
       this.options.startArmy ?? data.startArmy + extraSoldiers,
       this.options.startWeapon ?? startWeapon,
       data.boss,

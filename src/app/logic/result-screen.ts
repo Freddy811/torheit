@@ -1,3 +1,4 @@
+import { hordeCut } from './defeat-help.ts';
 import type { GameFlow, Outcome } from './game-flow.ts';
 
 /**
@@ -31,7 +32,7 @@ export interface ResultContent {
   coins: string | null;
   /** The multiplier and what is in hand now: "Treppe ×3 · Gesamt 1.240". */
   coinsLine: string;
-  /** The wink: one short line. */
+  /** The wink: one short line. After a defeat that brings help it says so instead (#40). */
   quip: string;
   /** Label of the continue button. */
   action: 'Weiter' | 'Nochmal';
@@ -39,7 +40,7 @@ export interface ResultContent {
 
 /** The result screen's content, or null when the flow is not in the result phase. */
 export function resultContent(
-  flow: Pick<GameFlow, 'phase' | 'outcome' | 'level' | 'armyLeft' | 'multiplier' | 'coins' | 'coinsWon'>,
+  flow: Pick<GameFlow, 'phase' | 'outcome' | 'level' | 'armyLeft' | 'multiplier' | 'coins' | 'coinsWon' | 'defeats'>,
 ): ResultContent | null {
   if (flow.phase !== 'result' || flow.outcome === null) return null;
   const level = `Level ${flow.level + 1}`;
@@ -56,6 +57,7 @@ export function resultContent(
       action: 'Weiter',
     };
   }
+  const cut = hordeCut(flow.defeats, flow.level);
   return {
     outcome: 'defeat',
     title: 'Niederlage',
@@ -64,7 +66,7 @@ export function resultContent(
     armyLabel: '',
     coins: null,
     coinsLine: '',
-    quip: defeatQuip(flow.level),
+    quip: cut > 0 ? helpLine(cut) : defeatQuip(flow.level),
     action: 'Nochmal',
   };
 }
@@ -89,6 +91,11 @@ export const DEFEAT_QUIPS: readonly string[] = [
 export function defeatQuip(level: number): string {
   const i = ((Math.floor(level) % DEFEAT_QUIPS.length) + DEFEAT_QUIPS.length) % DEFEAT_QUIPS.length;
   return DEFEAT_QUIPS[i]!;
+}
+
+/** Tells that the hordes will be `percent` smaller in the next try. */
+export function helpLine(percent: number): string {
+  return `Die Horden werden müde: ${percent}\u00a0% kleiner.`;
 }
 
 /** How to leave the screen, for touch or for mouse and keyboard (GDD "Steuerung"). */

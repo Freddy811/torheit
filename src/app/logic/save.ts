@@ -1,10 +1,10 @@
 /**
  * What is kept between visits (GDD "Technik": Speicherstand): the level to play
- * next, coins, upgrades and the hints already shown.
+ * next, coins, upgrades, defeats and the hints already shown.
  *
  * `storageProgressStore` keeps it as JSON in localStorage:
  *
- *   {"version":1,"level":2,"coins":170,"upgrades":{"coinBonus":1},"hints":["shootingGate"]}
+ *   {"version":1,"level":2,"coins":170,"upgrades":{"coinBonus":1},"defeats":{"2":3},"hints":["shootingGate"]}
  *
  * - Version 0 (before #35) had no `version`, only `level` and `hints`. It is
  *   understood when read and rewritten as version 1 by the next save.
@@ -21,6 +21,7 @@
  */
 
 import type { UpgradeSteps } from '../../core/logic/upgrades.ts';
+import type { DefeatCounts } from './defeat-help.ts';
 
 export interface Progress {
   /**
@@ -31,9 +32,11 @@ export interface Progress {
   /** Coins in hand, a whole number. */
   readonly coins: number;
   readonly upgrades: UpgradeSteps;
+  /** Defeats per level since its last victory (#40). */
+  readonly defeats: DefeatCounts;
 }
 
-export const NO_PROGRESS: Progress = { level: null, coins: 0, upgrades: {} };
+export const NO_PROGRESS: Progress = { level: null, coins: 0, upgrades: {}, defeats: {} };
 
 /** Where the progress is kept between visits. */
 export interface ProgressStore {
@@ -67,14 +70,20 @@ const isObject = (value: unknown): value is Json => typeof value === 'object' &&
 const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 const isNewer = (raw: Json): boolean => typeof raw.version === 'number' && raw.version > SAVE_VERSION;
 
+/** The entries of `value` that are whole numbers. */
+function counts(value: unknown): Record<string, number> {
+  const entries = isObject(value) ? Object.entries(value) : [];
+  return Object.fromEntries(entries.filter((entry): entry is [string, number] => isCount(entry[1])));
+}
+
 /** Reads a save of any known version; whatever is missing or broken counts as not there. */
 function parse(raw: Json): SaveData {
   const level = raw.version === undefined && raw.level === 0 ? LEVELS_BEFORE_39 : raw.level;
-  const upgrades = isObject(raw.upgrades) ? Object.entries(raw.upgrades) : [];
   return {
     level: isCount(level) && level > 0 ? level : null,
     coins: isCount(raw.coins) ? raw.coins : 0,
-    upgrades: Object.fromEntries(upgrades.filter((entry): entry is [string, number] => isCount(entry[1]))),
+    upgrades: counts(raw.upgrades),
+    defeats: counts(raw.defeats),
     hints: Array.isArray(raw.hints) ? raw.hints.filter((id) => typeof id === 'string') : [],
   };
 }
@@ -108,8 +117,8 @@ export function storageProgressStore(storage: KeyValueStorage | null, key = PROG
   };
   return {
     load() {
-      const { level, coins, upgrades } = read();
-      return { level, coins, upgrades };
+      const { level, coins, upgrades, defeats } = read();
+      return { level, coins, upgrades, defeats };
     },
     save: write,
     hintSeen(id) {
