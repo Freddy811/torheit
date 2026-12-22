@@ -12,7 +12,7 @@
  *   firepower).
  *
  * From level 4 on every level has at least one trap from "Fallen wie in den
- * Ads": the obvious gate is the wrong one. `levels.test.ts` names them and
+ * Ads": the obvious gate is the wrong one. `testing/levels-suite.ts` names them and
  * checks them, plays every gate route of every level (the best one must
  * win, a bad one must lose) and checks the pace: 30–45 s for levels 1–3, up
  * to 60 s after that, and never long without anything happening.
@@ -142,7 +142,7 @@ export const LEVEL_DATA: readonly LevelData[] = [
  * The loaded levels, in play order: the hand-built ones, then 11 to 20 from the
  * generator. `bestArmy` is stored, as the level checker is too slow for the
  * game: after a change to a level or the game rules `npm run levels` writes
- * best-armies.json anew; levels.test.ts fails as long as it is out of date.
+ * best-armies.json anew; levels-1-10.test.ts and so on fail as long as it is out of date.
  */
 export const LEVELS: readonly Level[] = [...LEVEL_DATA, ...GENERATED_LEVELS.map(({ data }) => data)].map((data, i) => ({
   ...loadLevel(data, i),

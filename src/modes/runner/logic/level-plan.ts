@@ -64,13 +64,37 @@ export interface ObstaclePlan extends Omit<ObstacleData, 'at'> {
   readonly after: number;
 }
 
-export interface SectionPlan {
-  readonly left: Gate;
-  readonly right: Gate;
+/** What stands behind the gate of a section. */
+interface TargetsPlan {
   readonly crates?: readonly CratePlan[];
   readonly groups?: readonly GroupPlan[];
   readonly obstacles?: readonly ObstaclePlan[];
 }
+
+export interface PairPlan extends TargetsPlan {
+  readonly left: Gate;
+  readonly right: Gate;
+}
+
+/** A single gliding gate in place of the pair. */
+export interface GlidePlan extends TargetsPlan {
+  readonly gate: Gate;
+  readonly phase: number;
+}
+
+export type SectionPlan = PairPlan | GlidePlan;
+
+export interface BossPlan {
+  readonly hp: number;
+  readonly strikeInterval: number;
+  /** Share of the army a strike takes, default `STRIKE_FRACTION`. */
+  readonly strikeFraction?: number;
+  /** Soldiers a strike takes at least, default 1. */
+  readonly strikeAtLeast?: number;
+}
+
+/** Share of the army a boss strike takes up to level 20. */
+export const STRIKE_FRACTION = 0.3;
 
 /**
  * Builds level data from a plan with sections of `length`.
@@ -80,12 +104,12 @@ export interface SectionPlan {
  * waits on the bridge instead, the last one at the boss's feet and the others
  * in a row in front of it, and sets off just in time (`wake`). From then on it
  * is exactly where it would have been, so waiting changes nothing in a fight
- * as long as a group sets off before it comes into range (levels.test.ts).
+ * as long as a group sets off before it comes into range (testing/levels-suite.ts).
  */
 export function planLevel(
   name: string,
   length: number,
-  boss: { hp: number; strikeInterval: number },
+  { hp, strikeInterval, strikeFraction = STRIKE_FRACTION, strikeAtLeast }: BossPlan,
   sections: readonly SectionPlan[],
 ): LevelData {
   // From the last group to the first: each waits in front of the one behind it.
@@ -118,9 +142,9 @@ export function planLevel(
   return {
     name,
     startArmy: 1,
-    sections: sections.map(({ left, right, crates = [], groups = [] }, i) => ({
+    sections: sections.map(({ crates = [], groups = [], ...section }, i) => ({
       length: i === sections.length - 1 ? LAST_LENGTH : length,
-      gates: { at: GATE_AT, left, right },
+      gates: 'gate' in section ? { at: GATE_AT, gate: section.gate, phase: section.phase } : { at: GATE_AT, left: section.left, right: section.right },
       crates: crates.map(({ after, ...crate }) => ({ ...crate, at: GATE_AT + after })),
       enemies: groups.map((group) => {
         const { meet: _, ...data } = group;
@@ -128,7 +152,7 @@ export function planLevel(
       }),
       ...(obstacles[i]!.length > 0 ? { obstacles: obstacles[i]! } : {}),
     })),
-    finale: { boss: { ...boss, strike: { kind: 'fraction', fraction: 0.3 } } },
+    finale: { boss: { hp, strikeInterval, strike: { kind: 'fraction', fraction: strikeFraction, ...(strikeAtLeast ? { atLeast: strikeAtLeast } : {}) } } },
   };
 }
 

@@ -5,7 +5,7 @@
  *
  * - 300 soldiers with machine guns, the most figures an army is drawn with.
  * - Hordes of 300 figures every 25 units: 4 to 5 of them in sight, about as many
- *   figures as the fullest moments of the real levels (levels.test.ts: ≤ 1200).
+ *   figures as the fullest moments of the real levels (testing/levels-suite.ts: ≤ 1200).
  * - Shots without a break: between two hordes stands a crate that comes into
  *   range just as the horde in front of it has fallen.
  * - Nobody gets through, so the army keeps its size. The soldier from every

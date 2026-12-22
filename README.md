@@ -88,7 +88,7 @@ Voraussetzung: Node.js 22 oder neuer (die CI nutzt die Version aus `.nvmrc`).
 | `npm run preview` | Den Build lokal ansehen |
 | `npm test` | Unit-Tests (Vitest) einmal ausführen; `npm run test:watch` im Watch-Modus |
 | `npm run typecheck` | TypeScript prüfen |
-| `npm run levels` | Level 11–20 und den Maßstab der Bonus-Treppe neu erzeugen (siehe unten), dauert etwa 10 Minuten |
+| `npm run levels` | Level 11–20 und den Maßstab der Bonus-Treppe neu erzeugen (siehe unten), dauert einige Minuten auf der Hälfte der Prozessorkerne. `npm run levels -- 15 17` erzeugt nur Level 15–17 neu |
 
 ### Aufbau von `src/`
 
@@ -103,7 +103,7 @@ Der Code ist in einen modusneutralen Kern und Spielmodi getrennt, damit der gepl
 | `modes/runner/` | Der Runner: Strecke, Auto-Lauf, Kamera, Level-Format und Level-Daten, Finale mit Boss. `runner.ts` ist der Einstieg, `logic/level-check.ts` prüft, ob ein Level schaffbar ist. |
 | `main.ts` | Steckt alles zusammen: URL-Schalter, Bedienung des Ablaufs, Bildschleife. |
 
-In jedem Bereich liegt reine Logik ohne DOM und Three.js in `logic/`, die Darstellung in `render/`, die Eingabe in `input/` und die Tonausgabe in `audio/`. Klänge sind keine Dateien: `core/logic/sound-synth.ts` berechnet sie, `sound-cues.ts` legt fest, wann und wie laut sie klingen. Tests liegen daneben (`*.test.ts`). `src/boundaries.test.ts` prüft diese Regeln und läuft in der CI mit.
+In jedem Bereich liegt reine Logik ohne DOM und Three.js in `logic/`, die Darstellung in `render/`, die Eingabe in `input/` und die Tonausgabe in `audio/`. Klänge sind keine Dateien: `core/logic/sound-synth.ts` berechnet sie, `sound-cues.ts` legt fest, wann und wie laut sie klingen. Tests liegen daneben (`*.test.ts`). Die Regeln für alle Level stehen in `modes/runner/testing/` und laufen in Zehnergruppen (`levels-1-10.test.ts` und so weiter), damit die Tests auf mehrere Prozesse verteilt sind. `src/boundaries.test.ts` prüft diese Regeln und läuft in der CI mit.
 
 Einen neuen Modus anlegen:
 
