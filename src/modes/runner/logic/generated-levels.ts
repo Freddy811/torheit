@@ -3,7 +3,7 @@
  * the game never has to wait for the generator and everyone plays exactly the
  * levels that were tested. `npm run levels` writes generated-levels.json anew
  * after a change to the generator, its blocks or the game rules;
- * generated-levels.test.ts fails as long as the file is out of date.
+ * generated-levels-11-20.test.ts and so on fail as long as the file is out of date.
  *
  * Pure logic: no DOM, no Three.js.
  */

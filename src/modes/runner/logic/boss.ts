@@ -32,11 +32,13 @@ import { boostedGun, boostedWeapon, hitRate, type Armament, type HitEvent, type 
 /**
  * How much of the army one boss strike wipes out.
  * - `fraction`: that share of the soldiers alive, rounded up, so every strike
- *   with a share above 0 kills at least one soldier.
+ *   with a share above 0 kills at least one soldier. `atLeast`: never fewer
+ *   than that many (or all that are left), so that weak strikes do not wear
+ *   down a hopeless little army for minutes (#146).
  * - `fixed`: that many soldiers (or all that are left).
  */
 export type BossStrike =
-  | { readonly kind: 'fraction'; readonly fraction: number }
+  | { readonly kind: 'fraction'; readonly fraction: number; readonly atLeast?: number }
   | { readonly kind: 'fixed'; readonly amount: number };
 
 /** Level data for a boss. */
@@ -77,6 +79,9 @@ export function validateBossConfig(config: BossConfig): void {
   if (strike.kind === 'fraction' && !(strike.fraction >= 0 && strike.fraction <= 1)) {
     throw new RangeError(`strike fraction must be in [0, 1], got ${strike.fraction}`);
   }
+  if (strike.kind === 'fraction' && strike.atLeast !== undefined && !(Number.isInteger(strike.atLeast) && strike.atLeast >= 0)) {
+    throw new RangeError(`least strike amount must be a non-negative integer, got ${strike.atLeast}`);
+  }
   if (strike.kind === 'fixed' && !(Number.isInteger(strike.amount) && strike.amount >= 0)) {
     throw new RangeError(`strike amount must be a non-negative integer, got ${strike.amount}`);
   }
@@ -94,7 +99,7 @@ export function strikeLosses(strike: BossStrike, count: number): number {
   if (strike.kind === 'fixed') return Math.min(count, strike.amount);
   if (strike.fraction <= 0) return 0;
   // The epsilon keeps 10 × 0.3 = 3.0000000000000004 from becoming 4.
-  return Math.min(count, Math.max(1, Math.ceil(count * strike.fraction - 1e-9)));
+  return Math.min(count, Math.max(1, strike.atLeast ?? 0, Math.ceil(count * strike.fraction - 1e-9)));
 }
 
 export type FinaleStatus = 'fighting' | 'victory' | 'defeat';
