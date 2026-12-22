@@ -4,7 +4,7 @@ import { stubCanvas } from './canvas-stub.ts';
 import { WEAPON_ICONS } from './weapon-icons.ts';
 import { MAX_LABEL_SHARE, NumberLabels, fitHeight } from './number-label.ts';
 
-stubCanvas();
+const outlines = stubCanvas();
 
 /** A camera with the game's lens and frame (stage.ts), at the origin, looking along −z. */
 const camera = new THREE.PerspectiveCamera(50, 9 / 16, 0.1, 200);
@@ -88,5 +88,21 @@ describe('number labels fit the picture', () => {
     expect(height.getX(2)).toBeLessThan(2);
     expect(height.getX(7)).toBe(height.getX(2));
     expect(height.getX(8)).toBe(1.5);
+  });
+});
+
+describe('glyph atlas', () => {
+  it('outlines every letter like the digits, whatever is drawn before it (#145)', () => {
+    new NumberLabels(); // builds the atlas
+    const digit = outlines.get('0')!;
+    expect(digit.width).toBeGreaterThan(0);
+    for (const ch of '123456789+−×ABCDEFGHIJKLMNOPQRSTUVWXYZ') expect(outlines.get(ch), ch).toEqual(digit);
+    expect(digit.color).not.toBe('#ffffff');
+  });
+
+  it('draws the division sign itself, no wider than the plus (#145)', () => {
+    new NumberLabels();
+    expect(outlines.has('÷')).toBe(false);
+    expect(shown('÷', 40, 1).width).toBeLessThanOrEqual(shown('+', 40, 1).width);
   });
 });
