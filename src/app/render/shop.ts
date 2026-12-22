@@ -10,7 +10,7 @@ import { tapButton } from './tap-button.ts';
  * that changes. All rows fit without scrolling, which touch cannot do in the
  * game frame (SteerInput).
  *
- * Buying only works once the shop has been up for a moment, so that a double
+ * Buying and the way to the main menu only work once the shop has been up for a moment, so that a double
  * tap on the button to the shop does not buy what appears under the finger.
  */
 export class Shop {
@@ -19,6 +19,7 @@ export class Shop {
   private readonly coins = document.createElement('span');
   private readonly list = div('shop-list');
   private readonly leaveButton: HTMLButtonElement;
+  private readonly menuButton: HTMLButtonElement;
   private readonly rows = new Map<UpgradeId, RowView>();
   private readonly gate = createContinueGate();
   private shown: string | undefined;
@@ -27,6 +28,7 @@ export class Shop {
     parent: HTMLElement,
     private readonly onBuy: (id: UpgradeId) => boolean,
     onLeave: () => void,
+    onMenu: () => void,
   ) {
     this.el.setAttribute('role', 'dialog');
     this.el.setAttribute('aria-label', 'Shop');
@@ -39,7 +41,12 @@ export class Shop {
     unit.textContent = 'Münzen';
     this.purse.append(coinIcon(), this.coins, unit);
     this.leaveButton = tapButton('shop-leave', '', onLeave);
-    this.el.append(title, this.purse, this.list, this.leaveButton);
+    this.menuButton = tapButton('shop-menu', 'Menü', () => {
+      if (canContinue(this.gate)) onMenu();
+    });
+    const actions = div('shop-actions');
+    actions.append(this.menuButton, this.leaveButton);
+    this.el.append(title, this.purse, this.list, actions);
     parent.append(this.el);
     // A press next to the buttons does nothing, not even steer.
     this.el.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -57,6 +64,7 @@ export class Shop {
     this.coins.textContent = content.coins;
     this.purse.classList.toggle('long', content.coins.length > 11); // from 1.000.000.000 on
     this.leaveButton.textContent = content.leave;
+    this.menuButton.hidden = !content.menu;
     for (const row of content.rows) this.rowView(row.id).show(row);
   }
 

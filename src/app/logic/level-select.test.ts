@@ -221,6 +221,22 @@ describe('a replay', () => {
     expect(store.saved).toMatchObject(SAVED);
   });
 
+  it('left from the result or the shop leads to the menu with the current level', () => {
+    for (const outcome of ['victory', 'defeat'] as const) {
+      for (const viaShop of [false, true]) {
+        const { flow, store } = setup();
+        play(flow, 3);
+        endLevel(flow, outcome, 10);
+        toResult(flow);
+        if (viaShop) openShop(flow);
+        toMenu(flow);
+        expect(flow.resumeLevel).toBeNull();
+        expect(menuContent(flow)!.play).toBe('Weiter: Level 19');
+        expect(store.saved.level).toBe(SAVED.level);
+      }
+    }
+  });
+
   it('counts no defeats and gets no help, not even from defeats counted before', () => {
     const defeats = { 3: 5, 18: 3 };
     const { flow, store } = setup({ ...SAVED, defeats });

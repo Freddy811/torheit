@@ -16,6 +16,7 @@
  *   result ──nextLevel──▶ start (next level after a victory, same after a defeat)
  *   result ──openShop──▶ shop ──closeShop──▶ start (the same as with nextLevel)
  *   menu ──openShop──▶ shop ──closeShop──▶ menu
+ *   result / shop ──toMenu──▶ menu (#165)
  *   menu ──openLevels──▶ levels ──closeLevels──▶ menu
  *                        levels ──chooseLevel──▶ start
  *   run / finale / stairs ◀──pause / resume──▶ paused ──toMenu──▶ menu
@@ -31,7 +32,7 @@
  * the climb, and ends when the caller says so.
  *
  * Upgrades (#36) are bought with `buyUpgrade` in the shop (#37). Every way out
- * of it goes through `closeShop`, after which the caller builds the level anew,
+ * of it goes through `closeShop` or `toMenu`, after which the caller builds the level anew,
  * so they count from the next level start on.
  *
  * Defeats are counted per level until it is won (#40): from the third on the
@@ -268,12 +269,13 @@ export function togglePause(flow: GameFlow): boolean {
 }
 
 /**
- * paused → menu: gives up the run, the level has to be built anew. If it was
- * already won (paused during the last effects or on the stairs), the menu offers the next one,
- * which is what has been saved.
+ * paused / result / shop → menu: gives up the run, the level has to be built
+ * anew. If it was already won (paused during the last effects or on the stairs
+ * too), the menu offers the next one, which is what has been saved. After a
+ * replay it offers the level to continue with.
  */
 export function toMenu(flow: GameFlow): boolean {
-  if (flow.phase !== 'paused') return false;
+  if (flow.phase !== 'paused' && flow.phase !== 'result' && flow.phase !== 'shop') return false;
   leaveLevel(flow, 'menu');
   return true;
 }
