@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { isGliding } from '../../../core/logic/gate-pairs.ts';
 import { hammerLift } from '../../../core/logic/obstacles.ts';
 import { createRandom, mixSeed } from '../../../core/logic/random.ts';
-import { GATE_BLOCKS, GLIDE_BLOCKS, LAST_GATE, TARGET_BLOCKS, armsFor, blocksFor, featuresFor, obstaclesFor, round2 } from './level-blocks.ts';
+import { GATE_BLOCKS, GLIDE_BLOCKS, TARGET_BLOCKS, armsFor, blocksFor, featuresFor, obstaclesFor, round2 } from './level-blocks.ts';
 import { checkLevel } from './level-check.ts';
-import { loadLevel, validateLevel } from './level-format.ts';
-import { MAX_SWING, attemptLevel, difficulty, generateLevel, shieldHp } from './level-generator.ts';
-import { WEAPON_IDS, stagedWeapon, type WeaponId } from '../../../core/logic/weapons.ts';
+import { DEFAULT_FINALE_LENGTH, loadLevel, validateLevel } from './level-format.ts';
+import { MAX_SWING, attemptLevel, difficulty, generateLevel, shieldHp, winChance } from './level-generator.ts';
+import { WEAPON_IDS, damagePerSecond, stagedWeapon, type WeaponId } from '../../../core/logic/weapons.ts';
 import { RUN_SPEED } from './runner-config.ts';
 import { worstSmallMistake } from './small-mistakes.ts';
 import { finaleStart, trackGatePairs, trackObstacles } from './track.ts';
@@ -72,7 +72,7 @@ describe('generateLevel', () => {
 
   describe('far beyond the levels of today (#51)', () => {
     // The first attempt that passes with this seed. If the generator changes: `npm run levels -- 40 40 --seed 3 --dry`.
-    const far = attemptLevel(40, 3, 6673)!;
+    const far = attemptLevel(40, 3, 1838)!;
 
     it('makes a valid level with everything that level 40 has (#146)', () => {
       expect(far).not.toBeNull();
@@ -84,8 +84,15 @@ describe('generateLevel', () => {
       expect(rows.filter(isGliding)).toHaveLength(features.catches + features.dodges);
       const crates = track.sections.flatMap((s) => (s.crates ?? []).map((c) => c.content));
       expect(crates).toEqual(expect.arrayContaining([...features.crates, { kind: 'weapon' }]));
-      const last = rows.at(-1)!;
-      expect(isGliding(last) ? [] : [last.left, last.right]).toContainEqual({ op: 'weapon', weapon: LAST_GATE.good });
+      const weaponGates = rows.filter((row) => !isGliding(row) && row.left.op === 'weapon' && row.right.op === 'weapon');
+      expect(weaponGates).toHaveLength(armsFor(40).gates.length);
+    });
+
+    it('has a + on the planned route at the last gate, which shrinks every earlier lead or lag (#146)', () => {
+      const last = trackGatePairs(loadLevel(far.data).track).at(-1)!;
+      if (isGliding(last)) throw new Error('the last gate glides');
+      const [good, bad] = far.route.at(-1) === 'left' ? [last.left, last.right] : [last.right, last.left];
+      expect([good.op, bad.op]).toEqual(['add', 'mul']);
     });
 
     it('lets the boss fall halfway between two strikes, after four of them (#146)', () => {
@@ -107,6 +114,19 @@ describe('generateLevel', () => {
 });
 
 describe('the difficulty', () => {
+  it('counts how often someone wins who is right at 70 % of the gates (#146)', () => {
+    const route = (first: 'left' | 'right', second: 'left' | 'right', won: boolean) => ({
+      sides: [first, second],
+      outcome: won ? ('victory' as const) : ('defeat' as const),
+      army: 1,
+      seconds: 1,
+    });
+    // Only the first gate has to be right.
+    const routes = [route('left', 'left', true), route('left', 'right', true), route('right', 'left', false), route('right', 'right', false)];
+    expect(winChance({ routes }, ['left', 'right'])).toBeCloseTo(0.7);
+    expect(winChance({ routes }, ['right', 'right'])).toBeCloseTo(0.3);
+  });
+
   it('grows with the level number, from level 11 on', () => {
     expect(difficulty(11).army).toBeGreaterThan(difficulty(10).army);
     for (let n = 11; n < 60; n++) {
@@ -171,6 +191,17 @@ describe('the blocks', () => {
     }
   });
 
+  it('plan the last weapon gate for what hurts the boss about as much with either weapon, from 21 on (#146)', () => {
+    for (let n = 21; n < 60; n++) {
+      const { gates, stacked } = armsFor(n);
+      // A laser gets to stage 3 there, or else the boss would be too weak for rockets.
+      if (gates.at(-1)!.good === 'laser') expect(stacked && gates.at(-2)!.good === 'laser', `level ${n}`).toBe(true);
+    }
+    const perSecond = (weapon: WeaponId, stage: number) => damagePerSecond(1, stagedWeapon(weapon, stage), DEFAULT_FINALE_LENGTH);
+    expect(perSecond('laser', 3) / perSecond('rocket', 1)).toBeGreaterThan(0.9);
+    expect(perSecond('laser', 1) / perSecond('rocket', 1)).toBeLessThan(0.5);
+  });
+
   it('make the shields as thick as the weapon needs (#164)', () => {
     const hp = (weapon: WeaponId, stage = 1) => shieldHp(stagedWeapon(weapon, stage), 28);
     expect(hp('rocket')).toBeGreaterThan(hp('laser'));
@@ -187,14 +218,16 @@ describe('the blocks', () => {
   it('bring one new kind of thing per level from 21 to 24, then mix them (#146)', () => {
     const kinds = (number: number) => {
       const f = featuresFor(number)!;
-      return [f.catches + f.dodges > 0 && 'glide', ...f.crates.map((c) => c.kind), f.lastWeaponGate && 'weapon gate'].filter(Boolean);
+      return [f.catches + f.dodges > 0 && 'glide', ...f.crates.map((c) => c.kind), armsFor(number).gates.length > 2 && 'weapon gate'].filter(Boolean);
     };
     expect(featuresFor(20)).toBeNull();
     expect([21, 22, 23, 24].map((n) => [...new Set(kinds(n))])).toEqual([['glide'], ['boost'], ['vehicle'], ['weapon gate']]);
-    for (let n = 25; n < 60; n++) expect(kinds(n), `level ${n}`).toEqual(expect.arrayContaining(['glide', 'vehicle', 'boost']));
-    expect(kinds(30)).toContain('weapon gate');
+    // A gliding gate or a third weapon gate, never both: there would be no room to grow.
+    for (let n = 25; n < 60; n++) {
+      expect(kinds(n), `level ${n}`).toEqual(expect.arrayContaining(['vehicle', 'boost']));
+      expect(kinds(n).filter((kind) => kind === 'glide' || kind === 'weapon gate'), `level ${n}`).toHaveLength(1);
+    }
     const mixed = Array.from({ length: 6 }, (_, i) => featuresFor(25 + i)!);
-    expect(mixed.filter((f) => f.lastWeaponGate)).toHaveLength(4);
     const contents = mixed.flatMap((f) => f.crates.map((c) => (c.kind === 'vehicle' ? c.vehicle : c.kind === 'boost' ? c.boost : c.kind)));
     expect(new Set(contents)).toEqual(new Set(['tank', 'helicopter', 'fireRate', 'damage', 'range']));
   });

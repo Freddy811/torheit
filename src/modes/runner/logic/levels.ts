@@ -1,5 +1,5 @@
 /**
- * All levels of the game (`LEVELS`). Levels 7 to 20 come from the generator
+ * All levels of the game (`LEVELS`). Levels 7 to 30 come from the generator
  * (generated-levels.ts); here are the 6 hand-built ones in the level format
  * (`level-format.ts`), following the GDD "Schwierigkeitskurve":
  *
@@ -96,7 +96,7 @@ export const LEVEL_DATA: readonly LevelData[] = [
 ];
 
 /**
- * The loaded levels, in play order: the hand-built ones, then 7 to 20 from the
+ * The loaded levels, in play order: the hand-built ones, then 7 to 30 from the
  * generator. `bestArmy` is stored, as the level checker is too slow for the
  * game: after a change to a level or the game rules `npm run levels` writes
  * best-armies.json anew; levels-1-10.test.ts and so on fail as long as it is out of date.

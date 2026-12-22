@@ -3823,5 +3823,3399 @@
     }
    }
   }
+ },
+ {
+  "number": 21,
+  "attempt": 4514,
+  "data": {
+   "name": "Level 21",
+   "startArmy": 1,
+   "sections": [
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 13
+      },
+      "right": {
+       "op": "add",
+       "value": 10
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 21,
+       "speed": 3,
+       "x": 0.8,
+       "at": 55.91300000000001
+      },
+      {
+       "count": 21,
+       "speed": 3,
+       "x": -0.8,
+       "at": 79.313
+      },
+      {
+       "count": 19,
+       "speed": 3,
+       "x": 0.8,
+       "at": 96.213
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "gate": {
+       "op": "mul",
+       "value": 12
+      },
+      "phase": 0.043
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 231,
+       "speed": 4,
+       "x": 0.8,
+       "at": 84.214
+      },
+      {
+       "count": 231,
+       "speed": 4,
+       "x": -0.8,
+       "at": 109.41399999999999
+      },
+      {
+       "count": 37,
+       "speed": 22,
+       "x": 0.8,
+       "hp": 5,
+       "at": 319.9664966397162,
+       "wake": 362.11853911231447
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "roller",
+       "x": -2.5,
+       "at": 35
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "machineGun"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "shotgun"
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 894,
+       "content": {
+        "kind": "weapon"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 485,
+       "speed": 5,
+       "x": 0.8,
+       "at": 124.51499999999999
+      },
+      {
+       "count": 109,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 8,
+       "at": 265.87135596126507,
+       "wake": 264.45469601885975
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "gate": {
+       "op": "div",
+       "value": 2
+      },
+      "phase": 0.886
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 1553,
+       "content": {
+        "kind": "soldiers",
+        "amount": 44
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 275,
+       "speed": 6,
+       "x": -0.8,
+       "at": 176.81600000000003
+      },
+      {
+       "count": 90,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 15,
+       "at": 211.9570448799646,
+       "wake": 191.28527383709485
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "abyss",
+       "x": 2.5,
+       "at": 39
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "shoot",
+       "value": -140,
+       "max": 390
+      },
+      "right": {
+       "op": "shoot",
+       "value": -43,
+       "max": 340
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 5652,
+       "content": {
+        "kind": "soldiers",
+        "amount": 170
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 1495,
+       "speed": 6,
+       "x": 0.8,
+       "at": 161.4118322072835,
+       "wake": 315.7382165527561
+      },
+      {
+       "count": 295,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 15,
+       "at": 174.38300018823827,
+       "wake": 140.29192746975195
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "laser"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "rocket"
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 13297,
+       "content": {
+        "kind": "soldiers",
+        "amount": 210
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 3182,
+       "speed": 6,
+       "x": -0.8,
+       "at": 127.35416816919303,
+       "wake": 224.91777911784814
+      },
+      {
+       "count": 385,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 140,
+       "at": 140.44213079826125,
+       "wake": 94.229319011926
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "mul",
+       "value": 3
+      },
+      "right": {
+       "op": "add",
+       "value": 1400
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 41362,
+       "content": {
+        "kind": "soldiers",
+        "amount": 750
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 12244,
+       "speed": 5,
+       "x": 0.8,
+       "at": 93.53009342732946,
+       "wake": 151.56027728198842
+      },
+      {
+       "count": 1422,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 140,
+       "at": 106.61805605639768,
+       "wake": 48.32521757653972
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "saw",
+       "x": -2.5,
+       "at": 5.849999999999994
+      }
+     ]
+    },
+    {
+     "length": 50,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "mul",
+       "value": 3
+      },
+      "right": {
+       "op": "add",
+       "value": 7400
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 4571,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 140,
+       "at": 59.70601868546589,
+       "wake": 38.94459543027515
+      }
+     ]
+    }
+   ],
+   "finale": {
+    "boss": {
+     "hp": 973000,
+     "strikeInterval": 1.34,
+     "strike": {
+      "kind": "fraction",
+      "fraction": 0.1,
+      "atLeast": 480
+     }
+    }
+   }
+  }
+ },
+ {
+  "number": 22,
+  "attempt": 80,
+  "data": {
+   "name": "Level 22",
+   "startArmy": 1,
+   "sections": [
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 13
+      },
+      "right": {
+       "op": "add",
+       "value": 10
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 21,
+       "speed": 3,
+       "x": 0.8,
+       "at": 55.91300000000001
+      },
+      {
+       "count": 21,
+       "speed": 3,
+       "x": -0.8,
+       "at": 79.313
+      },
+      {
+       "count": 19,
+       "speed": 3,
+       "x": 0.8,
+       "at": 96.213
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "mul",
+       "value": 11
+      },
+      "right": {
+       "op": "add",
+       "value": 160
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 147,
+       "content": {
+        "kind": "boost",
+        "boost": "damage"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 237,
+       "speed": 4,
+       "x": 0.8,
+       "at": 84.214
+      },
+      {
+       "count": 46,
+       "speed": 22,
+       "x": 0.8,
+       "hp": 5,
+       "at": 271.67476388314503,
+       "wake": 291.87601873912007
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "shotgun"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "machineGun"
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 1986,
+       "content": {
+        "kind": "soldiers",
+        "amount": 48
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 398,
+       "speed": 6,
+       "x": 0.8,
+       "at": 140.81599999999997
+      },
+      {
+       "count": 117,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 11,
+       "at": 217.83578537529456,
+       "wake": 199.26356450932835
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "rocket"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "laser"
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 4599,
+       "content": {
+        "kind": "boost",
+        "boost": "fireRate"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 1100,
+       "speed": 6,
+       "x": -0.8,
+       "at": 167.7373874270496,
+       "wake": 332.6063638054657
+      },
+      {
+       "count": 114,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 175,
+       "at": 177.54577779812132,
+       "wake": 144.5842685117361
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "saw",
+       "x": -2.5,
+       "at": 5.849999999999994
+      },
+      {
+       "kind": "roller",
+       "x": 2.5,
+       "at": 39
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "mul",
+       "value": 4
+      },
+      "right": {
+       "op": "shoot",
+       "value": -23,
+       "max": 220
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 17617,
+       "content": {
+        "kind": "weapon"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 4157,
+       "speed": 5,
+       "x": 0.8,
+       "at": 127.35416816919303,
+       "wake": 253.03250150757913
+      },
+      {
+       "count": 440,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 200,
+       "at": 140.44213079826125,
+       "wake": 94.229319011926
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "abyss",
+       "x": -2.5,
+       "at": 37
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "mul",
+       "value": 2
+      },
+      "right": {
+       "op": "add",
+       "value": 1600
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 90005,
+       "content": {
+        "kind": "soldiers",
+        "amount": 680
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 18849,
+       "speed": 5,
+       "x": 0.8,
+       "at": 93.53009342732946,
+       "wake": 151.56027728198842
+      },
+      {
+       "count": 1348,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 325,
+       "at": 106.61805605639768,
+       "wake": 48.32521757653972
+      }
+     ]
+    },
+    {
+     "length": 50,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 6600
+      },
+      "right": {
+       "op": "mul",
+       "value": 3
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 4256,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 325,
+       "at": 59.70601868546589,
+       "wake": 38.94459543027515
+      }
+     ]
+    }
+   ],
+   "finale": {
+    "boss": {
+     "hp": 2089000,
+     "strikeInterval": 1.32,
+     "strike": {
+      "kind": "fraction",
+      "fraction": 0.1,
+      "atLeast": 430
+     }
+    }
+   }
+  }
+ },
+ {
+  "number": 23,
+  "attempt": 300,
+  "data": {
+   "name": "Level 23",
+   "startArmy": 1,
+   "sections": [
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 14
+      },
+      "right": {
+       "op": "add",
+       "value": 10
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 22,
+       "speed": 3,
+       "x": -0.8,
+       "at": 55.91300000000001
+      },
+      {
+       "count": 22,
+       "speed": 3,
+       "x": 0.8,
+       "at": 79.313
+      },
+      {
+       "count": 21,
+       "speed": 3,
+       "x": -0.8,
+       "at": 96.213
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "machineGun"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "shotgun"
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 57,
+       "speed": 5,
+       "x": -0.8,
+       "at": 94.51500000000001
+      },
+      {
+       "count": 57,
+       "speed": 5,
+       "x": 0.8,
+       "at": 121.51499999999999
+      },
+      {
+       "count": 9,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 8,
+       "at": 280.2471930816321,
+       "wake": 283.964760682215
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "mul",
+       "value": 9
+      },
+      "right": {
+       "op": "add",
+       "value": 130
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 812,
+       "content": {
+        "kind": "weapon"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 436,
+       "speed": 6,
+       "x": 0.8,
+       "at": 140.81599999999997
+      },
+      {
+       "count": 102,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 8,
+       "at": 224.75001765958712,
+       "wake": 208.64716546658255
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "roller",
+       "x": 2.5,
+       "at": 39
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "mul",
+       "value": 11
+      },
+      "right": {
+       "op": "add",
+       "value": 700
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 15979,
+       "content": {
+        "kind": "vehicle",
+        "vehicle": "tank"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 3907,
+       "speed": 5,
+       "x": 0.8,
+       "at": 154.515
+      },
+      {
+       "count": 623,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 15,
+       "at": 174.26620554012482,
+       "wake": 140.13342044731226
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 1400
+      },
+      "right": {
+       "op": "shoot",
+       "value": -540,
+       "max": 2600
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 41658,
+       "content": {
+        "kind": "soldiers",
+        "amount": 1200
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 9984,
+       "speed": 6,
+       "x": -0.8,
+       "at": 127.35416816919303,
+       "wake": 224.91777911784814
+      },
+      {
+       "count": 2125,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 15,
+       "at": 140.44213079826125,
+       "wake": 94.229319011926
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "laser"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "rocket"
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 69263,
+       "content": {
+        "kind": "vehicle",
+        "vehicle": "helicopter"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 20838,
+       "speed": 5,
+       "x": -0.8,
+       "at": 93.53009342732946,
+       "wake": 151.56027728198842
+      },
+      {
+       "count": 2085,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 140,
+       "at": 106.61805605639768,
+       "wake": 48.32521757653972
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "saw",
+       "x": 2.5,
+       "at": 5.849999999999994
+      },
+      {
+       "kind": "abyss",
+       "x": -2.5,
+       "at": 43
+      }
+     ]
+    },
+    {
+     "length": 50,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "mul",
+       "value": 2
+      },
+      "right": {
+       "op": "add",
+       "value": 5800
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 4520,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 140,
+       "at": 59.70601868546589,
+       "wake": 38.94459543027515
+      }
+     ]
+    }
+   ],
+   "finale": {
+    "boss": {
+     "hp": 937000,
+     "strikeInterval": 1.31,
+     "strike": {
+      "kind": "fraction",
+      "fraction": 0.1,
+      "atLeast": 480
+     }
+    }
+   }
+  }
+ },
+ {
+  "number": 24,
+  "attempt": 844,
+  "data": {
+   "name": "Level 24",
+   "startArmy": 1,
+   "sections": [
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 8
+      },
+      "right": {
+       "op": "add",
+       "value": 6
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 14,
+       "speed": 3,
+       "x": -0.8,
+       "at": 55.91300000000001
+      },
+      {
+       "count": 14,
+       "speed": 3,
+       "x": 0.8,
+       "at": 79.313
+      },
+      {
+       "count": 12,
+       "speed": 3,
+       "x": -0.8,
+       "at": 96.213
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 130
+      },
+      "right": {
+       "op": "mul",
+       "value": 14
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 115,
+       "content": {
+        "kind": "soldiers",
+        "amount": 42
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 204,
+       "speed": 4,
+       "x": 0.8,
+       "at": 84.214
+      },
+      {
+       "count": 41,
+       "speed": 22,
+       "x": 0.8,
+       "hp": 5,
+       "at": 304.29648830164024,
+       "wake": 339.32579971147675
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "saw",
+       "x": 2.5,
+       "at": 37
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "machineGun"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "shotgun"
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 1668,
+       "content": {
+        "kind": "soldiers",
+        "amount": 50
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 433,
+       "speed": 5,
+       "x": 0.8,
+       "at": 124.51499999999999
+      },
+      {
+       "count": 120,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 9,
+       "at": 250.4707290875329,
+       "wake": 243.55384526165182
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "laser"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "rocket"
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 1269,
+       "content": {
+        "kind": "weapon"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 1360,
+       "speed": 6,
+       "x": -0.8,
+       "at": 176.81600000000003
+      },
+      {
+       "count": 151,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 40,
+       "at": 197.69393404297563,
+       "wake": 171.9281948440384
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "roller",
+       "x": -2.5,
+       "at": 3.5
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "mul",
+       "value": 7
+      },
+      "right": {
+       "op": "add",
+       "value": 430
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 13163,
+       "content": {
+        "kind": "soldiers",
+        "amount": 390
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 9721,
+       "speed": 5,
+       "x": -0.8,
+       "at": 148.09028028198838,
+       "wake": 315.2408378459652
+      },
+      {
+       "count": 743,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 71,
+       "at": 161.1782429110566,
+       "wake": 122.3711854507197
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "shoot",
+       "value": -900,
+       "max": 1400
+      },
+      "right": {
+       "op": "shoot",
+       "value": -190,
+       "max": 1000
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 31575,
+       "content": {
+        "kind": "soldiers",
+        "amount": 890
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 22339,
+       "speed": 6,
+       "x": -0.8,
+       "at": 114.26620554012482,
+       "wake": 190.0165454403329
+      },
+      {
+       "count": 1692,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 71,
+       "at": 127.35416816919303,
+       "wake": 76.46708401533341
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "abyss",
+       "x": -2.5,
+       "at": 44
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "rocket"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "laser"
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 27163,
+       "speed": 5,
+       "x": 0.8,
+       "at": 80.44213079826125,
+       "wake": 112.29638939478377
+      },
+      {
+       "count": 24385,
+       "speed": 5,
+       "x": -0.8,
+       "at": 93.53009342732946,
+       "wake": 97.56027728198842
+      },
+      {
+       "count": 1385,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 104,
+       "at": 106.61805605639768,
+       "wake": 48.32521757653972
+      }
+     ]
+    },
+    {
+     "length": 50,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "mul",
+       "value": 3
+      },
+      "right": {
+       "op": "add",
+       "value": 8000
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 5239,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 104,
+       "at": 59.70601868546589,
+       "wake": 38.94459543027515
+      }
+     ]
+    }
+   ],
+   "finale": {
+    "boss": {
+     "hp": 993000,
+     "strikeInterval": 1.29,
+     "strike": {
+      "kind": "fraction",
+      "fraction": 0.1,
+      "atLeast": 530
+     }
+    }
+   }
+  }
+ },
+ {
+  "number": 25,
+  "attempt": 466,
+  "data": {
+   "name": "Level 25",
+   "startArmy": 1,
+   "sections": [
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 5
+      },
+      "right": {
+       "op": "add",
+       "value": 7
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 12,
+       "speed": 3,
+       "x": -0.8,
+       "at": 55.91300000000001
+      },
+      {
+       "count": 12,
+       "speed": 3,
+       "x": 0.8,
+       "at": 79.313
+      },
+      {
+       "count": 11,
+       "speed": 3,
+       "x": -0.8,
+       "at": 96.213
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "mul",
+       "value": 8
+      },
+      "right": {
+       "op": "add",
+       "value": 83
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 72,
+       "content": {
+        "kind": "soldiers",
+        "amount": 27
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 145,
+       "speed": 4,
+       "x": -0.8,
+       "at": 84.214
+      },
+      {
+       "count": 28,
+       "speed": 22,
+       "x": -0.8,
+       "hp": 5,
+       "at": 319.9417100054512,
+       "wake": 362.0824858261109
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "saw",
+       "x": 2.5,
+       "at": 46
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "machineGun"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "shotgun"
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 623,
+       "content": {
+        "kind": "soldiers",
+        "amount": 33
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 374,
+       "speed": 5,
+       "x": 0.8,
+       "at": 124.51499999999999
+      },
+      {
+       "count": 81,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 8,
+       "at": 265.221534310895,
+       "wake": 263.5727952076432
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "shoot",
+       "value": -54,
+       "max": 170
+      },
+      "right": {
+       "op": "add",
+       "value": 140
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 1731,
+       "content": {
+        "kind": "soldiers",
+        "amount": 90
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 632,
+       "speed": 6,
+       "x": -0.8,
+       "at": 176.81600000000003
+      },
+      {
+       "count": 190,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 8,
+       "at": 212.71315936033864,
+       "wake": 192.31142920331675
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "abyss",
+       "x": -2.5,
+       "at": 38
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "laser"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "rocket"
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 6077,
+       "content": {
+        "kind": "weapon"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 1749,
+       "speed": 5,
+       "x": 0.8,
+       "at": 163.80073425029354,
+       "wake": 362.37219975088067
+      },
+      {
+       "count": 233,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 140,
+       "at": 175.5774512097433,
+       "wake": 141.9129681417945
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "gate": {
+       "op": "add",
+       "value": 520
+      },
+      "phase": 0.864
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 28695,
+       "content": {
+        "kind": "boost",
+        "boost": "fireRate"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 5175,
+       "speed": 6,
+       "x": 0.8,
+       "at": 127.35416816919303,
+       "wake": 224.91777911784814
+      },
+      {
+       "count": 423,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 234,
+       "at": 140.44213079826125,
+       "wake": 94.229319011926
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "roller",
+       "x": 2.5,
+       "at": 3.5
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 1300
+      },
+      "right": {
+       "op": "mul",
+       "value": 3
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 86373,
+       "content": {
+        "kind": "vehicle",
+        "vehicle": "helicopter"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 14206,
+       "speed": 6,
+       "x": 0.8,
+       "at": 93.53009342732946,
+       "wake": 134.7202464728786
+      },
+      {
+       "count": 1087,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 260,
+       "at": 106.61805605639768,
+       "wake": 48.32521757653972
+      }
+     ]
+    },
+    {
+     "length": 50,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 5400
+      },
+      "right": {
+       "op": "mul",
+       "value": 3
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 3493,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 260,
+       "at": 59.70601868546589,
+       "wake": 38.94459543027515
+      }
+     ]
+    }
+   ],
+   "finale": {
+    "boss": {
+     "hp": 1301000,
+     "strikeInterval": 1.27,
+     "strike": {
+      "kind": "fraction",
+      "fraction": 0.1,
+      "atLeast": 350
+     }
+    }
+   }
+  }
+ },
+ {
+  "number": 26,
+  "attempt": 2843,
+  "data": {
+   "name": "Level 26",
+   "startArmy": 1,
+   "sections": [
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 6
+      },
+      "right": {
+       "op": "add",
+       "value": 8
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 14,
+       "speed": 3,
+       "x": -0.8,
+       "at": 55.91300000000001
+      },
+      {
+       "count": 14,
+       "speed": 3,
+       "x": 0.8,
+       "at": 79.313
+      },
+      {
+       "count": 12,
+       "speed": 3,
+       "x": -0.8,
+       "at": 96.213
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 130
+      },
+      "right": {
+       "op": "mul",
+       "value": 14
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 115,
+       "content": {
+        "kind": "soldiers",
+        "amount": 42
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 205,
+       "speed": 4,
+       "x": -0.8,
+       "at": 84.214
+      },
+      {
+       "count": 41,
+       "speed": 22,
+       "x": -0.8,
+       "hp": 5,
+       "at": 312.00121815059754,
+       "wake": 350.53267949177825
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "machineGun"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "shotgun"
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 1679,
+       "content": {
+        "kind": "soldiers",
+        "amount": 50
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 435,
+       "speed": 5,
+       "x": -0.8,
+       "at": 124.51499999999999
+      },
+      {
+       "count": 121,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 9,
+       "at": 258.1754589364902,
+       "wake": 254.0102643423796
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "abyss",
+       "x": 2.5,
+       "at": 4
+      },
+      {
+       "kind": "roller",
+       "x": -2.5,
+       "at": 46
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "shoot",
+       "value": -59,
+       "max": 530
+      },
+      "right": {
+       "op": "mul",
+       "value": 4
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 6985,
+       "content": {
+        "kind": "soldiers",
+        "amount": 240
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 1566,
+       "speed": 5,
+       "x": 0.8,
+       "at": 154.515
+      },
+      {
+       "count": 413,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 9,
+       "at": 208.09028028198838,
+       "wake": 186.03752188269854
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "hammer",
+       "x": 2.6,
+       "phase": 0.833,
+       "at": 38
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "laser"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "rocket"
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 18077,
+       "content": {
+        "kind": "weapon"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 4930,
+       "speed": 6,
+       "x": -0.8,
+       "at": 161.1782429110566,
+       "wake": 315.11531176281767
+      },
+      {
+       "count": 604,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 140,
+       "at": 174.26620554012482,
+       "wake": 140.13342044731226
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "rocket"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "laser"
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 46692,
+       "content": {
+        "kind": "boost",
+        "boost": "range"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 6123,
+       "speed": 6,
+       "x": 0.8,
+       "at": 127.35416816919303,
+       "wake": 224.91777911784814
+      },
+      {
+       "count": 493,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 352,
+       "at": 140.44213079826125,
+       "wake": 94.229319011926
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 1900
+      },
+      "right": {
+       "op": "mul",
+       "value": 3
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 158676,
+       "content": {
+        "kind": "vehicle",
+        "vehicle": "tank"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 32052,
+       "speed": 5,
+       "x": -0.8,
+       "at": 93.53009342732946,
+       "wake": 151.56027728198842
+      },
+      {
+       "count": 1259,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 448,
+       "at": 106.61805605639768,
+       "wake": 48.32521757653972
+      }
+     ]
+    },
+    {
+     "length": 50,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 4800
+      },
+      "right": {
+       "op": "mul",
+       "value": 2
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 3376,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 448,
+       "at": 59.70601868546589,
+       "wake": 38.94459543027515
+      }
+     ]
+    }
+   ],
+   "finale": {
+    "boss": {
+     "hp": 1633000,
+     "strikeInterval": 1.26,
+     "strike": {
+      "kind": "fraction",
+      "fraction": 0.1,
+      "atLeast": 340
+     }
+    }
+   }
+  }
+ },
+ {
+  "number": 27,
+  "attempt": 6565,
+  "data": {
+   "name": "Level 27",
+   "startArmy": 1,
+   "sections": [
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 11
+      },
+      "right": {
+       "op": "add",
+       "value": 8
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 18,
+       "speed": 3,
+       "x": -0.8,
+       "at": 55.91300000000001
+      },
+      {
+       "count": 18,
+       "speed": 3,
+       "x": 0.8,
+       "at": 79.313
+      },
+      {
+       "count": 17,
+       "speed": 3,
+       "x": -0.8,
+       "at": 96.213
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "mul",
+       "value": 10
+      },
+      "right": {
+       "op": "add",
+       "value": 120
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 109,
+       "content": {
+        "kind": "boost",
+        "boost": "damage"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 197,
+       "speed": 4,
+       "x": -0.8,
+       "at": 84.214
+      },
+      {
+       "count": 36,
+       "speed": 22,
+       "x": -0.8,
+       "hp": 5,
+       "at": 322.6885069712275,
+       "wake": 366.07782686724005
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "shotgun"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "machineGun"
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 884,
+       "content": {
+        "kind": "weapon"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 405,
+       "speed": 5,
+       "x": -0.8,
+       "at": 124.51499999999999
+      },
+      {
+       "count": 88,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 10,
+       "at": 268.2862998545207,
+       "wake": 267.73211987399236
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "abyss",
+       "x": 2.5,
+       "at": 4
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "gate": {
+       "op": "sub",
+       "value": 41
+      },
+      "phase": 0.003
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 1738,
+       "content": {
+        "kind": "soldiers",
+        "amount": 34
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 266,
+       "speed": 6,
+       "x": 0.8,
+       "at": 176.81600000000003
+      },
+      {
+       "count": 73,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 19,
+       "at": 214.20707650695857,
+       "wake": 194.33888818801523
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "shoot",
+       "value": -70,
+       "max": 300
+      },
+      "right": {
+       "op": "shoot",
+       "value": -27,
+       "max": 250
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 5633,
+       "content": {
+        "kind": "soldiers",
+        "amount": 130
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 1225,
+       "speed": 5,
+       "x": 0.8,
+       "at": 163.66383157724783,
+       "wake": 361.96149173174354
+      },
+      {
+       "count": 239,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 19,
+       "at": 175.57386514853448,
+       "wake": 141.90810134443967
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "rocket"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "laser"
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 10744,
+       "content": {
+        "kind": "soldiers",
+        "amount": 160
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 2799,
+       "speed": 5,
+       "x": -0.8,
+       "at": 127.48389871982113,
+       "wake": 253.42169315946342
+      },
+      {
+       "count": 299,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 175,
+       "at": 140.5069960735753,
+       "wake": 94.31735045699506
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "roller",
+       "x": 2.5,
+       "at": 44
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 2300
+      },
+      "right": {
+       "op": "mul",
+       "value": 6
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 97876,
+       "content": {
+        "kind": "vehicle",
+        "vehicle": "helicopter"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 16967,
+       "speed": 6,
+       "x": 0.8,
+       "at": 93.53009342732946,
+       "wake": 134.7202464728786
+      },
+      {
+       "count": 1686,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 175,
+       "at": 106.61805605639768,
+       "wake": 48.32521757653972
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "saw",
+       "x": 2.5,
+       "at": 41
+      }
+     ]
+    },
+    {
+     "length": 50,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 8200
+      },
+      "right": {
+       "op": "mul",
+       "value": 3
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 5219,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 175,
+       "at": 59.70601868546589,
+       "wake": 38.94459543027515
+      }
+     ]
+    }
+   ],
+   "finale": {
+    "boss": {
+     "hp": 1262000,
+     "strikeInterval": 1.25,
+     "strike": {
+      "kind": "fraction",
+      "fraction": 0.1,
+      "atLeast": 540
+     }
+    }
+   }
+  }
+ },
+ {
+  "number": 28,
+  "attempt": 162,
+  "data": {
+   "name": "Level 28",
+   "startArmy": 1,
+   "sections": [
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 7
+      },
+      "right": {
+       "op": "add",
+       "value": 9
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 15,
+       "speed": 3,
+       "x": -0.8,
+       "at": 55.91300000000001
+      },
+      {
+       "count": 15,
+       "speed": 3,
+       "x": 0.8,
+       "at": 79.313
+      },
+      {
+       "count": 14,
+       "speed": 3,
+       "x": -0.8,
+       "at": 96.213
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 140
+      },
+      "right": {
+       "op": "mul",
+       "value": 10
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 125,
+       "content": {
+        "kind": "boost",
+        "boost": "fireRate"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 218,
+       "speed": 4,
+       "x": -0.8,
+       "at": 84.214
+      },
+      {
+       "count": 39,
+       "speed": 22,
+       "x": -0.8,
+       "hp": 5,
+       "at": 306.92749628780575,
+       "wake": 343.1527204186266
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "machineGun"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "shotgun"
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 1624,
+       "content": {
+        "kind": "soldiers",
+        "amount": 41
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 412,
+       "speed": 6,
+       "x": 0.8,
+       "at": 140.81599999999997
+      },
+      {
+       "count": 94,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 12,
+       "at": 252.6296792694435,
+       "wake": 246.48384907995907
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "saw",
+       "x": 2.5,
+       "at": 38
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "laser"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "rocket"
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 1341,
+       "speed": 6,
+       "x": -0.8,
+       "at": 176.81600000000003
+      },
+      {
+       "count": 1341,
+       "speed": 6,
+       "x": 0.8,
+       "at": 202.1458671499812,
+       "wake": 376.36230973328327
+      },
+      {
+       "count": 95,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 45,
+       "at": 211.6620550305189,
+       "wake": 190.88493046998997
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "hammer",
+       "x": -2.6,
+       "phase": 0.917,
+       "at": 37
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "mul",
+       "value": 10
+      },
+      "right": {
+       "op": "add",
+       "value": 1200
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 10807,
+       "content": {
+        "kind": "weapon"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 11804,
+       "speed": 5,
+       "x": -0.8,
+       "at": 161.1782429110566,
+       "wake": 354.50472573316983
+      },
+      {
+       "count": 1117,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 45,
+       "at": 174.26620554012482,
+       "wake": 140.13342044731226
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "laser"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "rocket"
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 20976,
+       "content": {
+        "kind": "soldiers",
+        "amount": 420
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 12312,
+       "speed": 5,
+       "x": -0.8,
+       "at": 127.35416816919303,
+       "wake": 253.03250150757913
+      },
+      {
+       "count": 830,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 120,
+       "at": 140.44213079826125,
+       "wake": 94.229319011926
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "shoot",
+       "value": -1200,
+       "max": 2300
+      },
+      "right": {
+       "op": "shoot",
+       "value": -340,
+       "max": 1800
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 70060,
+       "content": {
+        "kind": "vehicle",
+        "vehicle": "tank"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 41870,
+       "speed": 6,
+       "x": 0.8,
+       "at": 93.53009342732946,
+       "wake": 134.7202464728786
+      },
+      {
+       "count": 1833,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 120,
+       "at": 106.61805605639768,
+       "wake": 48.32521757653972
+      }
+     ]
+    },
+    {
+     "length": 50,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 8800
+      },
+      "right": {
+       "op": "mul",
+       "value": 3
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 5713,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 120,
+       "at": 59.70601868546589,
+       "wake": 38.94459543027515
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "roller",
+       "x": -2.5,
+       "at": 3.5
+      }
+     ]
+    }
+   ],
+   "finale": {
+    "boss": {
+     "hp": 1171000,
+     "strikeInterval": 1.23,
+     "strike": {
+      "kind": "fraction",
+      "fraction": 0.1,
+      "atLeast": 570
+     }
+    }
+   }
+  }
+ },
+ {
+  "number": 29,
+  "attempt": 15,
+  "data": {
+   "name": "Level 29",
+   "startArmy": 1,
+   "sections": [
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 9
+      },
+      "right": {
+       "op": "add",
+       "value": 6
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 15,
+       "speed": 3,
+       "x": -0.8,
+       "at": 55.91300000000001
+      },
+      {
+       "count": 15,
+       "speed": 3,
+       "x": 0.8,
+       "at": 79.313
+      },
+      {
+       "count": 14,
+       "speed": 3,
+       "x": -0.8,
+       "at": 96.213
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "mul",
+       "value": 7
+      },
+      "right": {
+       "op": "add",
+       "value": 68
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 127,
+       "speed": 4,
+       "x": 0.8,
+       "at": 84.214
+      },
+      {
+       "count": 127,
+       "speed": 4,
+       "x": -0.8,
+       "at": 109.41399999999999
+      },
+      {
+       "count": 19,
+       "speed": 22,
+       "x": 0.8,
+       "hp": 5,
+       "at": 326.3382763552306,
+       "wake": 371.3865823348809
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "machineGun"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "shotgun"
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 381,
+       "content": {
+        "kind": "soldiers",
+        "amount": 22
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 260,
+       "speed": 6,
+       "x": 0.8,
+       "at": 140.81599999999997
+      },
+      {
+       "count": 54,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 8,
+       "at": 271.3643343506797,
+       "wake": 271.90945240449395
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "hammer",
+       "x": 2.6,
+       "phase": 0.333,
+       "at": 44
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "shoot",
+       "value": -55,
+       "max": 96
+      },
+      "right": {
+       "op": "shoot",
+       "value": -15,
+       "max": 76
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 1077,
+       "content": {
+        "kind": "soldiers",
+        "amount": 55
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 492,
+       "speed": 6,
+       "x": 0.8,
+       "at": 176.81600000000003
+      },
+      {
+       "count": 126,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 8,
+       "at": 217.78315582398005,
+       "wake": 199.19213868968723
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "saw",
+       "x": -2.5,
+       "at": 38
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "rocket"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "laser"
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 3742,
+       "content": {
+        "kind": "vehicle",
+        "vehicle": "helicopter"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 1268,
+       "speed": 5,
+       "x": 0.8,
+       "at": 167.7373874270496,
+       "wake": 374.18215928114887
+      },
+      {
+       "count": 114,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 140,
+       "at": 177.54577779812132,
+       "wake": 144.5842685117361
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "mul",
+       "value": 8
+      },
+      "right": {
+       "op": "add",
+       "value": 1300
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 31328,
+       "content": {
+        "kind": "weapon"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 6742,
+       "speed": 6,
+       "x": -0.8,
+       "at": 127.35416816919303,
+       "wake": 224.91777911784814
+      },
+      {
+       "count": 1050,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 140,
+       "at": 140.44213079826125,
+       "wake": 94.229319011926
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "abyss",
+       "x": -2.5,
+       "at": 4
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "gate": {
+       "op": "add",
+       "value": 2300
+      },
+      "phase": 0.066
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 106166,
+       "content": {
+        "kind": "boost",
+        "boost": "range"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 25136,
+       "speed": 5,
+       "x": 0.8,
+       "at": 93.53009342732946,
+       "wake": 151.56027728198842
+      },
+      {
+       "count": 2163,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 234,
+       "at": 106.61805605639768,
+       "wake": 48.32521757653972
+      }
+     ]
+    },
+    {
+     "length": 50,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "mul",
+       "value": 2
+      },
+      "right": {
+       "op": "add",
+       "value": 5400
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 4244,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 286,
+       "at": 59.70601868546589,
+       "wake": 38.94459543027515
+      }
+     ]
+    }
+   ],
+   "finale": {
+    "boss": {
+     "hp": 1261000,
+     "strikeInterval": 1.21,
+     "strike": {
+      "kind": "fraction",
+      "fraction": 0.1,
+      "atLeast": 410
+     }
+    }
+   }
+  }
+ },
+ {
+  "number": 30,
+  "attempt": 130,
+  "data": {
+   "name": "Level 30",
+   "startArmy": 1,
+   "sections": [
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 7
+      },
+      "right": {
+       "op": "add",
+       "value": 9
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 15,
+       "speed": 3,
+       "x": 0.8,
+       "at": 55.91300000000001
+      },
+      {
+       "count": 15,
+       "speed": 3,
+       "x": -0.8,
+       "at": 79.313
+      },
+      {
+       "count": 14,
+       "speed": 3,
+       "x": 0.8,
+       "at": 96.213
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "mul",
+       "value": 8
+      },
+      "right": {
+       "op": "add",
+       "value": 78
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 69,
+       "content": {
+        "kind": "boost",
+        "boost": "damage"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 143,
+       "speed": 4,
+       "x": -0.8,
+       "at": 84.214
+      },
+      {
+       "count": 25,
+       "speed": 22,
+       "x": -0.8,
+       "hp": 5,
+       "at": 324.14308946441486,
+       "wake": 368.19358322096707
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "machineGun"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "shotgun"
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 1034,
+       "content": {
+        "kind": "boost",
+        "boost": "fireRate"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 266,
+       "speed": 5,
+       "x": 0.8,
+       "at": 124.51499999999999
+      },
+      {
+       "count": 60,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 11,
+       "at": 269.38473466258847,
+       "wake": 269.22285282779865
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "saw",
+       "x": 2.5,
+       "at": 5.849999999999994
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "mul",
+       "value": 3
+      },
+      "right": {
+       "op": "shoot",
+       "value": -18,
+       "max": 130
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 2577,
+       "content": {
+        "kind": "soldiers",
+        "amount": 68
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 595,
+       "speed": 5,
+       "x": 0.8,
+       "at": 154.515
+      },
+      {
+       "count": 131,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 15,
+       "at": 215.88537251591248,
+       "wake": 196.6165756287384
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "roller",
+       "x": 2.5,
+       "at": 45
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "weapon",
+       "weapon": "rocket"
+      },
+      "right": {
+       "op": "weapon",
+       "weapon": "laser"
+      }
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 6759,
+       "content": {
+        "kind": "soldiers",
+        "amount": 81
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 1563,
+       "speed": 5,
+       "x": -0.8,
+       "at": 165.98238132427343,
+       "wake": 368.91714097282033
+      },
+      {
+       "count": 168,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 200,
+       "at": 176.66827474673323,
+       "wake": 143.3933715134237
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "gate": {
+       "op": "add",
+       "value": 520
+      },
+      "phase": 0.332
+     },
+     "crates": [
+      {
+       "x": 1.2,
+       "hp": 22865,
+       "content": {
+        "kind": "weapon"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 5003,
+       "speed": 6,
+       "x": -0.8,
+       "at": 127.35416816919303,
+       "wake": 224.91777911784814
+      },
+      {
+       "count": 519,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 200,
+       "at": 140.44213079826125,
+       "wake": 94.229319011926
+      }
+     ]
+    },
+    {
+     "length": 60,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 3400
+      },
+      "right": {
+       "op": "mul",
+       "value": 6
+      }
+     },
+     "crates": [
+      {
+       "x": -1.2,
+       "hp": 232198,
+       "content": {
+        "kind": "vehicle",
+        "vehicle": "tank"
+       },
+       "at": 54
+      }
+     ],
+     "enemies": [
+      {
+       "count": 32121,
+       "speed": 6,
+       "x": 0.8,
+       "at": 93.53009342732946,
+       "wake": 134.7202464728786
+      },
+      {
+       "count": 2170,
+       "speed": 28,
+       "x": 0.8,
+       "hp": 325,
+       "at": 106.61805605639768,
+       "wake": 48.32521757653972
+      }
+     ],
+     "obstacles": [
+      {
+       "kind": "hammer",
+       "x": 2.6,
+       "phase": 0.25,
+       "at": 45
+      }
+     ]
+    },
+    {
+     "length": 50,
+     "gates": {
+      "at": 18,
+      "left": {
+       "op": "add",
+       "value": 6600
+      },
+      "right": {
+       "op": "mul",
+       "value": 2
+      }
+     },
+     "crates": [],
+     "enemies": [
+      {
+       "count": 5081,
+       "speed": 28,
+       "x": -0.8,
+       "hp": 325,
+       "at": 59.70601868546589,
+       "wake": 38.94459543027515
+      }
+     ]
+    }
+   ],
+   "finale": {
+    "boss": {
+     "hp": 2183000,
+     "strikeInterval": 1.2,
+     "strike": {
+      "kind": "fraction",
+      "fraction": 0.1,
+      "atLeast": 500
+     }
+    }
+   }
+  }
  }
 ]

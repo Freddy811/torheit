@@ -57,8 +57,8 @@ describe('the test level for gliding gates', () => {
     expect(play(() => 0.5, 1 / 30)).toEqual(play(() => 0.5, 1 / 144));
   });
 
-  it('is not one of the levels, and none of them has a gliding gate', () => {
+  it('is not one of the levels, and none before 21 has a gliding gate (#146)', () => {
     expect(LEVELS).not.toContain(MOVING_LEVEL);
-    for (const level of LEVELS) expect(trackGatePairs(level.track).some(isGliding)).toBe(false);
+    for (const level of LEVELS.slice(0, 20)) expect(trackGatePairs(level.track).some(isGliding)).toBe(false);
   });
 });

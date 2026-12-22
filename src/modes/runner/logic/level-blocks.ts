@@ -13,8 +13,8 @@
  * on the track also needs its own `TargetPart`.
  *
  * From level 7 on there are weapons to choose from (`armsFor`, #164), from level
- * 21 on (#146) also gliding gates (`GLIDE_BLOCKS`), a weapon gate before the boss and crates with vehicles and upgrades;
- * `featuresFor` says which level has what.
+ * 21 on (#146) also gliding gates (`GLIDE_BLOCKS`) and crates with vehicles and
+ * upgrades; `featuresFor` says which level has what.
  *
  * Obstacles (`OBSTACLE_BLOCKS`, #135) come on top of the targets: every army
  * can dodge them, so the hordes behind them stay as big as without.
@@ -51,12 +51,13 @@ export interface GateChoice {
  * Where a gate block may stand:
  * - `opening`: the first gate, one soldier
  * - `growth`: makes the army bigger
+ * - `plus`: the same, but never with a × on the planned route
  * - `shoot`: the same with a shooting gate; the army has the machine gun
  * - `red`: both gates cost soldiers
  * - `catch`, `dodge`: a gliding gate (`GLIDE_BLOCKS`)
  * - `arms`: a choice between two weapons (`ArmsGate`)
  */
-export type GateRole = 'opening' | 'growth' | 'shoot' | 'red' | 'catch' | 'dodge' | 'arms';
+export type GateRole = 'opening' | 'growth' | 'plus' | 'shoot' | 'red' | 'catch' | 'dodge' | 'arms';
 
 export interface GateBlock {
   readonly name: string;
@@ -129,6 +130,17 @@ export const GATE_BLOCKS: readonly GateBlock[] = [
     build({ army, growth, rival }) {
       const result = army * Math.max(2.5, growth);
       return army >= 20 && growth <= 4.5 ? choice(addTo(army, result), mulTo(army, result * rival)) : null;
+    },
+  },
+  {
+    // For once the big number is right. Every lead or lag of the army shrinks to its share of the bigger one behind it.
+    name: 'Big number, good choice',
+    from: 21,
+    role: 'plus',
+    trap: false,
+    build({ army, growth, rival }) {
+      const result = army * growth;
+      return choice(addTo(army, result), mulTo(army, result * rival));
     },
   },
   {
@@ -216,12 +228,10 @@ export type TargetPart =
 
 /**
  * Where a target block may stand: behind the first gate (`start`), in
- * between, as the weapon crate's section (`weapon`), before the boss (`end`),
- * with a crate the level has to have (`feature`), or before the boss with a new
- * weapon (`armedEnd`). A strong weapon breaks shields so fast that a charge
- * would make a small lead or lag a big one (#117, #146), so there is none.
+ * between, as the weapon crate's section (`weapon`), before the boss (`end`) or
+ * with a crate the level has to have (`feature`).
  */
-export type TargetRole = 'start' | 'middle' | 'weapon' | 'end' | 'feature' | 'armedEnd';
+export type TargetRole = 'start' | 'middle' | 'weapon' | 'end' | 'feature';
 
 export interface TargetBlock {
   readonly name: string;
@@ -262,12 +272,6 @@ export const TARGET_BLOCKS: readonly TargetBlock[] = [
     from: 21,
     role: 'feature',
     parts: [{ kind: 'wave', meet: 25 }, { kind: 'crate', after: 36, content: 'feature' }, { kind: 'charge', meet: 53 }],
-  },
-  {
-    name: 'Wave before the boss',
-    from: 21,
-    role: 'armedEnd',
-    parts: [{ kind: 'wave', meet: 23 }],
   },
   {
     name: 'Charge from the boss',
@@ -322,30 +326,51 @@ export interface Arms {
   readonly gates: readonly ArmsGate[];
   /** Weapon crates, each somewhere behind the first of these gates. */
   readonly crates: number;
+  /** They stand between the last two gates, for a weapon to stack: gate, crate and gate again make stage 3. */
+  readonly stacked: boolean;
 }
+
+/**
+ * The strong weapons on the planned route from level 21 on, gate by gate; the
+ * other one of the two stands beside each. The first level with two such gates
+ * is 24: whoever has a weapon there stacks it or switches.
+ *
+ * The boss is made for the weapon the army ends up with, and has to hold out
+ * against the other one of the last gate as well (#146). A soldier with a rocket
+ * launcher does 20 damage per second to him, with a laser 7.5, on stage 3 19.2.
+ * So the last gate is planned for rockets, or for a laser that gets to stage 3
+ * there. A boss for a laser on stage 1 would fall to rockets in under 2 s.
+ */
+const STRONG_WEAPONS: Readonly<Record<number, readonly ('rocket' | 'laser')[]>> = {
+  24: ['laser', 'laser'],
+  26: ['rocket', 'rocket'],
+  28: ['laser', 'laser'],
+};
+
+/** Levels from 31 on repeat the mix of 25 to 30. */
+const mixed = (number: number): number => (number <= 30 ? number : 25 + ((number - 25) % 6));
 
 /**
  * From level 7 on there is a choice between shotgun and machine gun, which
  * forgives the wrong one, levels 11 to 14 add a weapon crate, and from 15 on there
  * is a second choice between rocket launcher and laser, which does not: thick
- * shields ask for rockets, and the gate shows them. From 21 on the second weapon
- * gate is one of the `Features`. Each weapon takes its turn as the right one.
+ * shields ask for rockets, and the gate shows them. Some levels from 24 on have
+ * it twice (`STRONG_WEAPONS`). Each weapon takes its turn as the right one.
  */
 export function armsFor(number: number): Arms {
   const early: ArmsGate =
     number % 2
       ? { from: 1, to: 2, good: 'machineGun', bad: 'shotgun', forgiven: FORGIVEN }
       : { from: 1, to: 2, good: 'shotgun', bad: 'machineGun', forgiven: FORGIVEN };
-  const late: ArmsGate =
-    number % 4 === 0 ? { from: 3, to: 5, good: 'laser', bad: 'rocket', forgiven: null } : { from: 3, to: 5, good: 'rocket', bad: 'laser', forgiven: null };
-  return {
-    gates: number >= 15 && number <= 20 ? [early, late] : [early],
-    crates: number >= 11 ? 1 : 0,
-  };
+  const strong = (good: WeaponId, from: number, to: number): ArmsGate => ({ from, to, good, bad: good === 'laser' ? 'rocket' : 'laser', forgiven: null });
+  const crates = number >= 11 ? 1 : 0;
+  if (number < 15) return { gates: [early], crates, stacked: false };
+  if (number <= 20) return { gates: [early, strong(number % 4 === 0 ? 'laser' : 'rocket', 3, 5)], crates, stacked: false };
+  const [first, second] = STRONG_WEAPONS[mixed(number)] ?? ['rocket'];
+  if (!second) return { gates: [early, strong(first!, 3, 5)], crates, stacked: false };
+  // A laser on stage 3 beats new rockets at waves, not at the boss: so it needs a section with waves behind its gate.
+  return { gates: [early, strong(first!, 2, 4), strong(second, 5, 6)], crates, stacked: first === second };
 }
-
-/** The weapons at the weapon gate before the boss: rockets hurt him more. */
-export const LAST_GATE = { good: 'rocket', bad: 'laser', forgiven: null } as const satisfies Pick<ArmsGate, 'good' | 'bad' | 'forgiven'>;
 
 /** What a level from 21 on has on top of the others (#146). */
 export interface Features {
@@ -354,43 +379,37 @@ export interface Features {
   readonly dodges: number;
   /** Vehicle and upgrade crates, each behind a gate of its own. */
   readonly crates: readonly CrateContent[];
-  /** The last pair is a weapon gate (`LAST_GATE`). */
-  readonly lastWeaponGate: boolean;
 }
 
-const NO_FEATURES: Features = { catches: 0, dodges: 0, crates: [], lastWeaponGate: false };
+const NO_FEATURES: Features = { catches: 0, dodges: 0, crates: [] };
 const TANK: CrateContent = { kind: 'vehicle', vehicle: 'tank' };
 const HELICOPTER: CrateContent = { kind: 'vehicle', vehicle: 'helicopter' };
 const FIRE_RATE: CrateContent = { kind: 'boost', boost: 'fireRate' };
 const DAMAGE: CrateContent = { kind: 'boost', boost: 'damage' };
 const RANGE: CrateContent = { kind: 'boost', boost: 'range' };
 
-/** Every new kind of thing first in a level of its own. */
-const INTRODUCED: Readonly<Record<number, Features>> = {
+/**
+ * Every new kind of thing first in a level of its own; in level 24 that is the
+ * second gate with a strong weapon (`armsFor`). Then all mixed: a vehicle, one or
+ * two upgrades and either a gliding gate or that second gate; with both, too few
+ * gates would be left to make the army bigger. Next to a gate to dodge few
+ * levels work out, and nearly none if the shotgun is the right first weapon.
+ */
+const FEATURES: Readonly<Record<number, Features>> = {
   21: { ...NO_FEATURES, catches: 1, dodges: 1 },
   22: { ...NO_FEATURES, crates: [FIRE_RATE, DAMAGE] },
   23: { ...NO_FEATURES, crates: [TANK, HELICOPTER] },
-  24: { ...NO_FEATURES, lastWeaponGate: true },
+  24: NO_FEATURES,
+  25: { catches: 1, dodges: 0, crates: [HELICOPTER, FIRE_RATE] },
+  26: { ...NO_FEATURES, crates: [TANK, RANGE] },
+  27: { catches: 0, dodges: 1, crates: [HELICOPTER, DAMAGE] },
+  28: { ...NO_FEATURES, crates: [TANK, FIRE_RATE] },
+  29: { catches: 1, dodges: 0, crates: [HELICOPTER, RANGE] },
+  30: { catches: 1, dodges: 0, crates: [TANK, FIRE_RATE, DAMAGE] },
 };
 
-/**
- * Then all mixed, in turns: a gliding gate, a vehicle, one or two upgrades, and
- * two times out of three the weapon gate. Two upgrades come only with a gate
- * worth hitting: they make small mistakes grow, so few such levels pass the
- * generator's checks.
- */
-export function featuresFor(number: number): Features | null {
-  if (number < 21) return null;
-  const introduced = INTRODUCED[number];
-  if (introduced) return introduced;
-  const upgrades = [[FIRE_RATE], [RANGE], [DAMAGE], [FIRE_RATE], [RANGE], [FIRE_RATE, DAMAGE]][number % 6]!;
-  return {
-    catches: number % 2,
-    dodges: 1 - (number % 2),
-    crates: [number % 2 ? TANK : HELICOPTER, ...upgrades],
-    lastWeaponGate: number % 3 !== 2,
-  };
-}
+/** What level `number` has on top, null before 21. */
+export const featuresFor = (number: number): Features | null => FEATURES[mixed(number)] ?? null;
 
 /** The blocks of one role that level `number` may use. */
 export function blocksFor<B extends { readonly from: number; readonly role: string }>(

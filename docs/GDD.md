@@ -255,7 +255,7 @@ Kisten geben Upgrades, die nur bis zum Levelende gelten (#27):
 - **Schaden:** Hilft gegen Kisten, Bosse und Schilde. An einem Schild zählen nur ganze Treffer: Mit der Pistole spart eine Kiste einen von 5.
 - **Reichweite:** Bei der Schrotflinte wächst der Bereich mit, in dem jede Kugel trifft.
 - **Darstellung:** Die Kisten sind farbig statt aus Holz. Vorne stehen Symbol und Prozentzahl, darüber schwebt das Symbol. Platzt die Kiste, steigt über der Armee zum Beispiel „+15 % FEUERRATE“ auf.
-- **Level:** Die Level 1–20 enthalten keine Upgrade-Kisten, sie kommen ab Level 21 (#146). Alle sechs zusammen lassen den Boss knapp doppelt so schnell fallen, Boss-HP und Horden müssen dazu passen.
+- **Level:** Die Level 1–20 enthalten keine Upgrade-Kisten, sie kommen ab Level 21 (#146). Horden und Boss-HP sind dort auf die Armee mit den Upgrades ausgelegt.
 
 Auch Fahrzeuge kommen aus Kisten (siehe „Einheiten“).
 
@@ -278,17 +278,22 @@ Für den Prüfer gilt (#38):
 
 Für den Generator gilt (#39):
 
-- Level 1–6 sind handgebaut, ab Level 7 kommen sie aus dem Generator (#164). Level 7–20 sind vorab erzeugt und werden fertig ausgeliefert, damit im Spiel nichts hängt und alle dieselben geprüften Level spielen.
+- Level 1–6 sind handgebaut, ab Level 7 kommen sie aus dem Generator (#164). Level 7–30 sind vorab erzeugt und werden fertig ausgeliefert, damit im Spiel nichts hängt und alle dieselben geprüften Level spielen.
 - Er plant einen besten Weg und macht jede Horde und Kiste so groß, wie es die Armee an dieser Stelle gerade verträgt. Jeder Nahkampf kostet dort 6–7 % der Armee (bis Level 30 steigend auf 8,5 %).
 - Die langsamen Wellen halten falsche Wege auf (#117). Sie sind so groß, dass die geplante Armee 86–92 % ihrer Feuerkraft dafür braucht. Eine etwas zu kleine Armee schafft sie noch, eine deutlich zu kleine wird überrannt. Ein einzelnes knapp falsches Tor ist damit oft verzeihlich, ein klar falsches meistens nicht.
-- Angenommen wird ein Level nur, wenn der geplante Weg der beste ist, 3 bis 4 der 64 Wege gewinnen (ab Level 15 mit sieben Toren 5 bis 7 von 128) und die meisten Wege vor dem Boss enden. Dasselbe muss gelten, wenn der Spieler erst 1 Sekunde vor jedem Tor die Seite wechselt.
+- Angenommen wird ein Level nur, wenn der geplante Weg der beste ist, 3 bis 4 der 64 Wege gewinnen (ab Level 15 mit sieben Toren 4 bis 7 von 128, mit acht Toren 4 bis 14 von 256) und die meisten Wege vor dem Boss enden. Dasselbe muss gelten, wenn der Spieler erst 1 Sekunde vor jedem Tor die Seite wechselt.
 - Kleine Fehler dürfen den Sieg nicht kosten: 1 Soldat mehr oder weniger nach dem ersten Tor oder 5 % nach einem späteren ändern die Restarmee höchstens um 15 % (#117). In den handgebauten Leveln 4–6 sind es höchstens 25 %.
 - Schon die erste Stufe der Hilfe nach Niederlagen (5 % kleinere Horden) muss mehr Wege gewinnen lassen.
 - Hindernisse stehen nie vor dem zweiten und nie hinter dem letzten Tor, zwischen zwei Toren höchstens eins (#135). Neue kommen einzeln: Level 11 Säge, 12 Hammer, 13 Walze, 14 Abgrund, jeweils zweimal. Ab Level 15 sind es drei verschiedene, eins davon als Falle „Gier bestraft“.
 - Die Horden hinter einem Hindernis sind so groß wie ohne. Sonst würde das Level für alle leichter, die ausweichen (#135).
+- Ab Level 21 kommt jede neue Art zuerst allein (#146): Level 21 Wandertore, 22 Upgrade-Kisten, 23 Fahrzeuge, 24 ein drittes Waffentor. Dort stapelt man den Raketenwerfer oder Laser oder wechselt. Level 25–30 mischen alles: Fahrzeug und Upgrades in jedem Level, dazu ein Wandertor oder das dritte Waffentor (26 und 28).
+- Für ein Wandertor oder das dritte Waffentor gibt es ein achtes Tor. Sonst bliebe zu wenig Platz, um die Armee wachsen zu lassen.
+- Das letzte Tor hat ab Level 21 ein großes Plus, das besser ist als das × daneben (#146). Ein Plus gleicht aus: Kleine Fehler schaukeln sich sonst über die Nahkämpfe auf und kosten vor dem Boss den Sieg.
+- Das letzte Waffentor ist ab Level 21 für den Raketenwerfer geplant oder für einen Laser, der dort Stufe 3 erreicht (#146). Beide schaden dem Boss etwa gleich viel. Ein Boss für einen Laser auf Stufe 1 fiele mit dem Raketenwerfer nach weniger als 2 Sekunden.
+- Ab Level 21 wird auch die Schwierigkeit geprüft (#146), und zwar für jemanden, der an jedem Tor mit 70 % richtig liegt. Er gewinnt ohne Einkäufe mindestens 17 %, mit MP und 5 Startsoldaten mindestens 36 % und mit je 3 Stufen Feuerrate und Schaden dazu mindestens 48 %. Der Boss hält auch dann auf dem geplanten Weg mindestens 2 Sekunden, mit beiden Waffen des letzten Waffentors.
 - Der Hammer schlägt genau dann zu, wenn die Armee unter ihm ist, damit er auch kleine Armeen trifft.
 - Das erste Tor hat ab Level 7 zwei ähnliche Pluswerte, etwa +12 neben +8, und nie einen Multiplikator (#164). Sonst würde es die gekauften Startsoldaten vervielfachen: Aus 5 wurden bis zu 75, und der Boss fiel nach etwa einer Sekunde.
-- Waffen kommen nach und nach (#164): Level 7–10 haben ein Tor mit Schrotflinte oder Maschinengewehr, Level 11–14 dazu eine Waffenkiste, Level 15–20 dazu ein Tor mit Raketenwerfer oder Laser. Damit die Armee trotzdem genauso wächst, haben Level ab 15 ein siebtes Tor.
+- Waffen kommen nach und nach (#164): Level 7–10 haben ein Tor mit Schrotflinte oder Maschinengewehr, Level 11–14 dazu eine Waffenkiste, ab Level 15 dazu ein Tor mit Raketenwerfer oder Laser. Damit die Armee trotzdem genauso wächst, haben Level ab 15 ein siebtes Tor.
 - Zwischen Schrotflinte und Maschinengewehr kostet die falsche Wahl allein nie das Level: Auf dem besten Weg gewinnt auch die andere Waffe, sie lässt aber höchstens 90 % der Soldaten übrig. Zwischen Raketenwerfer und Laser darf sie das Level kosten, denn dort steht über dem Tor, was kommt.
 - Dieses Zeichen ist ein Schild mit den HP der nächsten Schildträger: „140“ heißt Raketenwerfer, „40“ heißt Laser. Es erscheint nur, wenn die Schilde mindestens 25 HP haben.
 - Ein Soldat mit der geplanten Waffe durchbricht während eines Ansturms höchstens etwa 0,45 Schilde. Danach richtet sich, wie dick sie sind.
@@ -298,9 +303,9 @@ Für den Generator gilt (#39):
 
 ### Aufbau einer Strecke
 
-- 3 bis 7 Abschnitte, jeder mit einem Torpaar oder einem Wandertor, optional Kiste, Gegnergruppe oder Hindernis.
+- 3 bis 8 Abschnitte, jeder mit einem Torpaar oder einem Wandertor, optional Kiste, Gegnergruppe oder Hindernis.
 - Danach das Finale mit Boss oder Basis, dann die Bonus-Treppe.
-- Jedes 10. Level ist ein handgebautes Boss-Level mit eigenem Gegnertyp. Bis Level 20 eins hat (#47), kommt es aus dem Generator.
+- Jedes 10. Level ist ein handgebautes Boss-Level mit eigenem Gegnertyp. Bis Level 20 und 30 eins haben (#47), kommen sie aus dem Generator.
 
 ### Fallen wie in den Ads
 
@@ -321,7 +326,7 @@ Die Ads leben davon, dass die offensichtliche Wahl falsch ist. Torheit baut solc
 | 7–10 | Waffentore, erster Boss | Feuerkraft verstehen |
 | 11–14 | Schießtore, Hindernisse, Waffenkisten | Abwägen zwischen Schießen und Ausweichen |
 | 15–20 | Zweites Waffentor mit Raketenwerfer oder Laser | Die Waffe nach den Gegnern wählen |
-| 21–30 | Wandertore, Fahrzeuge, Gegnertypen | Alles kombinieren |
+| 21–30 | Wandertore, Upgrade-Kisten, Fahrzeuge, drittes Waffentor; Gegnertypen folgen (#45, #46) | Alles kombinieren |
 | ab 31 | Endlos generiert, steigende Boss-HP | Wiederspielwert |
 
 Zum Tempo gilt:

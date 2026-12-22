@@ -8,9 +8,9 @@ import { trackCrates, trackEnemies, trackGatePairs, trackObstacles } from './tra
 
 /** The rules for each single level are in levels-1-10.test.ts and so on. */
 describe('all levels together', () => {
-  it('are named Level 1 to Level 20, each starting with 1 soldier, the first 6 built by hand', () => {
+  it('are named Level 1 to Level 30, each starting with 1 soldier, the first 6 built by hand', () => {
     expect(HAND_BUILT).toBe(6);
-    expect(LEVELS.map((l) => l.name)).toEqual(Array.from({ length: 20 }, (_, i) => `Level ${i + 1}`));
+    expect(LEVELS.map((l) => l.name)).toEqual(Array.from({ length: 30 }, (_, i) => `Level ${i + 1}`));
     expect(LEVELS.every((l) => l.startArmy === 1)).toBe(true);
   });
 
@@ -42,7 +42,7 @@ describe('all levels together', () => {
     const boss = LEVELS[9]!.boss;
     expect(LEVELS.slice(0, 9).every((l) => l.boss.hp <= boss.hp && l.boss.strikeInterval >= boss.strikeInterval)).toBe(true);
     // From there on every boss is stronger; how much follows from the army and the weapon it carries.
-    for (let i = 10; i < 20; i++) {
+    for (let i = 10; i < LEVELS.length; i++) {
       expect(LEVELS[i]!.boss.hp, LEVELS[i]!.name).toBeGreaterThan(boss.hp);
       expect(LEVELS[i]!.boss.strike).toMatchObject({ kind: 'fraction', fraction: 0.1 });
       expect(LEVELS[i]!.boss.strikeInterval, LEVELS[i]!.name).toBeLessThanOrEqual(LEVELS[i - 1]!.boss.strikeInterval);
@@ -64,6 +64,21 @@ describe('all levels together', () => {
   it('grow the army a lot from the first level on, and more later', () => {
     expect(Math.max(...peaks(0))).toBeGreaterThanOrEqual(1000);
     expect(Math.max(...peaks(9))).toBeGreaterThan(Math.max(...peaks(0)));
+  });
+
+  it('introduce gliding gates in 21, upgrades in 22, vehicles in 23 and a third weapon gate in 24, then mix them (#146)', () => {
+    const news = LEVELS.map((level) => {
+      const rows = trackGatePairs(level.track);
+      const kinds = new Set(trackCrates(level.track).map((c) => c.content.kind));
+      const weaponGates = rows.filter((row) => !isGliding(row) && row.left.op === 'weapon').length;
+      return [rows.some(isGliding) && 'glide', kinds.has('boost') && 'boost', kinds.has('vehicle') && 'vehicle', weaponGates > 2 && 'third'].filter(Boolean);
+    });
+    for (const list of news.slice(0, 20)) expect(list).toEqual([]);
+    expect(news.slice(20, 24)).toEqual([['glide'], ['boost'], ['vehicle'], ['third']]);
+    for (const list of news.slice(24)) {
+      expect(list).toHaveLength(3);
+      expect(list).toEqual(expect.arrayContaining(['boost', 'vehicle']));
+    }
   });
 
   it('have obstacles from 11 on, every kind first on its own, none before (#135)', () => {

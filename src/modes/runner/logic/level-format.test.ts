@@ -48,10 +48,10 @@ describe('validateLevel', () => {
     ).toEqual([]);
   });
 
-  it('needs 3 to 7 sections', () => {
-    expect(problemsOf(valid({ sections: [section(), section()] }))).toEqual(['a level needs 3 to 7 sections, got 2']);
-    expect(problemsOf(valid({ sections: Array.from({ length: 8 }, () => section()) }))).toEqual([
-      'a level needs 3 to 7 sections, got 8',
+  it('needs 3 to 8 sections', () => {
+    expect(problemsOf(valid({ sections: [section(), section()] }))).toEqual(['a level needs 3 to 8 sections, got 2']);
+    expect(problemsOf(valid({ sections: Array.from({ length: 9 }, () => section()) }))).toEqual([
+      'a level needs 3 to 8 sections, got 9',
     ]);
   });
 
@@ -236,7 +236,7 @@ describe('loadLevel', () => {
       const err = e as LevelDataError;
       expect(err.problems).toHaveLength(2);
       expect(err.message).toBe(
-        'Broken is invalid:\n- startArmy must be an integer ≥ 1, got 0\n- a level needs 3 to 7 sections, got 2',
+        'Broken is invalid:\n- startArmy must be an integer ≥ 1, got 0\n- a level needs 3 to 8 sections, got 2',
       );
     }
   });
