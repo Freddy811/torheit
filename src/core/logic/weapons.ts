@@ -19,14 +19,14 @@ import { hitShootingGate } from './gates.ts';
 import { hitsToDestroy, hpLeft } from './hp.ts';
 import { addVehicle, soldierCount, type Gun, type VehicleKind } from './vehicles.ts';
 
-export type WeaponId = 'pistol' | 'machineGun' | 'shotgun' | 'rocket' | 'laser';
+export type WeaponId = 'pistol' | 'mp' | 'shotgun' | 'machineGun' | 'rocket' | 'laser';
 
 /**
- * Every weapon, from the weakest to the strongest (#154): over whole levels
- * each one wins more gate routes than the one before. The start weapon from
- * the shop goes up this list, and a weapon crate never takes the army down it.
+ * Every weapon. The army starts with the pistol or, once bought, the submachine
+ * gun ("MP"); the other four come from weapon gates (#164), the two light ones
+ * first, the two heavy ones in harder levels.
  */
-export const WEAPON_IDS: readonly WeaponId[] = ['pistol', 'shotgun', 'machineGun', 'rocket', 'laser'];
+export const WEAPON_IDS: readonly WeaponId[] = ['pistol', 'mp', 'shotgun', 'machineGun', 'rocket', 'laser'];
 
 export interface Weapon {
   readonly id: WeaponId;
@@ -70,17 +70,19 @@ const PLAIN = { pellets: 1, spreadFrom: Infinity, blastRadius: 0, pierce: 1 } as
  * several times its size and contact fights were all or nothing (#98).
  * Most weapons reach about 3 s of running in the runner mode.
  *
- * The machine gun leads at shooting gates, which count hits. Each of the other
- * three leads in a field of its own (#26, #154), per soldier:
+ * The submachine gun is a pistol with the machine gun's fire rate. The gates
+ * offer the other four in pairs (#164), shotgun or machine gun and rocket
+ * launcher or laser. Each is better than its rival in a field of its own, per soldier:
  *
  * - Shotgun: volleys of 5 pellets of 3. Up close every pellet hits an enemy
- *   of its own: 5 kills per second, more than any other weapon. Further away
+ *   of its own: 5 kills per second to the machine gun's 3. Further away
  *   the pellets spread and fewer hit, and it reaches only 24.
- * - Rocket launcher: 0.7 shots of 20 per second, 14 damage per second on a
- *   single target (crates, boss), and its blast takes 5 enemies at once.
- * - Laser: 1 beam of 4 per second that goes through up to 4 enemies or
- *   targets one behind the other: 4 kills per second in a long horde, and
- *   4 damage per second on a single target.
+ * - Machine gun: 3 shots of 2 per second from the full range, so it hits
+ *   what is still far away, and it raises shooting gates, which count hits.
+ * - Rocket launcher: 1 shot of 20 per second, by far the most on a
+ *   single target (crates, boss, thick shields), and its blast takes 5 enemies at once.
+ * - Laser: 1.5 beams of 5 per second that go through up to 4 enemies or
+ *   targets one behind the other: 6 kills per second in a long horde.
  *
  * `damage`, `fireRate` and `range` match the fields of `EncounterConfig`
  * (enemies.ts), so `{ ...WEAPONS[id], armyZ, contactDistance }` is a complete
@@ -88,7 +90,8 @@ const PLAIN = { pellets: 1, spreadFrom: Infinity, blastRadius: 0, pierce: 1 } as
  */
 export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = {
   pistol: { id: 'pistol', name: 'Pistole', label: 'PISTOLE', damage: 1, fireRate: 1, range: 30, ...PLAIN },
-  machineGun: { id: 'machineGun', name: 'Maschinengewehr', label: 'MG', damage: 1, fireRate: 3, range: 30, ...PLAIN },
+  mp: { id: 'mp', name: 'MP', label: 'MP', damage: 1, fireRate: 3, range: 30, ...PLAIN },
+  machineGun: { id: 'machineGun', name: 'Maschinengewehr', label: 'MG', damage: 2, fireRate: 3, range: 30, ...PLAIN },
   shotgun: {
     id: 'shotgun',
     name: 'Schrotflinte',
@@ -98,10 +101,10 @@ export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = {
     range: 24,
     ...PLAIN,
     pellets: 5,
-    spreadFrom: 9,
+    spreadFrom: 11.5,
   },
-  rocket: { id: 'rocket', name: 'Raketenwerfer', label: 'RAKETE', damage: 20, fireRate: 0.7, range: 30, ...PLAIN, blastRadius: 1 },
-  laser: { id: 'laser', name: 'Laser', label: 'LASER', damage: 4, fireRate: 1, range: 30, ...PLAIN, pierce: 4 },
+  rocket: { id: 'rocket', name: 'Raketenwerfer', label: 'RAKETE', damage: 20, fireRate: 1, range: 30, ...PLAIN, blastRadius: 1 },
+  laser: { id: 'laser', name: 'Laser', label: 'LASER', damage: 5, fireRate: 1.5, range: 30, ...PLAIN, pierce: 4 },
 };
 
 /** True for the id of a weapon in the table, e.g. to check level data or a URL switch. */
@@ -109,7 +112,7 @@ export function isWeaponId(id: unknown): id is WeaponId {
   return typeof id === 'string' && (WEAPON_IDS as readonly string[]).includes(id);
 }
 
-/** Every army starts a level with this weapon. */
+/** Every army starts a level with this weapon, unless the player has bought the submachine gun. */
 export const STARTING_WEAPON: WeaponId = 'pistol';
 
 /**
@@ -177,25 +180,35 @@ export function isBoostKind(kind: unknown): kind is BoostKind {
   return typeof kind === 'string' && (BOOST_KINDS as readonly string[]).includes(kind);
 }
 
-/** What the army gets for a weapon it has no use for (#154). */
-export const SPARE_WEAPON_BOOST: WeaponBoost = { ...NO_BOOST, fireRate: 10 };
+/** What each stage above the first adds to a weapon, in percent of its table values (#164). */
+export const STAGE_BONUS: WeaponBoost = { damage: 30, fireRate: 30, range: 0 };
+export const MAX_STAGE = 3;
 
 /** The army's weapon and the part of a shot not yet fired. */
 export interface Armament {
   weapon: WeaponId;
-  /** Holds for every weapon the army carries, also after `switchWeapon`, and for its vehicles. Grows with `addBoost`. */
+  /** From 1 to `MAX_STAGE`. Belongs to the weapon in hand: whoever switches starts at 1 again. */
+  stage: number;
+  /** Holds for every weapon the army carries, also after a switch, and for its vehicles. Grows with `addBoost`. */
   boost: WeaponBoost;
   /** Fractional shots carried over between steps, in [0, 1). */
   shotCarry: number;
 }
 
-export function createArmament(weapon: WeaponId = STARTING_WEAPON, boost: WeaponBoost = NO_BOOST): Armament {
-  return { weapon, boost, shotCarry: 0 };
+export function createArmament(weapon: WeaponId = STARTING_WEAPON, boost: WeaponBoost = NO_BOOST, stage = 1): Armament {
+  return { weapon, stage, boost, shotCarry: 0 };
 }
 
-/** The weapon the army shoots with: the table's values with the boost on top. */
-export function boostedWeapon({ weapon: id, boost }: Armament): Weapon {
-  return boostedGun(WEAPONS[id], boost);
+/** `weapon` at `stage`, without the army's boost. */
+export function stagedWeapon(weapon: WeaponId, stage: number): Weapon {
+  const { damage, fireRate, range } = STAGE_BONUS;
+  const more = stage - 1;
+  return boostedGun(WEAPONS[weapon], { damage: damage * more, fireRate: fireRate * more, range: range * more });
+}
+
+/** The weapon the army shoots with: the table's values, its stage and the boost on top. */
+export function boostedWeapon({ weapon, stage, boost }: Armament): Weapon {
+  return boostedGun(stagedWeapon(weapon, stage), boost);
 }
 
 /** `gun` with the boost on top. */
@@ -215,11 +228,32 @@ export function boostedRange({ range }: Gun, boost: WeaponBoost): number {
 }
 
 /**
- * Switches the weapon at runtime. Takes effect from the next step; the carried
- * fraction of a shot is kept.
+ * Switches the weapon at runtime, to its first stage. Takes effect from the
+ * next step; the carried fraction of a shot is kept.
  */
 export function switchWeapon(armament: Armament, weapon: WeaponId): void {
   armament.weapon = weapon;
+  armament.stage = 1;
+}
+
+/** One stage more for the weapon in hand, up to `MAX_STAGE`: what a weapon crate gives. Returns the stage. */
+export function raiseStage(armament: Armament): number {
+  armament.stage = Math.min(MAX_STAGE, armament.stage + 1);
+  return armament.stage;
+}
+
+/** The weapon in hand, as far as it can be seen. */
+export type CarriedWeapon = Pick<Armament, 'weapon' | 'stage'>;
+
+/** "MG", from the second stage on with its number: "MG 2". */
+export function carriedLabel({ weapon, stage }: CarriedWeapon): string {
+  const { label } = WEAPONS[weapon];
+  return stage > 1 ? `${label} ${stage}` : label;
+}
+
+/** The stage at which the army would carry `weapon` behind its gate. */
+export function stageBehindGate({ weapon: own, stage }: CarriedWeapon, weapon: WeaponId): number {
+  return weapon === own ? Math.min(MAX_STAGE, stage + 1) : 1;
 }
 
 /** Adds `more` to the boost until the end of the level. Percentages add up, also with those from the shop. */
@@ -229,28 +263,13 @@ export function addBoost(armament: Armament, more: WeaponBoost): void {
 }
 
 /**
- * The army finds `weapon` in a crate: a stronger one than its own replaces it.
- * Otherwise it keeps its own and gets `SPARE_WEAPON_BOOST`, so a crate never
- * makes it weaker (#154). Returns the boost it got, or null if it switched.
+ * The army goes through the gate of `weapon`: its own weapon gets a stage,
+ * another one replaces it and starts at 1. Returns the stage.
  */
-export function findWeapon(armament: Armament, weapon: WeaponId): WeaponBoost | null {
-  if (WEAPON_IDS.indexOf(weapon) > WEAPON_IDS.indexOf(armament.weapon)) {
-    switchWeapon(armament, weapon);
-    return null;
-  }
-  addBoost(armament, SPARE_WEAPON_BOOST);
-  return SPARE_WEAPON_BOOST;
-}
-
-/**
- * The army goes through the gate of `weapon`: it always gets what the gate
- * says, also a weaker weapon, as the player chose it. The gate of its own
- * weapon gives `SPARE_WEAPON_BOOST`. Returns that boost, or null if it switched.
- */
-export function passWeaponGate(armament: Armament, weapon: WeaponId): WeaponBoost | null {
-  if (weapon === armament.weapon) return findWeapon(armament, weapon);
+export function passWeaponGate(armament: Armament, weapon: WeaponId): number {
+  if (weapon === armament.weapon) return raiseStage(armament);
   switchWeapon(armament, weapon);
-  return null;
+  return armament.stage;
 }
 
 /**
@@ -417,8 +436,8 @@ export type ShootingArmy = Pick<Army, 'count' | 'distance'> & Partial<Pick<Army,
  * Shots go to the selected target (see `selectTarget`). Shots beyond what
  * destroys it spill over to the next target in range in the same step; if
  * none is left they are lost. A crate that bursts applies its content right
- * away: a soldier bonus or vehicle raises `army.count`, a weapon or an upgrade goes to
- * `armament` (`findWeapon`, `addBoost`; all count from the next step; this step's shots were already fired).
+ * away: a soldier bonus or vehicle raises `army.count`, a weapon stage or an upgrade goes to
+ * `armament` (`raiseStage`, `addBoost`; all count from the next step; this step's shots were already fired).
  *
  * The traits (see `Weapon`):
  * - Shotgun: every pellet is a hit of its own, on a crate as on a shooting
@@ -588,10 +607,7 @@ function damageCrate(index: number, damage: number, armament: Armament, army: Sh
     army.count = result.army.count;
     const { content } = result.state.crate;
     if (content.kind === 'vehicle' && army.vehicles) addVehicle(army.vehicles, content.vehicle);
-    if (content.kind === 'weapon') {
-      const boost = findWeapon(armament, content.weapon);
-      if (boost) field.crates[index] = { ...result.state, boost };
-    }
+    if (content.kind === 'weapon') field.crates[index] = { ...result.state, stage: raiseStage(armament) };
     if (content.kind === 'boost') {
       const boost = { ...NO_BOOST, [content.boost]: CRATE_BOOSTS[content.boost] };
       addBoost(armament, boost);
@@ -604,8 +620,8 @@ function damageCrate(index: number, damage: number, armament: Armament, army: Sh
 /** Shots needed to kill every enemy in the group (damage does not spill between enemies). */
 export function shotsToWipeOut(group: EnemyGroup, damage: number): number {
   if (group.count === 0) return 0;
-  const front = Math.ceil((group.hp - group.frontDamage) / damage);
-  return front + (group.count - 1) * Math.ceil(group.hp / damage);
+  const front = Math.max(1, hitsToDestroy(group.hp - group.frontDamage, damage));
+  return front + (group.count - 1) * hitsToDestroy(group.hp, damage);
 }
 
 function hit(

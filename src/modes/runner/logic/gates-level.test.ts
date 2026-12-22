@@ -13,7 +13,7 @@ const DT = 1 / 60;
 /** Plays a route; per gate: how it was passed, the weapon and which targets the shots went to on the way there. */
 function play(route: readonly GateSide[]) {
   const level = createLevelRun(GATES_LEVEL.track, GATES_LEVEL.startArmy, 'pistol', GATES_LEVEL.boss, RUNNER_CONFIG);
-  const passed: { gate: ShootingGate; weapon: WeaponId; targets: string[] }[] = [];
+  const passed: { gate: ShootingGate; weapon: WeaponId; stage: number; targets: string[] }[] = [];
   let targets: string[] = [];
   for (let t = 0; t < 120 && level.outcome === null; t += DT) {
     const side = route[level.gates.usedPairs.size] ?? 'left';
@@ -21,7 +21,7 @@ function play(route: readonly GateSide[]) {
     for (const h of level.hits) if (targets.at(-1) !== h.target.kind) targets.push(h.target.kind);
     for (const e of level.gateEvents) {
       if (e.type !== 'gate') continue;
-      passed.push({ gate: e.gate as ShootingGate, weapon: level.armament.weapon, targets });
+      passed.push({ gate: e.gate as ShootingGate, weapon: level.armament.weapon, stage: level.armament.stage, targets });
       targets = [];
     }
   }
@@ -48,10 +48,10 @@ describe('the test level for shooting gates', () => {
     }
   });
 
-  it('shows a crate and a horde in front of a gate, and the machine gun', () => {
+  it('shows a crate and a horde in front of a gate, and the second stage of the pistol', () => {
     const [, , third, fourth] = left();
     expect(third!.targets.join()).toContain('crate,gate');
-    expect(third!.weapon).toBe('machineGun');
+    expect(third!.stage).toBe(2);
     expect(third!.gate.value).toBeGreaterThan(0);
     expect(fourth!.targets.slice(0, 2)).toEqual(['enemy', 'gate']);
     expect(fourth!.gate.value).toBe(fourth!.gate.max);

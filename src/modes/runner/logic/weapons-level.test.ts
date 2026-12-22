@@ -1,23 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { gateOf, gatePlaces, type GateSide } from '../../../core/logic/gate-pairs.ts';
-import { WEAPON_IDS, type WeaponId } from '../../../core/logic/weapons.ts';
+import { isGliding, type GateSide } from '../../../core/logic/gate-pairs.ts';
+import { WEAPON_IDS, carriedLabel } from '../../../core/logic/weapons.ts';
 import { checkLevel } from './level-check.ts';
 import { createLevelRun, stepLevel } from './level-run.ts';
 import { RUNNER_CONFIG } from './runner-config.ts';
+import { trackGatePairs } from './track.ts';
 import { WEAPONS_LEVEL } from './weapons-level.ts';
 
 const DT = 1 / 60;
 
-/** Plays a route; returns every weapon the army carried, in order, and the level. */
-function play(route: readonly GateSide[]) {
+/** Plays a route; returns every weapon and stage the army carried, in order. */
+function play(route: readonly GateSide[]): string[] {
   const level = createLevelRun(WEAPONS_LEVEL.track, WEAPONS_LEVEL.startArmy, 'pistol', WEAPONS_LEVEL.boss, RUNNER_CONFIG);
-  const weapons: WeaponId[] = [level.armament.weapon];
+  const carried = [carriedLabel(level.armament)];
   for (let t = 0; t < 120 && level.outcome === null; t += DT) {
     const side = route[level.gates.usedPairs.size] ?? 'left';
     stepLevel(level, DT, side === 'left' ? -1.2 : 1.2);
-    if (weapons.at(-1) !== level.armament.weapon) weapons.push(level.armament.weapon);
+    if (carried.at(-1) !== carriedLabel(level.armament)) carried.push(carriedLabel(level.armament));
   }
-  return { level, weapons };
+  return carried;
 }
 
 describe('the test level for weapons', () => {
@@ -26,33 +27,18 @@ describe('the test level for weapons', () => {
     expect(check.wins).toBe(check.routes.length);
   });
 
-  it('every weapon can be had, from a weapon gate and from a crate', () => {
-    const fromGates = new Set<string>();
-    const fromCrates = new Set<string>();
-    for (const { gatePair, crates } of WEAPONS_LEVEL.track.sections) {
-      for (const gate of gatePair ? gatePlaces(gatePair).map((place) => gateOf(gatePair, place)) : []) if (gate.op === 'weapon') fromGates.add(gate.weapon);
-      for (const { content } of crates ?? []) if (content.kind === 'weapon') fromCrates.add(content.weapon);
+  it('has every weapon that gates offer, always two to choose from', () => {
+    const offered = new Set<string>();
+    for (const pair of trackGatePairs(WEAPONS_LEVEL.track)) {
+      if (isGliding(pair) || pair.left.op !== 'weapon' || pair.right.op !== 'weapon') continue;
+      offered.add(pair.left.weapon).add(pair.right.weapon);
+      expect(pair.left.weapon).not.toBe(pair.right.weapon);
     }
-    for (const weapon of WEAPON_IDS.filter((w) => w !== 'pistol')) {
-      expect(fromGates, weapon).toContain(weapon);
-    }
-    for (const weapon of ['shotgun', 'rocket', 'laser']) expect(fromCrates, weapon).toContain(weapon);
+    expect(offered).toEqual(new Set(WEAPON_IDS.filter((w) => w !== 'pistol' && w !== 'mp')));
   });
 
-  it('has a way without a weapon beside every weapon gate', () => {
-    for (const { gatePair } of WEAPONS_LEVEL.track.sections) {
-      const ops = gatePair ? gatePlaces(gatePair).map((place) => gateOf(gatePair, place).op) : [];
-      expect(ops.filter((op) => op === 'weapon').length).toBeLessThanOrEqual(1);
-    }
-  });
-
-  it('weapons that are no better give fire rate: shotgun gate, laser crate and rocket crate', () => {
-    expect(play(['left', 'left', 'left', 'left', 'left']).level.armament.boost.fireRate).toBe(30);
-    expect(play(['right', 'right', 'right', 'right', 'right']).level.armament.boost.fireRate).toBe(10);
-  });
-
-  it('the weapons change as planned on the way', () => {
-    expect(play(['left', 'left', 'left', 'left', 'left']).weapons).toEqual(['pistol', 'shotgun', 'laser', 'rocket']);
-    expect(play(['right', 'left', 'right', 'right', 'right']).weapons).toEqual(['pistol', 'shotgun', 'laser', 'machineGun', 'laser']);
+  it('shows stages that rise and a change that starts at stage 1', () => {
+    expect(play(['left', 'left', 'left', 'left', 'left'])).toEqual(['PISTOLE', 'SCHROT', 'SCHROT 2', 'SCHROT 3', 'RAKETE', 'RAKETE 2', 'LASER']);
+    expect(play(['right', 'left', 'left', 'right', 'left'])).toEqual(['PISTOLE', 'MG', 'MG 2', 'SCHROT', 'LASER', 'LASER 2', 'LASER 3']);
   });
 });

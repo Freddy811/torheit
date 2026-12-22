@@ -109,7 +109,7 @@ Schießtore sind das Markenzeichen der Ads: Wer genügend Feuerkraft hat, macht 
 
 Die Zahl eines Tors ist nie breiter als das Tor (#129).
 
-Ein Waffentor (#26) ändert die Armee nicht, sondern gibt allen Soldaten ab sofort seine Waffe. Es ist violett, weil es weder gut noch schlecht ist, und trägt statt einer Zahl das Symbol der Waffe (#28) und darunter ihren Kurznamen: PISTOLE, MG, SCHROT, RAKETE oder LASER. Es steht immer neben einem Tor ohne Waffe oder allein als Wandertor, damit niemand zu einer schwächeren Waffe gezwungen ist (#154). Der Spieler wählt also zwischen Waffe und Soldaten.
+Ein Waffentor (#26) ändert die Armee nicht, sondern gibt allen Soldaten ab sofort seine Waffe. Es ist violett, weil es weder gut noch schlecht ist, und trägt statt einer Zahl das Symbol der Waffe (#28) und darunter ihren Kurznamen: MG, SCHROT, RAKETE oder LASER. In den Leveln stehen immer zwei Waffen nebeneinander, der Spieler muss also wählen (#164). Zeigt ein Tor die eigene Waffe, steht dort gleich die Stufe, die es bringt, zum Beispiel „MG 2“.
 
 Für Wandertore gilt (#25):
 
@@ -125,8 +125,8 @@ Für Wandertore gilt (#25):
 
 - Kisten stehen auf der Strecke und tragen eine HP-Zahl (z. B. 150).
 - Die Armee schießt automatisch auf alles vor ihr. Jeder Schuss zieht HP ab.
-- Bei 0 HP platzt die Kiste und gibt ihren Inhalt frei: neue Waffe, Upgrade (siehe „Upgrades im Lauf“), Fahrzeug oder Soldaten-Bonus.
-- Eine Waffenkiste kann jede der 5 Waffen enthalten. Vorne auf der Kiste stehen Symbol und Kurzname wie auf dem Waffentor, darüber schwebt die Waffe selbst (#26, #28).
+- Bei 0 HP platzt die Kiste und gibt ihren Inhalt frei: eine Waffenstufe, ein Upgrade (siehe „Upgrades im Lauf“), ein Fahrzeug oder Soldaten.
+- Eine Waffenkiste hebt die Waffe, die die Armee gerade trägt, um eine Stufe (#164). Vorne stehen das Symbol dieser Waffe und „STUFE +1“, darüber schwebt die Waffe selbst. Wechselt die Armee vorher die Waffe, wechselt auch das Bild.
 - Erreicht die Armee eine Kiste mit HP übrig, prallt sie ab und verliert Soldaten in Höhe der Rest-HP geteilt durch 10.
 
 ### Gegnerhorden
@@ -134,8 +134,9 @@ Für Wandertore gilt (#25):
 - Gegnergruppen kommen entgegen und zeigen ihre Anzahl über sich.
 - Abgeschossene Gegner sterben vor dem Kontakt. Bei Kontakt fallen beide Seiten 1:1.
 - Gruppen sind große rote Horden, oft größer als die eigene Armee. Langsame Wellen fallen im Beschuss, wenn die Armee groß genug ist. Dazwischen stürmen schnelle Horden an, von denen ein Teil durchkommt.
-- Ab Level 4 tragen die stürmenden Horden Schilde: Jeder Gegner braucht 5 Treffer, die Horden sind dafür viel kleiner. So kostet ein fehlender Soldat etwa einen Soldaten und nicht die ganze Armee (#117). Langsame Wellen und Level 1–3 haben keine Schilde.
-- Der Schild ist eine graue Stahlplatte vor dem Gegner. Ein Treffer lässt ihn hell aufblitzen und den Gegner zurückwanken, auch wenn niemand fällt. Im Nahkampf zählt ein Schildträger wie jeder andere, also 1:1.
+- Ab Level 4 tragen die stürmenden Horden Schilde: Jeder Gegner braucht 5 Treffer der Pistole, die Horden sind dafür viel kleiner. So kostet ein fehlender Soldat etwa einen Soldaten und nicht die ganze Armee (#117). Langsame Wellen und Level 1–3 haben keine Schilde.
+- Ab Level 7 sind die Schilde so dick, wie es zur Waffe auf dem besten Weg passt (#164). Gleich dicke Schilde für alle Waffen gehen nicht: Rakete und Laser schießen sie fast alle ab, und dann entscheiden wieder ein paar Soldaten über die ganze Armee.
+- Der Schild ist eine Metallplatte vor dem Gegner, je dicker, desto größer: grau bis 24 HP, bronzefarben bis 99, golden ab 100 (#164). Ein Treffer lässt ihn hell aufblitzen und den Gegner zurückwanken, auch wenn niemand fällt. Im Nahkampf zählt ein Schildträger wie jeder andere, also 1:1.
 - Unter Beschuss rücken die hinteren Gegner auf: Die Horde wird kürzer, aber ihre Front kommt weiter näher.
 - Horden stehen und laufen immer auf der Brücke. Schnelle Horden warten dort, bis die Armee nah genug ist, die letzte direkt vor dem Boss, und stürmen dann los (#110).
 - Eine Horde ist höchstens so breit wie die Brücke und wird mit höchstens 300 Figuren gezeichnet. Getroffene Gegner fallen sichtbar um, meist vorne. Größere Horden bleiben zuerst dicht, weil neue Gegner sichtbar von hinten nachlaufen; ab der Hälfte ihrer Zahl werden sie kürzer (#122).
@@ -197,8 +198,8 @@ Für Fahrzeuge gilt (#29):
 
 | Fahrzeug | Schaden | Feuerrate | Reichweite | Wirkung |
 | --- | --- | --- | --- | --- |
-| Panzer | 60 | 0,5 Schüsse/s | 30 | Explosion, Radius 2: 21 Gegner pro Schuss. 30 Schaden/s auf Kiste und Boss, so viel wie 10 Maschinengewehre |
-| Hubschrauber | 5 | 3 Schüsse/s | 30 | 15 Schaden/s auf Kisten, so viel wie 5 Maschinengewehre |
+| Panzer | 60 | 0,5 Schüsse/s | 30 | Explosion, Radius 2: 21 Gegner pro Schuss. 30 Schaden/s auf Kiste und Boss, so viel wie 5 Maschinengewehre |
+| Hubschrauber | 5 | 3 Schüsse/s | 30 | 15 Schaden/s auf Kisten, so viel wie 2 bis 3 Maschinengewehre |
 
 Ein Panzer ist damit etwa so viel wert wie 10 Soldaten, ein Hubschrauber etwas weniger als 5. Beide machen ein Level vor den ersten Toren viel leichter und nach Tor 3 kaum noch, weil die Tore jeden Vorsprung vervielfachen.
 
@@ -207,33 +208,37 @@ Ein Panzer ist damit etwa so viel wert wie 10 Soldaten, ein Hubschrauber etwas w
 | Waffe | Schaden | Feuerrate | Reichweite | Besonderheit | Stärke |
 | --- | --- | --- | --- | --- | --- |
 | Pistole | 1 | niedrig (1 Schuss/s) | 30 | – | Startwaffe |
+| MP | 1 | hoch (3 Schüsse/s) | 30 | – | Gekaufte Startwaffe |
 | Schrotflinte | 3 pro Kugel, 5 Kugeln | niedrig (1 Schuss/s) | 24 | Streuung | Nahe Gegnergruppen |
-| Maschinengewehr | 1 | hoch (3 Schüsse/s) | 30 | – | Schießtore schnell hochzählen |
-| Raketenwerfer | 20 | niedrig (0,7 Schüsse/s) | 30 | Explosion, Radius 1 | Kisten und Bosse |
-| Laser | 4 | niedrig (1 Schuss/s) | 30 | durchdringt 4 Ziele | Lange Gegnerreihen |
+| Maschinengewehr | 2 | hoch (3 Schüsse/s) | 30 | – | Weit entfernte Horden, Schießtore |
+| Raketenwerfer | 20 | niedrig (1 Schuss/s) | 30 | Explosion, Radius 1 | Dicke Schilde, Kisten, Bosse |
+| Laser | 5 | mittel (1,5 Schüsse/s) | 30 | durchdringt 4 Ziele | Lange Gegnerreihen |
 
 Die Werte sind Startpunkte fürs Balancing, keine festen Zahlen. Für die Besonderheiten gilt (#26):
 
-- **Streuung:** Bis 9 Einheiten Abstand trifft jede Kugel der Schrotflinte, und zwar jede einen anderen Gegner. Weiter weg trifft nur der Anteil (9 ÷ Abstand)², bei 18 also ein Viertel.
+- **Streuung:** Bis 11,5 Einheiten Abstand trifft jede Kugel der Schrotflinte, und zwar jede einen anderen Gegner. Weiter weg trifft nur der Anteil (11,5 ÷ Abstand)², bei 20 also ein Drittel.
 - **Explosion:** Eine Rakete tötet in einer Horde alle Gegner im Halbkreis ihres Radius hinter der Front, beim Radius 1 sind das 5. Gezählt wird nach Plätzen in der Formation, nicht danach, für wie viele Gegner eine gezeichnete Figur einer großen Horde steht. Sonst würden wenige Raketen eine Horde von Tausenden auslöschen. Andere Kisten, Horden und der Boss im Radius bekommen den vollen Schaden mit.
 - **Durchdringung:** Ein Laserstrahl trifft bis zu 4 Ziele hintereinander: jeden Gegner, durch den er geht, höchstens so viele, wie in der Horde hintereinander stehen, außerdem Kisten, Schießtore und den Boss. Bei einer Horde ab etwa 15 Gegnern reicht ein Strahl für 4.
 
-Die Tabelle ist nach Stärke geordnet (#154): Über ganze Level gewinnt jede Waffe mehr Tor-Wege als die davor. Für den Weg dorthin gilt:
+Für Wahl und Stufen gilt (#164):
 
-- **Kiste:** Eine Waffenkiste macht die Armee nie schwächer. Ist die gefundene Waffe stärker, ersetzt sie die eigene. Sonst behält die Armee ihre und schießt bis zum Levelende 10 % schneller, die Fahrzeuge auch. Über der Armee steigt dann „+10 % FEUERRATE“ auf. Mehrere Boni addieren sich, auch mit der Feuerrate aus dem Shop.
-- **Waffentor:** Hier wählt der Spieler, deshalb gibt das Tor immer seine Waffe, auch eine schwächere. Neben einem Waffentor ist immer ein Weg ohne Waffenwechsel frei. Zeigt es die eigene Waffe, gibt es denselben Bonus wie aus der Kiste.
+- **Start:** Jedes Level beginnt mit der Pistole, nach der „Aufrüstung“ im Shop mit der MP.
+- **Wahl:** Ein Waffentor stellt zwei Waffen nebeneinander, zuerst Schrotflinte oder Maschinengewehr, in schweren Leveln später noch Raketenwerfer oder Laser. Welche besser ist, hängt davon ab, was dahinter kommt.
+- **Hinweis:** Kommen dicke Schilde, steht über den beiden Toren ein Schild mit ihren HP. Die Horden selbst sind so früh noch nicht zu sehen.
+- **Stufen:** Jede Waffe hat 3 Stufen. Jede Stufe über der ersten bringt 30 % mehr Schaden und 30 % mehr Feuerrate, bezogen auf Stufe 1. Bonus aus Shop und Upgrade-Kisten kommt obendrauf.
+- **Stapeln oder wechseln:** Ein Tor mit der eigenen Waffe und jede Waffenkiste heben sie um eine Stufe. Wer eine andere Waffe nimmt, beginnt mit ihr bei Stufe 1. Raketenwerfer und Laser sind auf Stufe 1 gegen Horden mindestens so gut wie ein Maschinengewehr auf Stufe 3.
+- **Anzeige:** Unter der Armee-Zahl stehen Symbol, Waffe und Stufe. Steigt die Stufe, steigt sie zusätzlich groß über der Armee auf.
 
-Leistung pro Soldat im Vergleich: Jede Waffe außer der Pistole ist in ihrem Feld die beste, keine in allen (Tests in `weapon-traits.test.ts`).
+Leistung pro Soldat auf Stufe 1: Jede der vier Waffen aus den Toren schlägt in ihrem Feld die, die neben ihr steht (Tests in `weapon-traits.test.ts` und, für ganze Level, in `levels.test.ts`).
 
-| Waffe | Schaden/s, ein Ziel nah | Schaden/s auf den Boss (20 entfernt) | Tote/s, Gruppe nah (6 entfernt) | Tote/s, lange Horde (20 entfernt) | Schießtor-Treffer/s (20 entfernt) |
+| Waffe | Schaden/s, ein Ziel nah | Schaden/s auf den Boss (20 entfernt) | Tote/s, Gruppe nah (10 entfernt) | Tote/s, lange Horde (20 entfernt) | Schießtor-Treffer/s (20 entfernt) |
 | --- | --- | --- | --- | --- | --- |
 | Pistole | 1 | 1 | 1 | 1 | 1 |
-| Schrotflinte | 15 | 3 | **5** | 1 | 1 |
-| Maschinengewehr | 3 | 3 | 3 | 3 | **3** |
-| Raketenwerfer | 14 | **14** | 3,5 | 3,5 | 0,7 |
-| Laser | 4 | 4 | bis 4 | **4** | 1 |
-
-Die Schrotflinte macht aus der Nähe den meisten Schaden, die Armee ist aber nur kurz so nah an einer Kiste. Über die ganze Anfahrt bis zum Aufprall bekommt eine Kiste pro Soldat von der Rakete etwa 39 ab, von der Schrotflinte 18 bis 20, vom Laser 11, vom Maschinengewehr 8 und von der Pistole 3.
+| MP | 3 | 3 | 3 | 3 | 3 |
+| Schrotflinte | **15** | 5,0 | **5** | 1,7 | 1,7 |
+| Maschinengewehr | 6 | 6 | 3 | **3** | **3** |
+| Raketenwerfer | **20** | **20** | 5 | 5 | 1 |
+| Laser | 7,5 | 7,5 | bis 6 | **6** | 1,5 |
 
 ### Upgrades im Lauf
 
@@ -245,9 +250,9 @@ Kisten geben Upgrades, die nur bis zum Levelende gelten (#27):
 | Schaden | +25 % | orange, Explosion |
 | Reichweite | +20 % | türkis, Fadenkreuz |
 
-- **Stapeln:** Prozente addieren sich ohne Obergrenze, auch mit dem Shop und mit dem Bonus für eine nicht gebrauchte Waffe. Ein Level enthält höchstens 2 Kisten je Upgrade, das Level-Format prüft das.
+- **Stapeln:** Prozente addieren sich ohne Obergrenze, auch mit dem Shop. Ein Level enthält höchstens 2 Kisten je Upgrade, das Level-Format prüft das.
 - **Waffen:** Die Upgrades gelten für jede Waffe, auch nach einem Waffenwechsel, und für Fahrzeuge.
-- **Schaden:** Hilft gegen Kisten und Bosse. Gegen Schilde spart schon eine Kiste mit Pistole und Maschinengewehr einen von 5 Treffern, eine zweite allein keinen weiteren.
+- **Schaden:** Hilft gegen Kisten, Bosse und Schilde. An einem Schild zählen nur ganze Treffer: Mit der Pistole spart eine Kiste einen von 5.
 - **Reichweite:** Bei der Schrotflinte wächst der Bereich mit, in dem jede Kugel trifft.
 - **Darstellung:** Die Kisten sind farbig statt aus Holz. Vorne stehen Symbol und Prozentzahl, darüber schwebt das Symbol. Platzt die Kiste, steigt über der Armee zum Beispiel „+15 % FEUERRATE“ auf.
 - **Level:** Die Level 1–20 enthalten keine Upgrade-Kisten, sie kommen ab Level 21 (#146). Alle sechs zusammen lassen den Boss knapp doppelt so schnell fallen, Boss-HP und Horden müssen dazu passen.
@@ -273,21 +278,27 @@ Für den Prüfer gilt (#38):
 
 Für den Generator gilt (#39):
 
-- Level 1–10 sind handgebaut, ab Level 11 kommen sie aus dem Generator. Level 11–20 sind vorab erzeugt und werden fertig ausgeliefert, damit im Spiel nichts hängt und alle dieselben geprüften Level spielen.
+- Level 1–6 sind handgebaut, ab Level 7 kommen sie aus dem Generator (#164). Level 7–20 sind vorab erzeugt und werden fertig ausgeliefert, damit im Spiel nichts hängt und alle dieselben geprüften Level spielen.
 - Er plant einen besten Weg und macht jede Horde und Kiste so groß, wie es die Armee an dieser Stelle gerade verträgt. Jeder Nahkampf kostet dort 6–7 % der Armee (bis Level 30 steigend auf 8,5 %).
 - Die langsamen Wellen halten falsche Wege auf (#117). Sie sind so groß, dass die geplante Armee 86–92 % ihrer Feuerkraft dafür braucht. Eine etwas zu kleine Armee schafft sie noch, eine deutlich zu kleine wird überrannt. Ein einzelnes knapp falsches Tor ist damit oft verzeihlich, ein klar falsches meistens nicht.
-- Angenommen wird ein Level nur, wenn der geplante Weg der beste ist, 3 bis 4 der 64 Wege gewinnen (ab Level 15 genau 3) und die meisten Wege vor dem Boss enden. Dasselbe muss gelten, wenn der Spieler erst 1 Sekunde vor jedem Tor die Seite wechselt.
-- Kleine Fehler dürfen den Sieg nicht kosten: 1 Soldat mehr oder weniger nach dem ersten Tor oder 5 % nach einem späteren ändern die Restarmee höchstens um 15 % (#117). In den handgebauten Leveln 4–10 sind es höchstens 25 %.
+- Angenommen wird ein Level nur, wenn der geplante Weg der beste ist, 3 bis 4 der 64 Wege gewinnen (ab Level 15 mit sieben Toren 5 bis 7 von 128) und die meisten Wege vor dem Boss enden. Dasselbe muss gelten, wenn der Spieler erst 1 Sekunde vor jedem Tor die Seite wechselt.
+- Kleine Fehler dürfen den Sieg nicht kosten: 1 Soldat mehr oder weniger nach dem ersten Tor oder 5 % nach einem späteren ändern die Restarmee höchstens um 15 % (#117). In den handgebauten Leveln 4–6 sind es höchstens 25 %.
 - Schon die erste Stufe der Hilfe nach Niederlagen (5 % kleinere Horden) muss mehr Wege gewinnen lassen.
 - Hindernisse stehen nie vor dem zweiten und nie hinter dem letzten Tor, zwischen zwei Toren höchstens eins (#135). Neue kommen einzeln: Level 11 Säge, 12 Hammer, 13 Walze, 14 Abgrund, jeweils zweimal. Ab Level 15 sind es drei verschiedene, eins davon als Falle „Gier bestraft“.
 - Die Horden hinter einem Hindernis sind so groß wie ohne. Sonst würde das Level für alle leichter, die ausweichen (#135).
 - Der Hammer schlägt genau dann zu, wenn die Armee unter ihm ist, damit er auch kleine Armeen trifft.
-- Ab Level 11 wachsen die Boss-HP pro Level um 4 %, der Boss schlägt schneller zu, und die Reserve der besten Armee im Bosskampf schrumpft.
+- Das erste Tor hat ab Level 7 zwei ähnliche Pluswerte, etwa +12 neben +8, und nie einen Multiplikator (#164). Sonst würde es die gekauften Startsoldaten vervielfachen: Aus 5 wurden bis zu 75, und der Boss fiel nach etwa einer Sekunde.
+- Waffen kommen nach und nach (#164): Level 7–10 haben ein Tor mit Schrotflinte oder Maschinengewehr, Level 11–14 dazu eine Waffenkiste, Level 15–20 dazu ein Tor mit Raketenwerfer oder Laser. Damit die Armee trotzdem genauso wächst, haben Level ab 15 ein siebtes Tor.
+- Zwischen Schrotflinte und Maschinengewehr kostet die falsche Wahl allein nie das Level: Auf dem besten Weg gewinnt auch die andere Waffe, sie lässt aber höchstens 90 % der Soldaten übrig. Zwischen Raketenwerfer und Laser darf sie das Level kosten, denn dort steht über dem Tor, was kommt.
+- Dieses Zeichen ist ein Schild mit den HP der nächsten Schildträger: „140“ heißt Raketenwerfer, „40“ heißt Laser. Es erscheint nur, wenn die Schilde mindestens 25 HP haben.
+- Ein Soldat mit der geplanten Waffe durchbricht während eines Ansturms höchstens etwa 0,45 Schilde. Danach richtet sich, wie dick sie sind.
+- Die Boss-HP folgen aus der Armee und der Waffe, mit der sie auf dem besten Weg ankommt: Er fällt dort genau zwischen zwei Schlägen. In Level 7–10 schlägt er 30 % der Armee weg und fällt nach dem ersten Schlag, ab Level 11 sind es 10 % pro Schlag und vier Schläge, der Kampf dauert gut 6 Sekunden.
+- Die Armee vor dem Boss wächst ab Level 11 pro Level um 3,5 %, und der Boss schlägt schneller zu.
 - Nach dem letzten Level geht es wieder bei Level 1 los. Kommen später Level dazu, geht es für alle, die zuletzt das letzte Level geschafft haben, mit dem ersten neuen weiter.
 
 ### Aufbau einer Strecke
 
-- 3 bis 6 Abschnitte, jeder mit einem Torpaar oder einem Wandertor, optional Kiste, Gegnergruppe oder Hindernis.
+- 3 bis 7 Abschnitte, jeder mit einem Torpaar oder einem Wandertor, optional Kiste, Gegnergruppe oder Hindernis.
 - Danach das Finale mit Boss oder Basis, dann die Bonus-Treppe.
 - Jedes 10. Level ist ein handgebautes Boss-Level mit eigenem Gegnertyp. Bis Level 20 eins hat (#47), kommt es aus dem Generator.
 
@@ -307,8 +318,9 @@ Die Ads leben davon, dass die offensichtliche Wahl falsch ist. Torheit baut solc
 | --- | --- | --- |
 | 1–3 | Nur +N und ×N, Horden und Soldaten-Kisten zum Abschießen, höchstens ein kleiner Nahkampf | Steuerung lernen |
 | 4–6 | −N, ÷N, anstürmende Horden, die durchkommen | Rechnen lernen |
-| 7–10 | Waffenkisten, erster Boss | Feuerkraft verstehen |
-| 11–20 | Schießtore, Hindernisse | Abwägen zwischen Schießen und Ausweichen |
+| 7–10 | Waffentore, erster Boss | Feuerkraft verstehen |
+| 11–14 | Schießtore, Hindernisse, Waffenkisten | Abwägen zwischen Schießen und Ausweichen |
+| 15–20 | Zweites Waffentor mit Raketenwerfer oder Laser | Die Waffe nach den Gegnern wählen |
 | 21–30 | Wandertore, Fahrzeuge, Gegnertypen | Alles kombinieren |
 | ab 31 | Endlos generiert, steigende Boss-HP | Wiederspielwert |
 
@@ -351,15 +363,15 @@ Für die Münzen gilt (#35):
 | Feuerrate | +5 % | 20 | 1000 |
 | Schaden | +10 % des Waffenschadens | 10 | 300 |
 | Münzbonus | +10 % Münzen | 10 | 300 |
-| Startwaffe | Nächste Waffe aus der Liste als Start | 4 | 2000 |
+| Aufrüstung | MP statt Pistole als Startwaffe | 1 | 2000 |
 
 Für die Upgrades gilt (#36):
 
-- Preis der nächsten Stufe = Grundpreis × 1,3^(gekaufte Stufen), auf 10 gerundet. So verteilen sich Upgrades breit. Nur die Startwaffe verdoppelt ihren Preis: 2000, 4000, 8000, 16000, weil jede Waffe deutlich mehr Wege gewinnt als die davor (#154).
+- Preis der nächsten Stufe = Grundpreis × 1,3^(gekaufte Stufen), auf 10 gerundet. So verteilen sich Upgrades breit.
 - Startarmee und Feuerrate sind am teuersten, weil schon eine Stufe deutlich mehr falsche Tore verzeiht. Auf dem besten Weg bleiben damit am Ende im Mittel 5–20 % mehr Soldaten übrig (#117).
-- Schaden wirkt anteilig, damit jede Waffe gleich viel davon hat. Er hilft gegen Kisten und Bosse, aber nicht gegen normale Gegner mit 1 HP. Gegen Schilde hilft er mit Pistole und Maschinengewehr ab Stufe 3 (4 statt 5 Treffer) und noch einmal ab Stufe 7 (3 Treffer).
+- Schaden wirkt anteilig, damit jede Waffe gleich viel davon hat. Er hilft gegen Kisten und Bosse, aber nicht gegen normale Gegner mit 1 HP. Gegen Schilde hilft er, sobald ein ganzer Treffer wegfällt, mit der Pistole ab Stufe 3 (4 statt 5 Treffer).
 - Prozente zählen vom Grundwert der Waffe und addieren sich: 3 Stufen Feuerrate sind +15 %. Sie gelten im ganzen Level für jede Waffe.
-- Die Startwaffe gilt, bis die Armee in einer Kiste eine stärkere findet oder durch ein Waffentor läuft. Eine Kiste mit einer Waffe, die nicht stärker ist, bringt stattdessen 10 % Feuerrate (#154).
+- Die MP gilt bis zum ersten Waffentor (#164). Wer früher eine Startwaffe gekauft hatte, besitzt jetzt die MP und bekommt den Rest einmalig in Münzen zurück: bezahlte Stufen (2000, 4000, 8000, 16000) minus 2000.
 - Gekauft wird nur zwischen den Leveln. Ein Kauf gilt ab dem nächsten Levelstart und wird sofort gespeichert.
 
 Für den Shop gilt (#37):
@@ -368,7 +380,7 @@ Für den Shop gilt (#37):
 - Vom Ergebnis führt der Shop direkt zum nächsten Level (nach einer Niederlage zum selben), vom Hauptmenü zurück ins Menü.
 - Vom Ergebnis und aus dem Shop führt der kleine Knopf „Menü“ direkt ins Hauptmenü (#165).
 - Jede Zeile zeigt Stufe, Wirkung jetzt und nach dem Kauf, einen Satz Erklärung und den Preis. Ist der Preis zu hoch, ist der Knopf grau und darunter steht, wie viel fehlt. Ein voll ausgebautes Upgrade hat statt des Knopfes „Voll ausgebaut“ in Gold.
-- Der Shop sagt, dass Schaden für Kisten und Bosse zählt und erst ab Stufe 3 auch gegen Schilde, und dass nur bessere Waffen aus Kisten die Startwaffe ersetzen.
+- Der Shop sagt, dass Schaden für Kisten und Bosse zählt und erst ab Stufe 3 auch gegen Schilde, und dass die MP nur bis zum ersten Waffentor gilt.
 - Kaufen geht erst eine halbe Sekunde nach dem Öffnen, damit ein Doppeltipp nichts kauft.
 
 Außerdem:
@@ -472,7 +484,7 @@ Zweiter Spielmodus mit fester Kanone und anstürmenden Gegnern. Beschrieben im e
 - **Bestenlisten:** Nur lokale Bestwerte im Browser (localStorage), keine Online-Bestenliste, kein Server (#56).
 - **Fahrzeuge:** Tore vervielfachen sie nicht, sonst wären es nach wenigen Toren Dutzende. Soldaten fallen zuerst, sonst wäre ein Panzer meist nach dem ersten Nahkampf weg (#29).
 - **Upgrades:** Hohe Preise, weil das Spiel nicht leichter werden soll. Schaden +10 % statt +1, weil +1 die Pistole verdoppelt und dem Raketenwerfer fast nichts bringt (#36).
-- **Waffen:** Klare Reihenfolge nach Stärke statt fünf gleich guter Waffen, weil nach dem Maschinengewehr alles schwächer war. Der Kistenbonus ist nur 10 %, damit das Spiel mit gekaufter Waffe nicht zu leicht wird. Ohne Einkäufe ändert sich nichts (#154).
+- **Waffen:** Wählen statt Leiter (#164). Mit der festen Reihenfolge aus #154 gab es im Lauf nichts zu entscheiden, und eine gekaufte Startwaffe machte die Waffenkisten wertlos. Deshalb verkauft der Shop nur noch die MP, und die starken Waffen gibt es im Level.
 - **Upgrades aus Kisten:** Feuerrate +15 %, Schaden +25 % und Reichweite +20 % helfen etwa gleich viel. Feuerrate +25 % wäre klar die beste Kiste gewesen, und mehr Schaden als +25 % bringt kaum noch etwas (#27).
 - **Shop:** Auch nach einer Niederlage und im Hauptmenü, nicht nur nach einem Sieg. Wer festhängt, braucht ein Upgrade am ehesten (#37).
 - **Level wiederholen:** Zahlt nur die Differenz zum besten Ergebnis. Bei vollen Münzen hätte Level 3 ohne Upgrades pro Minute mehr gebracht als jedes Level von 4 bis 14 (#160).

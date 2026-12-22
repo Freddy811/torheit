@@ -36,10 +36,12 @@ export const CROSSHAIR = '⌖';
 /** Two arrows pointing outwards, over gliding gates (#25), and with the crosshair in between if it is a shooting gate, too. */
 export const GLIDE_ARROWS = '◀▶';
 export const GLIDE_CROSSHAIR = `◀${CROSSHAIR}▶`;
+/** A shield over weapon gates, with the HP of the shield bearers to come (#164). */
+export const SHIELD = '⛨';
 /** Drawn by hand: the font's own looks like a "+" from afar (#145). */
 const DIVIDE = '÷';
 /** Characters the atlas can draw; anything else becomes a gap. Capitals for weapon names on gates and crates (#26). */
-const CHARS = `0123456789+−×${DIVIDE}-%${GLIDE_ARROWS}${CROSSHAIR}ABCDEFGHIJKLMNOPQRSTUVWXYZ`;
+const CHARS = `0123456789+−×${DIVIDE}-%${GLIDE_ARROWS}${CROSSHAIR}${SHIELD}ABCDEFGHIJKLMNOPQRSTUVWXYZ`;
 const COLS = 8;
 const CELL = 128; // px per atlas cell (square)
 const FONT_PX = 100;
@@ -99,6 +101,11 @@ function getAtlas(): Atlas {
       glyphs.set(ch, glyphAt(cx, cy, CELL, canvas));
       return;
     }
+    if (ch === SHIELD) {
+      drawShield(ctx, cx, cy);
+      glyphs.set(ch, glyphAt(cx, cy, CELL * 0.85, canvas));
+      return;
+    }
     if (GLIDE_ARROWS.includes(ch)) {
       drawArrow(ctx, cx, cy, ch === GLIDE_ARROWS[0] ? -1 : 1);
       glyphs.set(ch, glyphAt(cx, cy, CELL * 0.75, canvas));
@@ -147,6 +154,24 @@ function drawArrow(ctx: CanvasRenderingContext2D, cx: number, cy: number, dir: n
   ctx.lineTo(cx - dir * reach, cy + CELL * 0.3);
   ctx.closePath();
   ctx.stroke();
+  ctx.fill();
+}
+
+/** A shield: flat top, round sides that end in a point, and a dark rib down the middle. */
+function drawShield(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+  const top = cy - CELL * 0.34;
+  const right = [[0.3, -0.34], [0.29, 0], [0.24, 0.16], [0.14, 0.28], [0, 0.38]] as const; // prettier-ignore
+  ctx.beginPath();
+  ctx.moveTo(cx - CELL * 0.3, top);
+  for (const [x, y] of right) ctx.lineTo(cx + CELL * x, cy + CELL * y);
+  for (const [x, y] of [...right].reverse().slice(1)) ctx.lineTo(cx - CELL * x, cy + CELL * y);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.fill();
+  ctx.fillStyle = OUTLINE;
+  ctx.beginPath();
+  for (const [x, y] of [[-0.03, -0.24], [0.03, -0.24], [0.03, 0.22], [-0.03, 0.22]] as const) ctx.lineTo(cx + CELL * x, cy + CELL * y); // prettier-ignore
+  ctx.closePath();
   ctx.fill();
 }
 

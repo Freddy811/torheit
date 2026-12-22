@@ -46,13 +46,13 @@ describe('shopContent', () => {
     expect(row(flow, 'fireRate')).toMatchObject({ now: '+10 %', next: '+15 %' });
     expect(row(flow, 'damage')).toMatchObject({ now: '+30 %', next: '+40 %' });
     expect(row(flow, 'coinBonus')).toMatchObject({ now: '+0 %', next: '+10 %', step: 'Stufe 0 von 10' });
-    expect(row(flow, 'startWeapon')).toMatchObject({ now: 'Pistole', next: 'Schrotflinte' });
+    expect(row(flow, 'mp')).toMatchObject({ name: 'Aufrüstung', step: 'Einmalig', now: 'Pistole', next: 'MP', price: '2.000' });
   });
 
-  it('is honest about damage and the start weapon', () => {
+  it('is honest about damage and the submachine gun', () => {
     const flow = shop(0);
     expect(row(flow, 'damage').note).toMatch(/Kisten und Bosse, ab Stufe 3 auch gegen Schilde/);
-    expect(row(flow, 'startWeapon').note).toMatch(/Nur bessere Waffen aus Kisten ersetzen sie/);
+    expect(row(flow, 'mp').note).toMatch(/bis zum ersten Waffentor/);
   });
 
   it('tells how many coins are missing', () => {
@@ -65,7 +65,7 @@ describe('shopContent', () => {
     for (const r of shopContent(shop(1e9, all))!.rows) {
       expect(r).toMatchObject({ state: 'max', price: null, next: null, missing: null });
     }
-    expect(row(shop(0, all), 'startWeapon').now).toBe('Laser');
+    expect(row(shop(0, all), 'mp').now).toBe('MP');
     expect(row(shop(0, all), 'startArmy').now).toBe('+20 Soldaten');
   });
 

@@ -12,8 +12,8 @@
  * `GATE_BLOCKS` or a new arrangement to `TARGET_BLOCKS`. A new kind of thing
  * on the track also needs its own `TargetPart`.
  *
- * From level 21 on (#146) there are gliding gates (`GLIDE_BLOCKS`), a weapon gate
- * before the boss (`WEAPON_GATE_BLOCKS`) and crates with vehicles and upgrades;
+ * From level 7 on there are weapons to choose from (`armsFor`, #164), from level
+ * 21 on (#146) also gliding gates (`GLIDE_BLOCKS`), a weapon gate before the boss and crates with vehicles and upgrades;
  * `featuresFor` says which level has what.
  *
  * Obstacles (`OBSTACLE_BLOCKS`, #135) come on top of the targets: every army
@@ -54,9 +54,9 @@ export interface GateChoice {
  * - `shoot`: the same with a shooting gate; the army has the machine gun
  * - `red`: both gates cost soldiers
  * - `catch`, `dodge`: a gliding gate (`GLIDE_BLOCKS`)
- * - `weapon`: the weapon gate before the boss (`WEAPON_GATE_BLOCKS`)
+ * - `arms`: a choice between two weapons (`ArmsGate`)
  */
-export type GateRole = 'opening' | 'growth' | 'shoot' | 'red' | 'catch' | 'dodge' | 'weapon';
+export type GateRole = 'opening' | 'growth' | 'shoot' | 'red' | 'catch' | 'dodge' | 'arms';
 
 export interface GateBlock {
   readonly name: string;
@@ -88,23 +88,14 @@ const choice = (good: CountGate | null, bad: CountGate | null): GateChoice | nul
 
 export const GATE_BLOCKS: readonly GateBlock[] = [
   {
-    name: 'Opening with ×',
-    from: 1,
+    // Never ×: it would multiply the soldiers bought in the shop, and with them every army after it (#164).
+    name: 'Opening with two +',
+    from: 7,
     role: 'opening',
     trap: false,
     build({ army, growth, rival }) {
       const n = factor(growth);
-      return choice(mul(n), addTo(army, army * n * rival));
-    },
-  },
-  {
-    name: 'Opening with +',
-    from: 1,
-    role: 'opening',
-    trap: false,
-    build({ army, growth, rival }) {
-      const n = factor(growth);
-      return choice(add(n), mulTo(army, (army + n) * rival));
+      return choice(add(n), addTo(army, (army + n) * rival));
     },
   },
   {
@@ -217,18 +208,6 @@ export const GLIDE_BLOCKS: readonly GlideBlock[] = [
   { name: 'Dodge −', from: 21, role: 'dodge', build: ({ army, random }) => sub(round2(army * between(random, 0.35, 0.6))) },
 ];
 
-/** What stands beside a weapon gate, so that there is a way without a change of weapon: an army of `army` becomes about `result`. */
-export interface WeaponGateBlock {
-  readonly name: string;
-  readonly from: number;
-  build(army: number, result: number): CountGate | null;
-}
-
-export const WEAPON_GATE_BLOCKS: readonly WeaponGateBlock[] = [
-  { name: 'Weapon or ×', from: 21, build: mulTo },
-  { name: 'Weapon or +', from: 21, build: addTo },
-];
-
 /** One target behind a gate. `meet` as in `GroupPlan`, `after` as in `CratePlan`. */
 export type TargetPart =
   | { readonly kind: 'wave'; readonly meet: number } // slow, falls under fire
@@ -320,9 +299,53 @@ export function obstaclesFor(number: number): readonly ObstacleBlock[] {
   return fresh.length > 0 ? fresh : OBSTACLE_BLOCKS.filter((b) => b.from < number);
 }
 
-/** The weapons generated levels hand out: in the weapon crate, and at the weapon gate before the boss. */
-export const CRATE_WEAPON: WeaponId = 'machineGun';
-export const LAST_GATE_WEAPON: WeaponId = 'rocket';
+/** A gate with a weapon on each side (#164). What follows is made for one of them, so the player has to look at it. */
+export interface ArmsGate {
+  /** The sections it may open, counted from 0. */
+  readonly from: number;
+  readonly to: number;
+  /** The weapon of the planned route. */
+  readonly good: WeaponId;
+  readonly bad: WeaponId;
+  /**
+   * The other weapon wins the rest of the planned route as well, with at most
+   * this share of the soldiers. Null: it may cost the level, so the player must
+   * be able to see what it is for (`shieldTier`).
+   */
+  readonly forgiven: number | null;
+}
+
+const FORGIVEN = 0.9;
+
+/** The weapons a generated level hands out. */
+export interface Arms {
+  readonly gates: readonly ArmsGate[];
+  /** Weapon crates, each somewhere behind the first of these gates. */
+  readonly crates: number;
+}
+
+/**
+ * From level 7 on there is a choice between shotgun and machine gun, which
+ * forgives the wrong one, levels 11 to 14 add a weapon crate, and from 15 on there
+ * is a second choice between rocket launcher and laser, which does not: thick
+ * shields ask for rockets, and the gate shows them. From 21 on the second weapon
+ * gate is one of the `Features`. Each weapon takes its turn as the right one.
+ */
+export function armsFor(number: number): Arms {
+  const early: ArmsGate =
+    number % 2
+      ? { from: 1, to: 2, good: 'machineGun', bad: 'shotgun', forgiven: FORGIVEN }
+      : { from: 1, to: 2, good: 'shotgun', bad: 'machineGun', forgiven: FORGIVEN };
+  const late: ArmsGate =
+    number % 4 === 0 ? { from: 3, to: 5, good: 'laser', bad: 'rocket', forgiven: null } : { from: 3, to: 5, good: 'rocket', bad: 'laser', forgiven: null };
+  return {
+    gates: number >= 15 && number <= 20 ? [early, late] : [early],
+    crates: number >= 11 ? 1 : 0,
+  };
+}
+
+/** The weapons at the weapon gate before the boss: rockets hurt him more. */
+export const LAST_GATE = { good: 'rocket', bad: 'laser', forgiven: null } as const satisfies Pick<ArmsGate, 'good' | 'bad' | 'forgiven'>;
 
 /** What a level from 21 on has on top of the others (#146). */
 export interface Features {
@@ -331,7 +354,7 @@ export interface Features {
   readonly dodges: number;
   /** Vehicle and upgrade crates, each behind a gate of its own. */
   readonly crates: readonly CrateContent[];
-  /** The last pair has a gate with `LAST_GATE_WEAPON`. */
+  /** The last pair is a weapon gate (`LAST_GATE`). */
   readonly lastWeaponGate: boolean;
 }
 

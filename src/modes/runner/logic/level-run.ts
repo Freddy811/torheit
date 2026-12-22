@@ -311,8 +311,8 @@ function stepOnce(level: LevelRun, dt: number, steerX: number): void {
   moved.x = army.x - beforeX;
   for (const e of updateGatePairs(level.gatePairs, level.gates, before, army.distance, army.x, undefined, time)) {
     // A weapon gate changes the weapon from the next shot on (#26).
-    const boost = e.type === 'gate' && e.gate.op === 'weapon' ? passWeaponGate(level.armament, e.gate.weapon) : null;
-    level.gateEvents.push(e.type === 'gate' && boost ? { ...e, boost } : e);
+    if (e.type === 'gate' && e.gate.op === 'weapon') level.gateEvents.push({ ...e, stage: passWeaponGate(level.armament, e.gate.weapon) });
+    else level.gateEvents.push(e);
   }
   settleVehicles(army);
 

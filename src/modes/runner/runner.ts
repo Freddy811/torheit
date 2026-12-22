@@ -11,7 +11,7 @@ import {
 import type { SoundCue } from '../../core/logic/sound-cues.ts';
 import type { StumblePause } from '../../core/logic/stumble.ts';
 import { upgradeEffects, type UpgradeSteps } from '../../core/logic/upgrades.ts';
-import type { WeaponId } from '../../core/logic/weapons.ts';
+import { carriedLabel, type WeaponId } from '../../core/logic/weapons.ts';
 import { ARMY_FORMATION, ArmyView, FORMATION_SPACING } from '../../core/render/army-view.ts';
 import { NumberLabels } from '../../core/render/number-label.ts';
 import { shotFlightTime } from '../../core/render/shots-view.ts';
@@ -33,6 +33,8 @@ import { StairsView } from './render/stairs-view.ts';
 const BOSS_SHRINK = 5;
 /** The army's number comes this far towards the camera, so its helicopters never hide it. */
 const NUMBER_FRONT = 3;
+/** The same for the weapon's name below it, which would else be hidden by the first rows. */
+const TAG_FRONT = 1;
 
 export interface RunnerOptions {
   /** The levels to play, in order. */
@@ -131,7 +133,7 @@ export class Runner {
       stepLevel(level, dt, this.steer);
       scene.handle(this.time);
       const { play } = this.options;
-      if (play) for (const cue of levelCues(this.sounds, level, scene.shownWeapon, dt, shotFlightTime)) play(cue);
+      if (play) for (const cue of levelCues(this.sounds, level, scene.carried.weapon, dt, shotFlightTime)) play(cue);
       if (level.enteredFinale) this.camera.sweepTo(level.boss.x, scene.bossView.sceneZ); // a look at the boss and back (#17)
     }
     const tight = scene.nearObstacle(); // no squeeze and no trail there (#32)
@@ -194,6 +196,8 @@ export class Runner {
     const labelY = ground ? ground.heightAt(armyZ) + (1.7 - 0.6 * ground.fit) * camera.zoom : 1.7 * camera.zoom;
     const front = scene.vehicles.strength > 0 ? NUMBER_FRONT : 0;
     if (shownCount > 0) labels.add(String(shownCount), armyX + army.shiftX, labelY, armyZ, 0.9 * camera.zoom, 0, Infinity, front);
+    // The weapon and its stage, small below the number (#164).
+    if (shownCount > 0 && !climb) labels.add(carriedLabel(scene.carried), armyX + army.shiftX, labelY - 0.62 * camera.zoom, armyZ, 0.4 * camera.zoom, 0, Infinity, front || TAG_FRONT);
     camera.update(dt, level.army.count, armyX, armyZ);
     labels.end(this.stage.camera);
   }

@@ -103,10 +103,10 @@ describe('checkLevel', () => {
     expect(checkLevel(horde(1000)).beatable).toBe(false);
   });
 
-  it('shoots crates: with the machine gun from one, the army beats three times the boss', () => {
+  it('shoots crates: with the second stage from one, the army beats a stronger boss', () => {
     const crate = (hp: number) =>
-      makeLevel(850, [...SUMS.slice(0, 2), { ...SUMS[2]!, crates: [{ at: 50, hp, content: { kind: 'weapon', weapon: 'machineGun' } }] }]);
-    expect(checkLevel(makeLevel(850, SUMS)).beatable).toBe(false);
+      makeLevel(400, [...SUMS.slice(0, 2), { ...SUMS[2]!, crates: [{ at: 50, hp, content: { kind: 'weapon' } }] }]);
+    expect(checkLevel(makeLevel(400, SUMS)).beatable).toBe(false);
     expect(checkLevel(crate(30)).best).toMatchObject({ sides: ['left', 'left', 'left'], army: 30 });
     expect(checkLevel(crate(5000)).beatable).toBe(false); // runs into it
   });
@@ -219,16 +219,12 @@ describe('checkLevel with upgrades (#36)', () => {
     expect(checkLevel(makeLevel(305, SUMS), { boost: { damage: 0, fireRate: 5, range: 0 } }).beatable).toBe(true);
   });
 
-  it('every start weapon can win every level with a weapon crate, a stronger one on more routes (#154)', () => {
-    const levels = LEVELS.slice(6); // from level 7 on; before that a better weapon is only ever a help
-    let before = 0;
-    for (const startWeapon of ['shotgun', 'machineGun', 'rocket', 'laser'] as const) {
-      const checks = levels.map((level) => checkLevel(level, { startWeapon }));
-      expect(levels.filter((_, i) => !checks[i]!.beatable)).toEqual([]);
-      const wins = checks.reduce((sum, check) => sum + check.wins, 0);
-      expect(wins, startWeapon).toBeGreaterThan(before);
-      before = wins;
-    }
+  it('the MP from the shop can win every level, on more routes than the pistol (#164)', () => {
+    const wins = (startWeapon: 'pistol' | 'mp') => LEVELS.map((level) => checkLevel(level, { startWeapon }).wins);
+    const mp = wins('mp');
+    expect(mp.filter((n) => n === 0)).toEqual([]);
+    const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+    expect(sum(mp)).toBeGreaterThan(sum(wins('pistol')));
   }, 60_000);
 });
 

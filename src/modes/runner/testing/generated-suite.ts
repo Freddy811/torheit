@@ -5,7 +5,7 @@ import { attemptLevel } from '../logic/level-generator.ts';
 /**
  * Makes levels `from` to `to` again and compares them with
  * generated-levels.json. All checks of the generator run again, too. That takes
- * seconds per level, so every ten levels have a test file of their own.
+ * seconds per level, so they are spread over several test files.
  */
 export function describeGenerated(from: number, to: number): void {
   describe(`generated levels ${from} to ${to}`, () => {

@@ -87,7 +87,7 @@ describe('stepFinale: damage', () => {
   it('uses the current weapon', () => {
     const f = finale(10, { hp: 1000, strike: NO_STRIKE }, 'machineGun');
     stepFinale(f, 1);
-    expect(f.boss.hp).toBe(1000 - 30);
+    expect(f.boss.hp).toBe(1000 - 60);
   });
 
   it('reports the shots as hit events on the boss', () => {

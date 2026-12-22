@@ -16,6 +16,7 @@ export const WEAPON_ICONS: Readonly<Record<WeaponId, string>> = {
   shotgun: '\ue003',
   rocket: '\ue004',
   laser: '\ue005',
+  mp: '\ue00b',
 };
 
 /** The same for the vehicles. */
@@ -61,6 +62,12 @@ const SHAPES: Readonly<Record<IconId, readonly Polygon[]>> = {
   // A slide over a short, slanted grip.
   pistol: [
     [0.5, 0.2, 1.55, 0.2, 1.55, 0.46, 1.08, 0.46, 1.02, 0.62, 0.86, 0.62, 0.78, 0.9, 0.46, 0.9, 0.58, 0.46, 0.5, 0.46],
+  ],
+  // Compact: a short body and barrel, a long straight magazine in front of the grip.
+  mp: [
+    [0.42, 0.22, 1.3, 0.22, 1.3, 0.3, 1.62, 0.3, 1.62, 0.42, 1.3, 0.42, 1.3, 0.5, 0.42, 0.5],
+    [0.96, 0.5, 1.18, 0.5, 1.18, 0.96, 0.96, 0.96],
+    [0.52, 0.5, 0.74, 0.5, 0.68, 0.8, 0.46, 0.8],
   ],
   // Stock, body, thin barrel, a curved magazine and a sight.
   machineGun: [
@@ -171,6 +178,12 @@ const MODELS: Readonly<Record<WeaponId | BoostKind, () => THREE.BufferGeometry[]
     box(DARK, 0.7, 0.2, 0.16, 0.05, 0.08),
     box(YELLOW, 0.2, 0.36, 0.14, -0.2, -0.16, -0.25),
     box(DARK, 0.14, 0.1, 0.06, -0.02, -0.06),
+  ],
+  mp: () => [
+    box(DARK, 0.52, 0.22, 0.16, 0, 0.06),
+    rod(DARK, 0.055, 0.24, 0.36, 0.08),
+    box(YELLOW, 0.12, 0.42, 0.1, 0.1, -0.22), // magazine
+    box(DARK, 0.12, 0.26, 0.12, -0.18, -0.15, -0.2), // grip
   ],
   machineGun: () => [
     box(DARK, 0.5, 0.2, 0.16, -0.05, 0),

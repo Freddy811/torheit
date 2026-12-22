@@ -15,6 +15,7 @@
  */
 
 import { MAX_FIGURES } from '../../../core/logic/formation.ts';
+import { WEAPONS } from '../../../core/logic/weapons.ts';
 import { loadLevel, type SectionData } from './level-format.ts';
 
 const SECTIONS = 6;
@@ -46,7 +47,7 @@ const section = (first: number, more: number): SectionData => ({
   crates: Array.from({ length: HORDES_PER_SECTION }, (_, i) => ({
     at: HORDE_EVERY * (i + 1) - 0.5,
     x: -1.5 * hordeX(i),
-    hp: SHOTS_PER_TARGET,
+    hp: SHOTS_PER_TARGET * WEAPONS.machineGun.damage,
     content: { kind: 'soldiers', amount: 1 } as const,
   })).slice(first),
 });

@@ -30,6 +30,7 @@ export const VOLUME: Readonly<Record<SoundId, number>> = {
   badGate: 0.4,
   weapon: 0.35,
   pistol: 0.3,
+  mp: 0.22,
   shotgun: 0.4,
   machineGun: 0.22,
   rocket: 0.35,
@@ -51,6 +52,7 @@ export type Shooter = WeaponId | VehicleKind;
 /** At most this many shots per second are heard. */
 const SHOTS: Readonly<Record<Shooter, number>> = {
   pistol: 8,
+  mp: 14,
   shotgun: 5,
   machineGun: 14,
   rocket: 4,
@@ -112,6 +114,7 @@ export interface ShotSounds {
 
 const perShooter = (): Record<Shooter, number> => ({
   pistol: 0,
+  mp: 0,
   shotgun: 0,
   machineGun: 0,
   rocket: 0,

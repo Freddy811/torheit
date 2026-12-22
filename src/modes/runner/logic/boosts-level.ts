@@ -11,8 +11,8 @@
  *    too. A shooting gate behind it comes into range earlier.
  * 4. The second ones with fire rate and damage close behind each other, one on
  *    each side: all three kinds have been had twice now. Then a long horde.
- * 5. A crate with the machine gun, better than the pistol and the shotgun:
- *    the upgrades stay again. Then the boss.
+ * 5. A weapon crate: whatever the army carries goes up a stage, and the
+ *    upgrades stay again. Then the boss.
  *
  * Every route wins. Not part of `LEVELS`: no balancing, and no one gets here
  * without the switch.
@@ -61,7 +61,7 @@ export const BOOSTS_LEVEL = loadLevel({
     {
       length: 60,
       gates: { at: 14, left: { op: 'mul', value: 2 }, right: { op: 'add', value: 150 } },
-      crates: [{ at: 40, hp: 200, content: { kind: 'weapon', weapon: 'machineGun' } }],
+      crates: [{ at: 40, hp: 200, content: { kind: 'weapon' } }],
     },
   ],
   finale: { boss: { hp: 4000, strikeInterval: 2, strike: { kind: 'fraction', fraction: 0.1 } } },

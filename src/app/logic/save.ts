@@ -19,11 +19,13 @@
  *
  * - Upgrades are only checked for being whole numbers. Unknown ids stay in the
  *   save; which ones count and up to what step, upgrades.ts decides.
+ * - The start weapons of a save from before #164 are exchanged for the submachine
+ *   gun and coins when read. The next save writes both together, so it happens once.
  *
  * Pure logic: no DOM, no Three.js.
  */
 
-import type { UpgradeSteps } from '../../core/logic/upgrades.ts';
+import { exchangeStartWeapon, type UpgradeSteps } from '../../core/logic/upgrades.ts';
 import type { DefeatCounts } from './defeat-help.ts';
 import type { MultiplierCounts } from './paid-multiplier.ts';
 import { MAX_STARS, type StarCounts } from './stars.ts';
@@ -107,8 +109,7 @@ function parse(raw: Json): SaveData {
   const level = isCount(saved) && saved > 0 ? saved : null;
   return {
     level,
-    coins: isCount(raw.coins) ? raw.coins : 0,
-    upgrades: counts(raw.upgrades),
+    ...exchangeStartWeapon(isCount(raw.coins) ? raw.coins : 0, counts(raw.upgrades)),
     defeats: counts(raw.defeats),
     stars: readStars(raw.stars, level),
     multipliers: counts(raw.multipliers),

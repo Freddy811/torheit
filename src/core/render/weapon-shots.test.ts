@@ -44,7 +44,7 @@ describe('every weapon', () => {
   });
 
   it('uses only its own pools: at most two draw calls', () => {
-    const drawn: Record<WeaponId, number> = { pistol: 1, machineGun: 1, shotgun: 1, rocket: 2, laser: 1 };
+    const drawn: Record<WeaponId, number> = { pistol: 1, mp: 1, machineGun: 1, shotgun: 1, rocket: 2, laser: 1 };
     for (const weapon of WEAPON_IDS) {
       const view = new ShotsView();
       const used = new Set<THREE.Object3D>();

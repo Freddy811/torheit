@@ -1,16 +1,16 @@
 import { crateBonus } from '../../../core/logic/crates.ts';
 import * as THREE from 'three';
-import { BOOST_LABELS } from '../../../core/render/weapon-icons.ts';
+import { BOOST_LABELS, WEAPON_ICONS } from '../../../core/render/weapon-icons.ts';
 import { armyWidth } from '../../../core/logic/army.ts';
 import type { EdgeSqueeze } from '../../../core/logic/edge-squeeze.ts';
 import { GROUP_MAX_HALF_WIDTH, groupHalfLength, isWaiting } from '../../../core/logic/enemies.ts';
 import type { TrackRect } from '../../../core/logic/collision.ts';
 import { obstacleRect } from '../../../core/logic/obstacles.ts';
-import { trackCrates, trackEnemies, trackObstacles } from '../logic/track.ts';
+import { shieldsAhead, trackCrates, trackEnemies, trackObstacles } from '../logic/track.ts';
 import type { LevelRun } from '../logic/level-run.ts';
 import type { Shooter } from '../../../core/logic/sound-cues.ts';
 import { VEHICLES, VEHICLE_KINDS, type VehicleKind } from '../../../core/logic/vehicles.ts';
-import { BOOST_KINDS, WEAPONS, groupLine, type WeaponBoost, type WeaponId } from '../../../core/logic/weapons.ts';
+import { BOOST_KINDS, WEAPONS, carriedLabel, groupLine, type CarriedWeapon, type WeaponBoost, type WeaponId } from '../../../core/logic/weapons.ts';
 import { ARMY_FORMATION, FORMATION_SPACING } from '../../../core/render/army-view.ts';
 import { BossView } from './boss-view.ts';
 import { CratesView } from '../../../core/render/crates-view.ts';
@@ -28,7 +28,7 @@ import { Track } from './track.ts';
 const LOSS_EFFECT_TIME = 1.1;
 /** The "−N" of an obstacle that keeps taking soldiers waits here (share of its time) until it is done. */
 const LOSS_EFFECT_HOLD = 0.2;
-/** How long an upgrade from a crate (#27), also one instead of a weapon (#154), stays up: two lines to read. */
+/** How long an upgrade from a crate (#27) or the weapon's new stage (#164) stays up: two lines to read. */
 const BOOST_EFFECT_TIME = 1.6;
 /** An army this close (track units) to an obstacle runs in plain formation, see `nearObstacle`. */
 const OBSTACLE_NEAR = 4;
@@ -45,8 +45,8 @@ const FALL_MARGIN = 0.25;
  * Everything drawn for one level (bridge, gates, crates, obstacles, enemy
  * groups, shots, boss) and the rule that what is shown follows the visible shots:
  * the views delay HP, kills and bursts by the tracers' flight time, and so
- * does what the army gets from a crate: weapon, soldiers and vehicles
- * (`shownWeapon`, `shownCount`, `vehicles`). A contact fight plays out over a short moment.
+ * does what the army gets from a crate: weapon stage, soldiers and vehicles
+ * (`carried`, `shownCount`, `vehicles`). A contact fight plays out over a short moment.
  *
  * Built anew for every level; `dispose` frees its GPU resources. The army,
  * camera and number labels live across levels (runner.ts).
@@ -65,8 +65,8 @@ export class LevelScene {
   readonly vehicles = new VehiclesView((x, z, radius) => this.shots.explosions.add(x, z, radius));
   /** What the army view needs to know about the obstacles; `time` is set in `update`. */
   readonly armyObstacles: { readonly states: LevelRun['obstacles']; readonly hits: LevelRun['obstacleHits']; time: number };
-  /** Weapon the tracers show: switches when the crate visibly bursts. */
-  shownWeapon: WeaponId;
+  /** The weapon as it is seen: its stage rises when the crate visibly bursts. */
+  readonly carried: { weapon: WeaponId; stage: number };
   /** Soldiers from crates that burst in the logic but not yet on screen. */
   private hiddenBonus = 0;
   /** Vehicles in those crates. */
@@ -79,11 +79,11 @@ export class LevelScene {
   /** "−N" of the last boss strike or obstacle and how long it has been up. */
   private lossText = '';
   private lossSince = Infinity;
-  /** The upgrade the army just got, how much and of what, and how long that has been up. */
+  /** The upgrade the army just got, how much and of what (or the symbol of its weapon and the new stage), and how long that has been up. */
   private boostText = '';
   private boostName = '';
   private boostSince = Infinity;
-  /** Crates whose boost has been shown. */
+  /** Crates whose boost or stage has been shown. */
   private readonly boostsShown = new Set<number>();
   /** The last obstacle that took soldiers, and how many. */
   private lossIndex = -1;
@@ -97,9 +97,9 @@ export class LevelScene {
     private readonly labels: NumberLabels,
   ) {
     const track = level.track;
-    this.shownWeapon = level.armament.weapon;
-    this.gateView = new GatesView(level.gatePairs, level.gates.shooting, track.width, labels);
-    this.crateView = new CratesView(trackCrates(track), labels);
+    this.carried = { weapon: level.armament.weapon, stage: level.armament.stage };
+    this.gateView = new GatesView(level.gatePairs, level.gates.shooting, track.width, labels, this.carried, shieldsAhead(track));
+    this.crateView = new CratesView(trackCrates(track), labels, this.carried);
     this.falling = new FallingView(track.width / 2 - FALL_MARGIN);
     this.enemyView = new EnemiesView(trackEnemies(track), labels, this.falling);
     this.armyObstacles = { states: level.obstacles, hits: level.obstacleHits, time: 0 };
@@ -123,8 +123,8 @@ export class LevelScene {
     const { level } = this;
     const army = level.army;
     this.gateView.handle(level.gateEvents, time);
-    for (const e of level.gateEvents) if (e.type === 'gate' && e.boost) this.showBoost(e.boost);
-    const weapon = this.shownWeapon;
+    for (const e of level.gateEvents) if (e.type === 'gate' && e.gate.op === 'weapon') this.showStage({ weapon: e.gate.weapon, stage: e.stage ?? 1 });
+    const { weapon } = this.carried;
     // Tracers fly to the middle of their target; rockets and shells explode at its front and beams flash there.
     const beams = this.beams;
     beams.hits = 0;
@@ -264,24 +264,27 @@ export class LevelScene {
     }
 
     // Crate content shows once the crate visibly bursts.
-    let weaponInFlight = false;
+    let stagesInFlight = 0;
     this.hiddenBonus = 0;
     for (const kind of VEHICLE_KINDS) this.hiddenVehicles[kind] = 0;
     for (let i = 0; i < crates.length; i++) {
-      const { boost } = crates[i]!;
+      const { boost, stage } = crates[i]!;
       if (!this.crateView.burstInFlight(i, crates[i]!)) {
-        if (boost && !this.boostsShown.has(i)) {
+        if ((boost || stage) && !this.boostsShown.has(i)) {
           this.boostsShown.add(i);
-          this.showBoost(boost);
+          if (boost) this.showBoost(boost);
+          else this.showStage(level.armament);
         }
         continue;
       }
       const content = crates[i]!.crate.content;
-      if (content.kind === 'weapon') weaponInFlight = true;
+      if (content.kind === 'weapon') stagesInFlight++;
       else this.hiddenBonus += crateBonus(content);
       if (content.kind === 'vehicle') this.hiddenVehicles[content.vehicle]++;
     }
-    if (!weaponInFlight) this.shownWeapon = level.armament.weapon;
+    const { weapon, stage } = level.armament;
+    if (weapon !== this.carried.weapon || stagesInFlight === 0) this.carried.stage = stage;
+    this.carried.weapon = weapon;
     if (this.boostSince < BOOST_EFFECT_TIME) {
       // Higher than a "−N", so both can be read.
       const y = 3.5 + (this.boostSince / BOOST_EFFECT_TIME) * 0.6;
@@ -291,7 +294,7 @@ export class LevelScene {
     this.boostSince += dt;
     const playingOut = this.enemyView.armyContactPending() + this.bossView.armyStrikePending() > 0;
     this.vehicles.sync(level.army.vehicles, this.hiddenVehicles, playingOut, this.shownCount(), level.obstacleHits.length > 0, this.hole);
-    this.shots.update(dt, this.shownWeapon, this.shownSoldiers(), army.x, -army.distance, squeeze);
+    this.shots.update(dt, this.carried.weapon, this.shownSoldiers(), army.x, -army.distance, squeeze);
   }
 
   /** An upgrade the army got rises above it. */
@@ -299,6 +302,13 @@ export class LevelScene {
     const kind = BOOST_KINDS.find((k) => boost[k] > 0) ?? 'fireRate';
     this.boostText = `+${boost[kind]} %`;
     this.boostName = BOOST_LABELS[kind];
+    this.boostSince = 0;
+  }
+
+  /** The weapon the army has now, with its stage, rises above it (#164). */
+  private showStage(weapon: CarriedWeapon): void {
+    this.boostText = WEAPON_ICONS[weapon.weapon];
+    this.boostName = carriedLabel(weapon);
     this.boostSince = 0;
   }
 

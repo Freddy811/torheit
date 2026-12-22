@@ -12,13 +12,15 @@ import { createGateRun, type GatePair } from './gate-pairs.ts';
 import {
   CRATE_BOOSTS,
   NO_BOOST,
-  SPARE_WEAPON_BOOST,
+  MAX_STAGE,
   STARTING_WEAPON,
   WEAPON_IDS,
   addBoost,
   boostedWeapon,
-  findWeapon,
+  carriedLabel,
   passWeaponGate,
+  raiseStage,
+  stagedWeapon,
   WEAPONS,
   createArmament,
   hitRate,
@@ -60,8 +62,10 @@ describe('weapon table', () => {
     }
   });
 
-  it('machine gun fires faster than the pistol at the same damage', () => {
-    expect(WEAPONS.machineGun.damage).toBe(WEAPONS.pistol.damage);
+  it('the MP has the damage of the pistol and the fire rate of the machine gun, which hits twice as hard (#164)', () => {
+    expect(WEAPONS.mp.damage).toBe(WEAPONS.pistol.damage);
+    expect(WEAPONS.mp.fireRate).toBe(WEAPONS.machineGun.fireRate);
+    expect(WEAPONS.machineGun.damage).toBe(2 * WEAPONS.mp.damage);
     expect(WEAPONS.machineGun.fireRate).toBeGreaterThan(WEAPONS.pistol.fireRate);
   });
 });
@@ -69,7 +73,7 @@ describe('weapon table', () => {
 describe('damagePerSecond', () => {
   it('is soldiers × damage × fire rate', () => {
     expect(damagePerSecond(10, WEAPONS.pistol)).toBe(10 * 1 * 1);
-    expect(damagePerSecond(10, WEAPONS.machineGun)).toBe(10 * 1 * 3);
+    expect(damagePerSecond(10, WEAPONS.machineGun)).toBe(10 * 2 * 3);
     expect(damagePerSecond(0, WEAPONS.machineGun)).toBe(0);
   });
 });
@@ -132,8 +136,8 @@ describe('stepShooting', () => {
       return f.crates[0]!.hp;
     };
     expect(run()).toBe(run());
-    // 7 × 3 shots/s × 137/60 s = 47.95 → 47 whole shots.
-    expect(run()).toBe(500 - 47);
+    // 7 × 3 shots/s × 137/60 s = 47.95 → 47 whole shots of 2.
+    expect(run()).toBe(500 - 94);
   });
 
   it('carries fractional shots between steps', () => {
@@ -188,9 +192,9 @@ describe('stepShooting', () => {
     const f: Battlefield = { ...field(), boss: { z: 110, x: 0, hp: 50 } };
     const events = stepShooting(createArmament('machineGun'), { count: 5, distance: 100 }, f, 1);
     expect(events).toEqual([
-      { target: { kind: 'boss' }, z: 110, x: 0, shots: 15, damage: 15, killed: 0, destroyed: false },
+      { target: { kind: 'boss' }, z: 110, x: 0, shots: 15, damage: 30, killed: 0, destroyed: false },
     ]);
-    expect(f.boss!.hp).toBe(35);
+    expect(f.boss!.hp).toBe(20);
   });
 });
 
@@ -200,55 +204,49 @@ describe('weapon switch', () => {
     const f = field([crate(110, 1000)]);
     const armament = createArmament('pistol');
     expect(totalDamage(stepShooting(armament, army, f, 1))).toBe(10);
-    switchWeapon(armament, 'machineGun');
+    switchWeapon(armament, 'mp');
     expect(totalDamage(stepShooting(armament, army, f, 1))).toBe(30);
   });
 
-  it('a bursting crate with a machine gun switches the weapon', () => {
-    const army = { count: 10, distance: 100 };
-    const f = field([crate(110, 5, { kind: 'weapon', weapon: 'machineGun' }), crate(118, 1000)]);
-    const armament = createArmament('pistol');
-    const events = stepShooting(armament, army, f, 1); // 10 pistol shots: 5 burst the crate, 5 spill over
-    expect(events.map((e) => [e.target, e.shots, e.destroyed])).toEqual([
-      [{ kind: 'crate', index: 0 }, 5, true],
-      [{ kind: 'crate', index: 1 }, 5, false],
-    ]);
-    expect(armament.weapon).toBe('machineGun');
-    expect(f.crates[0]!.status).toBe('burst');
-    expect(totalDamage(stepShooting(armament, army, f, 1))).toBe(30);
-  });
-
-  it('a crate with a weapon that is not stronger leaves the own one and makes it faster', () => {
-    for (const own of WEAPON_IDS) {
-      for (const found of WEAPON_IDS) {
-        const armament = createArmament(own, { damage: 20, fireRate: 5, range: 0 });
-        const f = field([crate(105, 1, { kind: 'weapon', weapon: found })]);
+  it('a bursting weapon crate raises the weapon in hand one stage, up to the last one', () => {
+    for (const weapon of WEAPON_IDS) {
+      const armament = createArmament(weapon, { damage: 20, fireRate: 5, range: 0 });
+      for (const stage of [2, 3, 3]) {
+        const f = field([crate(105, 1, { kind: 'weapon' })]);
         for (let i = 0; i < 240; i++) stepShooting(armament, { count: 10, distance: 100 }, f, 1 / 60);
-        const better = WEAPON_IDS.indexOf(found) > WEAPON_IDS.indexOf(own);
-        expect(armament.weapon, `${own} finds ${found}`).toBe(better ? found : own);
-        expect(armament.boost).toEqual({ damage: 20, fireRate: better ? 5 : 15, range: 0 });
-        expect(f.crates[0]!.boost).toEqual(better ? undefined : SPARE_WEAPON_BOOST);
+        expect(armament, weapon).toMatchObject({ weapon, stage, boost: { damage: 20, fireRate: 5, range: 0 } });
+        expect(f.crates[0]!.stage, weapon).toBe(stage);
       }
     }
   });
 
+  it('each stage gives 30 % more damage and fire rate, on top of all boosts', () => {
+    const [one, two, three] = [1, 2, 3].map((stage) => stagedWeapon('machineGun', stage));
+    expect(one).toMatchObject({ damage: 2, fireRate: 3, range: WEAPONS.machineGun.range });
+    expect([two!.damage, two!.fireRate, three!.damage, three!.fireRate].map((n) => Number(n.toFixed(6)))).toEqual([2.6, 3.9, 3.2, 4.8]);
+    expect(two!.range).toBe(one!.range);
+    const armament = createArmament('machineGun', { damage: 50, fireRate: 0, range: 0 }, 2);
+    expect(boostedWeapon(armament).damage).toBeCloseTo(3.9);
+  });
+
   it('boosts add up, whatever their size, and stay when the weapon changes', () => {
     const armament = createArmament('pistol');
-    findWeapon(armament, 'pistol');
-    findWeapon(armament, 'pistol');
+    addBoost(armament, { damage: 0, fireRate: 20, range: 0 });
     addBoost(armament, { damage: 0, fireRate: 25, range: 0 });
     expect(boostedWeapon(armament).fireRate).toBeCloseTo(1.45);
-    findWeapon(armament, 'machineGun');
+    switchWeapon(armament, 'machineGun');
     expect(boostedWeapon(armament).fireRate).toBeCloseTo(3 * 1.45);
     expect(createArmament().boost).toEqual({ damage: 0, fireRate: 0, range: 0 }); // the next level starts without
   });
 
-  it('a weapon gate always gives its weapon, only the own one gives the boost', () => {
+  it('a weapon gate raises the own weapon, any other one starts at stage 1', () => {
     const armament = createArmament('laser');
-    expect(passWeaponGate(armament, 'laser')).toEqual(SPARE_WEAPON_BOOST);
-    expect(armament).toMatchObject({ weapon: 'laser', boost: SPARE_WEAPON_BOOST });
-    expect(passWeaponGate(armament, 'shotgun')).toBeNull();
-    expect(armament).toMatchObject({ weapon: 'shotgun', boost: SPARE_WEAPON_BOOST });
+    expect(passWeaponGate(armament, 'laser')).toBe(2);
+    expect(carriedLabel(armament)).toBe('LASER 2');
+    expect(passWeaponGate(armament, 'shotgun')).toBe(1);
+    expect(armament).toMatchObject({ weapon: 'shotgun', stage: 1 });
+    for (let i = 0; i < 5; i++) raiseStage(armament);
+    expect(armament.stage).toBe(MAX_STAGE);
   });
 
   it('a bursting crate with soldiers raises the army count', () => {
@@ -419,8 +417,8 @@ describe('upgrades from crates (#27)', () => {
 
   it('range: the shotgun also spreads later', () => {
     const shotgun = boostedWeapon(createArmament('shotgun', { ...NO_BOOST, range: 20 }));
-    expect(hitRate(shotgun, 10.8)).toBe(5);
-    expect(hitRate(WEAPONS.shotgun, 10.8)).toBeLessThan(4);
+    expect(hitRate(shotgun, 13.8)).toBe(5);
+    expect(hitRate(WEAPONS.shotgun, 13.8)).toBeLessThan(4);
   });
 
   it('damage: one crate saves a pistol a hit on a shield', () => {

@@ -53,7 +53,7 @@ function setup(
 
 describe('LevelScene: what is shown follows the visible shots', () => {
   it('counts the HP down with the landing shots and bursts the crate with the last one', () => {
-    const { level, scene, step } = setup({ z: 30, x: 0, width: 1.6, hp: 60, content: { kind: 'weapon', weapon: 'machineGun' } }, 40);
+    const { level, scene, step } = setup({ z: 30, x: 0, width: 1.6, hp: 60, content: { kind: 'weapon' } }, 40);
     let logicBurst = -1;
     let shownBurst = -1;
     const shownHp: number[] = [];
@@ -99,24 +99,19 @@ describe('LevelScene: what is shown follows the visible shots', () => {
     expect(run.army.count).toBe(0); // lost ⌊rest HP ÷ 10⌋ ≥ 12 soldiers
   });
 
-  it('shows the fire rate the army gets for a weapon it does not need, once the crate has visibly burst (#154)', () => {
-    const mg: Crate = { z: 20, x: 0, width: 1.6, hp: 20, content: { kind: 'weapon', weapon: 'machineGun' } };
-    const { scene, step } = setup(mg, 10, 'laser');
+  it('shows the new stage of the weapon once its crate has visibly burst (#164)', () => {
+    const { scene, step, level } = setup({ z: 20, x: 0, width: 1.6, hp: 20, content: { kind: 'weapon' } }, 10, 'machineGun');
     let shown = 0;
     for (let f = 0; f < 300; f++) {
       step();
-      if (!shownLabels.includes('+10 %')) continue;
-      expect(scene.crateView.shownGone(0)).toBe(true);
-      expect(shownLabels).toContain('FEUERRATE');
-      shown++;
+      if (!scene.crateView.shownGone(0)) {
+        expect(scene.carried).toEqual({ weapon: 'machineGun', stage: 1 });
+        expect(shownLabels).not.toContain('MG 2');
+      } else if (shownLabels.includes('MG 2')) shown++;
     }
     expect(shown * DT).toBeCloseTo(1.6, 1); // once, not again and again
-
-    const better = setup(mg, 10, 'shotgun');
-    for (let f = 0; f < 300; f++) {
-      better.step();
-      expect(shownLabels).not.toContain('FEUERRATE');
-    }
+    expect(scene.carried).toEqual({ weapon: 'machineGun', stage: 2 });
+    expect(level.armament.stage).toBe(2);
   });
 });
 

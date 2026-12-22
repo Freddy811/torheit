@@ -122,6 +122,32 @@ describe('stars (#49)', () => {
   });
 });
 
+describe('start weapons bought before #164', () => {
+  const old = '{"version":1,"level":19,"coins":500,"upgrades":{"startArmy":5,"startWeapon":4},"defeats":{"19":2},"stars":{"0":3},"multipliers":{"0":5},"hints":["a"]}';
+  const now = { level: 19, coins: 28500, upgrades: { startArmy: 5, mp: 1 }, defeats: { 19: 2 }, stars: { 0: 3 }, multipliers: { 0: 5 } };
+
+  it('become the submachine gun and coins; everything else stays', () => {
+    expect(storeWith(old).load()).toEqual(now);
+  });
+
+  it('are exchanged once, whatever is saved first', () => {
+    for (const save of [
+      (s: ProgressStore) => s.saveHintSeen('b'),
+      (s: ProgressStore) => s.saveSoundOn(false),
+      (s: ProgressStore) => s.save({ level: 19 }),
+      (s: ProgressStore) => s.save({ coins: s.load().coins }),
+      (s: ProgressStore) => s.save({ coins: s.load().coins, upgrades: s.load().upgrades }),
+    ]) {
+      const storage = fakeStorage({ k: old });
+      expect(storageProgressStore(storage, 'k').load()).toEqual(now);
+      save(storageProgressStore(storage, 'k'));
+      save(storageProgressStore(storage, 'k'));
+      expect(storageProgressStore(storage, 'k').load()).toEqual(now);
+      expect(JSON.parse(storage.data['k']!).upgrades).toEqual({ startArmy: 5, mp: 1 });
+    }
+  });
+});
+
 describe('saves from before there was a version', () => {
   it('keep level and hints and begin without coins', () => {
     const storage = fakeStorage({ k: '{"level":7,"hints":["a"]}' });
