@@ -329,7 +329,7 @@ Damit niemand festhängt, hilft das Spiel nach drei Niederlagen im selben Level 
 
 - Nach der dritten Niederlage sind alle Horden in diesem Level 5 % kleiner, mit jeder weiteren Niederlage 5 Prozentpunkte mehr, höchstens 20 %. Vorher ändert sich nichts.
 - Statt des Spruchs steht dann auf dem Niederlagen-Bildschirm, um wie viel die Horden kleiner werden.
-- Gezählt wird pro Level und über einen Neustart hinweg. Ein Sieg setzt den Zähler des Levels zurück. Ein Abbruch ins Hauptmenü zählt nicht als Niederlage, eine Niederlage beim Wiederholen aus der Level-Auswahl auch nicht (#160).
+- Gezählt wird pro Level und über einen Neustart hinweg. Ein Sieg setzt den Zähler des Levels zurück. Ein Abbruch ins Hauptmenü zählt nicht als Niederlage, eine Niederlage beim Wiederholen aus der Level-Auswahl auch nicht. Beim Wiederholen sind die Horden immer voll groß (#160).
 - Münzen und Bonus-Treppe bleiben gleich. Auch der Maßstab der Treppe ist weiter die Restarmee auf dem besten Weg ohne Hilfe.
 
 ## Meta-Progression und Ökonomie

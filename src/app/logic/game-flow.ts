@@ -41,7 +41,9 @@
  *
  * The level selection (#160) replays levels already won. A replay never touches
  * the level to continue with (`resumeLevel`), pays only for a higher multiplier
- * than before, and leads back to the selection once it is won.
+ * than before, and leads back to the selection once it is won. It neither counts
+ * defeats nor gets their help: nobody is stuck there, and losing on purpose
+ * would make 3 stars easier.
  *
  * Progress (the level to play next, the coins, the upgrades, the defeats, the stars, the best multipliers) goes through a small
  * `ProgressStore` (save.ts), which puts it into localStorage.
@@ -52,7 +54,7 @@
 
 import { levelCoins } from '../../core/logic/coins.ts';
 import { buyStep, upgradeEffects, type UpgradeId, type UpgradeSteps } from '../../core/logic/upgrades.ts';
-import { REPLAY_DEFEATS_COUNT, addDefeat, clearDefeats, type DefeatCounts } from './defeat-help.ts';
+import { addDefeat, clearDefeats, hordeCut, type DefeatCounts } from './defeat-help.ts';
 import { furthestLevel, pageOf } from './level-select.ts';
 import { paidMultiplier, type MultiplierCounts } from './paid-multiplier.ts';
 import type { ProgressStore } from './save.ts';
@@ -217,7 +219,7 @@ export function endLevel(flow: GameFlow, outcome: Outcome, armyLeft: number, mul
     const { coins, defeats, stars: best, multipliers } = flow;
     flow.store.save({ ...(!replay && { level }), coins, defeats, stars: best, multipliers });
     flow.hasProgress = true;
-  } else if (flow.resumeLevel === null || REPLAY_DEFEATS_COUNT) {
+  } else if (flow.resumeLevel === null) {
     flow.defeats = addDefeat(flow.defeats, flow.level);
     flow.store.save({ defeats: flow.defeats });
   }
@@ -312,6 +314,11 @@ export function chooseLevel(flow: GameFlow, level: number): boolean {
   flow.level = level;
   flow.phase = 'start';
   return true;
+}
+
+/** Percent by which the hordes of the current level are smaller (#40); never in a replay. */
+export function helpPercent(flow: Pick<GameFlow, 'resumeLevel' | 'defeats' | 'level'>): number {
+  return flow.resumeLevel === null ? hordeCut(flow.defeats, flow.level) : 0;
 }
 
 /** result → levels after a replay: gives the level up, whatever its outcome. */

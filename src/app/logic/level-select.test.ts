@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { levelCoins } from '../../core/logic/coins.ts';
-import { REPLAY_DEFEATS_COUNT } from './defeat-help.ts';
 import {
   askReset,
   backToLevels,
@@ -10,6 +9,7 @@ import {
   createGameFlow,
   endLevel,
   finishStairs,
+  helpPercent,
   nextLevel,
   openLevels,
   openShop,
@@ -24,7 +24,7 @@ import {
 import { LEVELS_PER_PAGE, furthestLevel, levelSelectContent, tileLabel } from './level-select.ts';
 import { menuContent } from './main-menu.ts';
 import { paidMultiplier } from './paid-multiplier.ts';
-import { resultContent } from './result-screen.ts';
+import { defeatQuip, resultContent } from './result-screen.ts';
 import { memoryProgressStore, storageProgressStore, type Progress } from './save.ts';
 import { shopContent } from './shop.ts';
 import { fakeStorage } from './storage-stub.ts';
@@ -221,11 +221,18 @@ describe('a replay', () => {
     expect(store.saved).toMatchObject(SAVED);
   });
 
-  it('counts defeats only if the rule says so', () => {
-    const { flow, store } = setup();
+  it('counts no defeats and gets no help, not even from defeats counted before', () => {
+    const defeats = { 3: 5, 18: 3 };
+    const { flow, store } = setup({ ...SAVED, defeats });
+    expect(helpPercent(flow)).toBe(5);
     play(flow, 3);
+    expect(helpPercent(flow)).toBe(0);
     endLevel(flow, 'defeat', 0);
-    expect(store.saved.defeats).toEqual(REPLAY_DEFEATS_COUNT ? { 3: 1 } : {});
+    expect(store.saved.defeats).toEqual(defeats);
+    toResult(flow);
+    expect(resultContent(flow)!.quip).toBe(defeatQuip(3));
+    backToLevels(flow);
+    expect(helpPercent(flow)).toBe(5);
   });
 });
 

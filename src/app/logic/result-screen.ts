@@ -1,5 +1,4 @@
-import { hordeCut } from './defeat-help.ts';
-import type { GameFlow, Outcome } from './game-flow.ts';
+import { helpPercent, type GameFlow, type Outcome } from './game-flow.ts';
 
 /**
  * What the result screen (GDD "Core Loop und Level-Ablauf", step 6) shows
@@ -65,7 +64,7 @@ export function resultContent(
       levels: false,
     };
   }
-  const cut = hordeCut(flow.defeats, flow.level);
+  const cut = helpPercent(flow);
   return {
     outcome: 'defeat',
     title: 'Niederlage',

@@ -1,4 +1,3 @@
-import { hordeCut } from './app/logic/defeat-help.ts';
 import { frameDt } from './app/logic/frame-dt.ts';
 import {
   START_ARMY,
@@ -14,6 +13,7 @@ import {
   enterFinale,
   finishStairs,
   gameDt,
+  helpPercent,
   jumpToLevel,
   nextLevel,
   openLevels,
@@ -123,7 +123,7 @@ const runner = new Runner(container, stage, flow.level, {
   startArmy: params.has('army') ? START_SIZE : null, // ?army=N overrides the level's start army
   startWeapon: START_WEAPON,
   upgrades: () => flow.upgrades,
-  hordeCut: (level) => hordeCut(flow.defeats, level),
+  hordeCut: () => helpPercent(flow),
   stumblePause: params.has('stumble') ? STUMBLE_PAUSE_OFTEN : STUMBLE_PAUSE,
   play: (cue) => sounds.play(cue),
 });
