@@ -1,10 +1,10 @@
 /**
  * What is kept between visits (GDD "Technik": Speicherstand): the level to play
- * next, coins, upgrades, defeats and the hints already shown.
+ * next, coins, upgrades, defeats, the hints already shown and whether the sound is off.
  *
  * `storageProgressStore` keeps it as JSON in localStorage:
  *
- *   {"version":1,"level":2,"coins":170,"upgrades":{"coinBonus":1},"defeats":{"2":3},"hints":["shootingGate"]}
+ *   {"version":1,"level":2,"coins":170,"upgrades":{"coinBonus":1},"defeats":{"2":3},"hints":["shootingGate"],"sound":false}
  *
  * - Version 0 (before #35) had no `version`, only `level` and `hints`. It is
  *   understood when read and rewritten as version 1 by the next save.
@@ -46,7 +46,10 @@ export interface ProgressStore {
   /** Whether the one-time hint `id` was shown before (hint.ts). */
   hintSeen(id: string): boolean;
   saveHintSeen(id: string): void;
-  /** Deletes everything that is saved. */
+  /** Whether the sound is on (#43): yes, until it was turned off. */
+  soundOn(): boolean;
+  saveSoundOn(on: boolean): void;
+  /** Deletes the progress and the hints. The sound is a setting and stays as it is. */
   clear(): void;
 }
 
@@ -64,7 +67,7 @@ export const SAVE_VERSION = 1;
 const LEVELS_BEFORE_39 = 10;
 
 type Json = Readonly<Record<string, unknown>>;
-type SaveData = Progress & { readonly hints: readonly string[] };
+type SaveData = Progress & { readonly hints: readonly string[]; readonly sound?: boolean };
 
 const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
@@ -85,6 +88,7 @@ function parse(raw: Json): SaveData {
     upgrades: counts(raw.upgrades),
     defeats: counts(raw.defeats),
     hints: Array.isArray(raw.hints) ? raw.hints.filter((id) => typeof id === 'string') : [],
+    ...(typeof raw.sound === 'boolean' && { sound: raw.sound }),
   };
 }
 
@@ -128,9 +132,17 @@ export function storageProgressStore(storage: KeyValueStorage | null, key = PROG
       const { hints } = read();
       if (!hints.includes(id)) write({ hints: [...hints, id] });
     },
+    soundOn() {
+      return read().sound !== false;
+    },
+    saveSoundOn(on) {
+      write({ sound: on });
+    },
     clear() {
+      const soundOn = this.soundOn();
       try {
         storage?.removeItem(key);
+        if (!soundOn) write({ sound: false });
       } catch {
         // Blocked storage: there is nothing saved to delete either.
       }
@@ -138,8 +150,8 @@ export function storageProgressStore(storage: KeyValueStorage | null, key = PROG
   };
 }
 
-/** In-memory store, for tests and for test levels that must not touch the real progress. */
-export function memoryProgressStore(progress: Partial<Progress> = {}): ProgressStore & { saved: Progress } {
+/** In-memory store, for tests and for test levels that must not touch the real progress; `soundOn` is how the sound starts. */
+export function memoryProgressStore(progress: Partial<Progress> = {}, soundOn = true): ProgressStore & { saved: Progress } {
   const hints = new Set<string>();
   return {
     saved: { ...NO_PROGRESS, ...progress },
@@ -154,6 +166,12 @@ export function memoryProgressStore(progress: Partial<Progress> = {}): ProgressS
     },
     saveHintSeen(id) {
       hints.add(id);
+    },
+    soundOn() {
+      return soundOn;
+    },
+    saveSoundOn(on) {
+      soundOn = on;
     },
     clear() {
       this.saved = NO_PROGRESS;

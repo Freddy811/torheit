@@ -1,0 +1,17 @@
+import { describe, expect, it } from 'vitest';
+import { SAMPLE_RATE, SOUND_IDS, renderSound } from './sound-synth.ts';
+
+describe('renderSound', () => {
+  it.each(SOUND_IDS)('%s: short, full level, no clicks', (id) => {
+    const samples = renderSound(id);
+    expect(samples.length / SAMPLE_RATE).toBeLessThan(2);
+    expect(samples.every(Number.isFinite)).toBe(true);
+    expect(samples.reduce((peak, x) => Math.max(peak, Math.abs(x)), 0)).toBeCloseTo(1, 5);
+    expect(samples[0]).toBeCloseTo(0, 5);
+    expect(samples.at(-1)).toBeCloseTo(0, 5);
+  });
+
+  it('gives the same samples every time', () => {
+    expect(renderSound('shotgun')).toEqual(renderSound('shotgun'));
+  });
+});

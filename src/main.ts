@@ -24,6 +24,7 @@ import {
 } from './app/logic/game-flow.ts';
 import { createHint, resetHint, updateHint } from './app/logic/hint.ts';
 import { memoryProgressStore, storageProgressStore } from './app/logic/save.ts';
+import { isAudible, phaseCue } from './app/logic/sound.ts';
 import { FlowOverlay } from './app/render/flow-overlay.ts';
 import { FpsMeter } from './app/render/fps-meter.ts';
 import { HintText } from './app/render/hint-text.ts';
@@ -31,7 +32,10 @@ import { Hud } from './app/render/hud.ts';
 import { MainMenu } from './app/render/main-menu.ts';
 import { ResultScreen } from './app/render/result-screen.ts';
 import { Shop } from './app/render/shop.ts';
+import { SoundButton } from './app/render/sound-button.ts';
 import { Stage } from './app/render/stage.ts';
+import { AudioOutput } from './core/audio/audio-output.ts';
+import { SoundPlayer } from './core/audio/sound-player.ts';
 import { STUMBLE_PAUSE, STUMBLE_PAUSE_OFTEN } from './core/logic/stumble.ts';
 import { isWeaponId, type WeaponId } from './core/logic/weapons.ts';
 import { GATES_LEVEL } from './modes/runner/logic/gates-level.ts';
@@ -94,8 +98,12 @@ function localStorageOrNull(): Storage | null {
   }
 }
 const levels = TEST_LEVEL ? [TEST_LEVEL] : LEVELS;
-// Test levels must not touch the saved progress.
-const store = TEST_LEVEL ? memoryProgressStore() : storageProgressStore(localStorageOrNull());
+const savedStore = storageProgressStore(localStorageOrNull());
+// Test levels must not touch what is saved; they only begin as silent as the game was left.
+const store = TEST_LEVEL ? memoryProgressStore({}, savedStore.soundOn()) : savedStore;
+const audio = new AudioOutput();
+const sounds = new SoundPlayer(audio);
+let soundOn = store.soundOn();
 const flow = createGameFlow(levels.length, store, START_SIZE);
 const levelParam = Math.floor(Number(params.get('level')));
 if (levelParam >= 1) jumpToLevel(flow, levelParam - 1);
@@ -107,6 +115,7 @@ const runner = new Runner(container, stage, flow.level, {
   upgrades: () => flow.upgrades,
   hordeCut: (level) => hordeCut(flow.defeats, level),
   stumblePause: params.has('stumble') ? STUMBLE_PAUSE_OFTEN : STUMBLE_PAUSE,
+  play: (cue) => sounds.play(cue),
 });
 flow.startArmy = runner.level.army.count;
 const shootHint = createHint('shootingGate', store); // at the first shooting gate ever met (#129)
@@ -135,7 +144,9 @@ function leaveShop(): void {
 const hud = new Hud(container, () => pause(flow)); // level number + pause button (#8)
 const hintText = new HintText(container, 'Draufschießen!');
 const overlay = new FlowOverlay(container, proceed, () => {
-  if (toMenu(flow)) loadLevel();
+  if (!toMenu(flow)) return;
+  sounds.stop(); // the pause only held them
+  loadLevel();
 });
 const mainMenu = new MainMenu(container, {
   play: proceed,
@@ -147,7 +158,25 @@ const mainMenu = new MainMenu(container, {
   },
 });
 const resultScreen = new ResultScreen(container, proceed, () => openShop(flow));
-const shop = new Shop(container, (id) => buyUpgrade(flow, id), leaveShop);
+const shop = new Shop(
+  container,
+  (id) => {
+    const bought = buyUpgrade(flow, id);
+    if (bought) sounds.play({ sound: 'coin' });
+    return bought;
+  },
+  leaveShop,
+);
+const soundButton = new SoundButton(container, () => {
+  soundOn = !soundOn;
+  store.saveSoundOn(soundOn);
+  if (!soundOn) sounds.stop();
+  syncAudio();
+});
+/** Every frame, and at once when the page is hidden: then there are no more frames. */
+function syncAudio(): void {
+  audio.setRunning(isAudible(flow.phase, document.hidden, soundOn));
+}
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && cancelReset(flow)) return;
   if (e.code === 'Escape' && !e.repeat && flow.phase === 'shop') return leaveShop();
@@ -160,6 +189,7 @@ window.addEventListener('keydown', (e) => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause(flow);
+  syncAudio();
 });
 
 // Dev server only: inspect the flow from the console (`__torheit.flow`).
@@ -173,6 +203,7 @@ const fps = showFps ? new FpsMeter(container, stage.renderer) : null;
 if (STRESS) start(); // no menu: the measurement begins at once
 
 let last = performance.now();
+let lastPhase = flow.phase;
 
 function frame(now: number): void {
   const rawDt = frameDt(now, last, Infinity);
@@ -196,12 +227,19 @@ function frame(now: number): void {
   }
   runner.draw(dt);
 
+  sounds.prepare();
+  syncAudio();
+  const cue = phaseCue(lastPhase, flow);
+  if (cue) sounds.play(cue);
+  lastPhase = flow.phase;
+
   hud.sync(flow);
   hintText.sync(running && shootHint.left > 0);
   overlay.sync(flow);
   mainMenu.sync(flow);
   resultScreen.sync(flow, rawDt); // real time: the tap guard is about the player, not the game clock
   shop.sync(flow, rawDt);
+  soundButton.sync(flow.phase, soundOn);
 
   const t2 = performance.now();
   stage.render();

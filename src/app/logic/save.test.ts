@@ -51,6 +51,46 @@ describe('storageProgressStore', () => {
   });
 });
 
+describe('the sound setting (#43)', () => {
+  it('is on until it is turned off, and stays off after a reload', () => {
+    const storage = fakeStorage();
+    expect(storageProgressStore(storage, 'k').soundOn()).toBe(true);
+    storageProgressStore(storage, 'k').saveSoundOn(false);
+    expect(storageProgressStore(storage, 'k').soundOn()).toBe(false);
+    storageProgressStore(storage, 'k').saveSoundOn(true);
+    expect(storageProgressStore(storage, 'k').soundOn()).toBe(true);
+  });
+
+  it('is no progress, and saving progress leaves it alone', () => {
+    const store = storageProgressStore(fakeStorage(), 'k');
+    store.saveSoundOn(false);
+    expect(createGameFlow(3, store).hasProgress).toBe(false);
+    store.save({ level: 2, coins: 5 });
+    expect(store.soundOn()).toBe(false);
+  });
+
+  it('outlives a reset of the progress', () => {
+    const storage = fakeStorage({ k: '{"version":1,"level":3,"coins":9,"hints":["a"],"sound":false}' });
+    const store = storageProgressStore(storage, 'k');
+    store.clear();
+    expect(storageProgressStore(storage, 'k').soundOn()).toBe(false);
+    expect(store.load()).toEqual(NO_PROGRESS);
+    expect(store.hintSeen('a')).toBe(false);
+  });
+
+  it('is on when the saved value is broken', () => {
+    expect(storeWith('{"version":1,"sound":"no"}').soundOn()).toBe(true);
+  });
+
+  it('is known to a test level, which saves nothing', () => {
+    const store = memoryProgressStore({}, false);
+    expect(store.soundOn()).toBe(false);
+    store.saveSoundOn(true);
+    store.clear();
+    expect(store.soundOn()).toBe(true);
+  });
+});
+
 describe('saves from before there was a version', () => {
   it('keep level and hints and begin without coins', () => {
     const storage = fakeStorage({ k: '{"level":7,"hints":["a"]}' });
@@ -116,6 +156,8 @@ describe('unusable saves', () => {
       expect(store.hintSeen('a')).toBe(false);
       expect(() => store.save({ level: 1, coins: 1 })).not.toThrow();
       expect(() => store.saveHintSeen('a')).not.toThrow();
+      expect(store.soundOn()).toBe(true);
+      expect(() => store.saveSoundOn(false)).not.toThrow();
       expect(() => store.clear()).not.toThrow();
     }
   });

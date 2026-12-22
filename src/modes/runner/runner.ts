@@ -8,14 +8,17 @@ import {
   type SteeringConfig,
   type SteeringState,
 } from '../../core/logic/steering.ts';
+import type { SoundCue } from '../../core/logic/sound-cues.ts';
 import type { StumblePause } from '../../core/logic/stumble.ts';
 import { upgradeEffects, type UpgradeSteps } from '../../core/logic/upgrades.ts';
 import type { WeaponId } from '../../core/logic/weapons.ts';
 import { ARMY_FORMATION, ArmyView, FORMATION_SPACING } from '../../core/render/army-view.ts';
 import { NumberLabels } from '../../core/render/number-label.ts';
+import { shotFlightTime } from '../../core/render/shots-view.ts';
 import type { Stage } from '../../app/render/stage.ts';
 import { STEP_DEPTH, STEP_HEIGHT, climbDone, climbPose, createClimb, createClimbPose, stepClimb, type Climb } from './logic/climb.ts';
 import { createLevelRun, stepLevel, type LevelRun } from './logic/level-run.ts';
+import { createLevelSounds, levelCues, resetLevelSounds } from './logic/level-sounds.ts';
 import type { Level } from './logic/level-format.ts';
 import { RUNNER_CONFIG } from './logic/runner-config.ts';
 import { STAIRS, reachedStep } from './logic/stairs.ts';
@@ -43,6 +46,8 @@ export interface RunnerOptions {
   readonly hordeCut: (levelIndex: number) => number;
   /** Seconds of running between two stumbles of a soldier (#121); default: rarely. */
   readonly stumblePause?: StumblePause;
+  /** Something in the level is to be heard (#43). */
+  readonly play?: (cue: SoundCue) => void;
 }
 
 /**
@@ -64,6 +69,7 @@ export class Runner {
   private readonly steering: SteeringState = { x: 0, targetX: 0 };
   private readonly squeeze = createEdgeSqueeze(); // looks only (#96)
   private readonly trail = createArmyTrail(); // looks only (#102)
+  private readonly sounds = createLevelSounds();
   private bestArmy: number | undefined;
   /** The climb up the bonus stairs (#34), from a victory until the next level. */
   private climb: Climb | null = null;
@@ -101,6 +107,7 @@ export class Runner {
     this.steering.targetX = 0;
     resetEdgeSqueeze(this.squeeze);
     resetArmyTrail(this.trail);
+    resetLevelSounds(this.sounds);
     this.army.reset();
     this.camera.cancelSweep();
     this.climb = null;
@@ -122,6 +129,8 @@ export class Runner {
       cutOff = steerBy(steering, steer, steeringConfig);
       stepLevel(level, dt, this.steer);
       scene.handle(this.time);
+      const { play } = this.options;
+      if (play) for (const cue of levelCues(this.sounds, level, scene.shownWeapon, dt, shotFlightTime)) play(cue);
       if (level.enteredFinale) this.camera.sweepTo(level.boss.x, scene.bossView.sceneZ); // a look at the boss and back (#17)
     }
     const tight = scene.nearObstacle(); // no squeeze and no trail there (#32)
