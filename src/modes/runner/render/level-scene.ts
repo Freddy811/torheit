@@ -164,7 +164,7 @@ export class LevelScene {
       // Same path as the final tracer: from the army centre to the target.
       const delay = shotFlightTime(shooter, Math.hypot(e.x - army.x, at - army.distance));
       if (target.kind === 'crate') this.crateView.hit(target.index, e.damage, delay);
-      else if (target.kind === 'enemy') this.enemyView.hit(target.index, e.killed, delay);
+      else if (target.kind === 'enemy') this.enemyView.hit(target.index, e.killed, delay, e.shots);
       else if (target.kind === 'gate') this.gateView.hit(target.index, e.shots, delay);
       else this.bossView.hit(e.damage, delay);
 

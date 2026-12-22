@@ -126,10 +126,12 @@ Für Wandertore gilt (#25):
 - Gegnergruppen kommen entgegen und zeigen ihre Anzahl über sich.
 - Abgeschossene Gegner sterben vor dem Kontakt. Bei Kontakt fallen beide Seiten 1:1.
 - Gruppen sind große rote Horden, oft größer als die eigene Armee. Langsame Wellen fallen im Beschuss, wenn die Armee groß genug ist. Dazwischen stürmen schnelle Horden an, von denen ein Teil durchkommt.
+- Ab Level 4 tragen die stürmenden Horden Schilde: Jeder Gegner braucht 5 Treffer, die Horden sind dafür viel kleiner. So kostet ein fehlender Soldat etwa einen Soldaten und nicht die ganze Armee (#117). Langsame Wellen und Level 1–3 haben keine Schilde.
+- Der Schild ist eine graue Stahlplatte vor dem Gegner. Ein Treffer lässt ihn hell aufblitzen und den Gegner zurückwanken, auch wenn niemand fällt. Im Nahkampf zählt ein Schildträger wie jeder andere, also 1:1.
 - Unter Beschuss rücken die hinteren Gegner auf: Die Horde wird kürzer, aber ihre Front kommt weiter näher.
 - Horden stehen und laufen immer auf der Brücke. Schnelle Horden warten dort, bis die Armee nah genug ist, die letzte direkt vor dem Boss, und stürmen dann los (#110).
 - Eine Horde ist höchstens so breit wie die Brücke und wird mit höchstens 300 Figuren gezeichnet. Getroffene Gegner fallen sichtbar um, meist vorne. Größere Horden bleiben zuerst dicht, weil neue Gegner sichtbar von hinten nachlaufen; ab der Hälfte ihrer Zahl werden sie kürzer (#122).
-- Gegner können eigene Typen haben: schnelle Läufer, gepanzerte Schilde (brauchen 5 Treffer), Bogenschützen aus der Distanz.
+- Gegner können eigene Typen haben: schnelle Läufer, gepanzerte Schilde (siehe oben), Bogenschützen aus der Distanz.
 
 ### Hindernisse
 
@@ -244,7 +246,10 @@ Für den Generator gilt (#39):
 
 - Level 1–10 sind handgebaut, ab Level 11 kommen sie aus dem Generator. Level 11–20 sind vorab erzeugt und werden fertig ausgeliefert, damit im Spiel nichts hängt und alle dieselben geprüften Level spielen.
 - Er plant einen besten Weg und macht jede Horde und Kiste so groß, wie es die Armee an dieser Stelle gerade verträgt. Jeder Nahkampf kostet dort 6–7 % der Armee (bis Level 30 steigend auf 8,5 %).
-- Angenommen wird ein Level nur, wenn der geplante Weg der beste ist, 3 bis 5 der 64 Wege gewinnen (ab Level 14 höchstens 4, ab Level 18 genau 3) und die meisten Wege vor dem Boss enden. Dasselbe muss gelten, wenn der Spieler erst 1 Sekunde vor jedem Tor die Seite wechselt.
+- Die langsamen Wellen halten falsche Wege auf (#117). Sie sind so groß, dass die geplante Armee 86–92 % ihrer Feuerkraft dafür braucht. Eine etwas zu kleine Armee schafft sie noch, eine deutlich zu kleine wird überrannt. Ein einzelnes knapp falsches Tor ist damit oft verzeihlich, ein klar falsches meistens nicht.
+- Angenommen wird ein Level nur, wenn der geplante Weg der beste ist, 3 bis 4 der 64 Wege gewinnen (ab Level 15 genau 3) und die meisten Wege vor dem Boss enden. Dasselbe muss gelten, wenn der Spieler erst 1 Sekunde vor jedem Tor die Seite wechselt.
+- Kleine Fehler dürfen den Sieg nicht kosten: 1 Soldat mehr oder weniger nach dem ersten Tor oder 5 % nach einem späteren ändern die Restarmee höchstens um 15 % (#117). In den handgebauten Leveln 4–10 sind es höchstens 25 %.
+- Schon die erste Stufe der Hilfe nach Niederlagen (5 % kleinere Horden) muss mehr Wege gewinnen lassen.
 - Ab Level 11 wachsen die Boss-HP pro Level um 4 %, der Boss schlägt schneller zu, und die Reserve der besten Armee im Bosskampf schrumpft.
 - Nach dem letzten Level geht es wieder bei Level 1 los. Kommen später Level dazu, geht es für alle, die zuletzt das letzte Level geschafft haben, mit dem ersten neuen weiter.
 
@@ -317,8 +322,8 @@ Für die Münzen gilt (#35):
 Für die Upgrades gilt (#36):
 
 - Preis der nächsten Stufe = Grundpreis × 1,3^(gekaufte Stufen), auf 10 gerundet. So verteilen sich Upgrades breit.
-- Startarmee und Feuerrate sind am teuersten: Schon eine Stufe lässt am Ende eines Levels im Mittel etwa das 1,5-Fache der Armee übrig, weil die Tore jeden kleinen Vorsprung vervielfachen.
-- Schaden wirkt anteilig, damit jede Waffe gleich viel davon hat. Er hilft nur gegen Kisten und Bosse, weil normale Gegner 1 HP haben.
+- Startarmee und Feuerrate sind am teuersten, weil schon eine Stufe deutlich mehr falsche Tore verzeiht. Auf dem besten Weg bleiben damit am Ende im Mittel 5–20 % mehr Soldaten übrig (#117).
+- Schaden wirkt anteilig, damit jede Waffe gleich viel davon hat. Er hilft gegen Kisten und Bosse, aber nicht gegen normale Gegner mit 1 HP. Gegen Schilde hilft er mit Pistole und Maschinengewehr ab Stufe 3 (4 statt 5 Treffer) und noch einmal ab Stufe 7 (3 Treffer).
 - Prozente zählen vom Grundwert der Waffe und addieren sich: 3 Stufen Feuerrate sind +15 %. Sie gelten im ganzen Level für jede Waffe.
 - Die Startwaffe gilt bis zum ersten Fund: Eine Waffe aus einer Kiste oder einem Waffentor ersetzt sie immer, auch wenn sie in der Liste weiter vorne steht. Die Level sind auf die Waffen ausgelegt, die sie verteilen.
 - Gekauft wird nur zwischen den Leveln. Ein Kauf gilt ab dem nächsten Levelstart und wird sofort gespeichert.
@@ -424,6 +429,7 @@ Zweiter Spielmodus mit fester Kanone und anstürmenden Gegnern. Beschrieben im e
 - **Name:** „Torheit“ bleibt (#54).
 - **Tempo:** Kurze, dichte Level statt 60–120 Sekunden, Ziele zum Abschießen ab Level 1 (#79).
 - **Gegnergruppen:** Große Horden mit spürbaren Verlusten auch auf dem besten Weg. Dafür halbe Feuerrate (Pistole 1 statt 2, Maschinengewehr 3 statt 6 Schüsse/s), damit ein Kampf nicht bei kleinen Unterschieden zwischen „kein Verlust“ und „alles verloren“ kippt (#98).
+- **Schilde:** Stürmende Gegner halten 5 Treffer aus. Vorher machten fünf Nahkämpfe hintereinander aus einem fehlenden Soldaten eine verlorene Armee, weil jeder fehlende Soldat auch alle seine Abschüsse kostete. Mit Schilden verzeiht das Spiel kleine Fehler, falsche Tore bestraft es wie zuvor (#117).
 - **Testen:** Desktop zuerst, nach jedem gemergten Feature kurzer Handy-Check über die Pages-URL; das 60-fps-Ziel gilt fürs Mittelklasse-Handy (#55).
 - **Bestenlisten:** Nur lokale Bestwerte im Browser (localStorage), keine Online-Bestenliste, kein Server (#56).
 - **Fahrzeuge:** Tore vervielfachen sie nicht, sonst wären es nach wenigen Toren Dutzende. Soldaten fallen zuerst, sonst wäre ein Panzer meist nach dem ersten Nahkampf weg (#29).

@@ -17,6 +17,14 @@ import { armyDepth, armyWidth } from './army.ts';
 export const STANDARD_ENEMY_HP = 1;
 
 /**
+ * HP of an enemy with a shield (#117): five hits of a pistol or machine gun.
+ * So few of them fall on the way that what they cost hardly depends on the
+ * army's size. Enemies of 1 HP that storm turn a small lack of soldiers into
+ * a big one: every soldier missing also misses all the shots they would have fired.
+ */
+export const SHIELD_ENEMY_HP = 5;
+
+/**
  * A group is never wider than this to each side of its centre, so a horde of
  * hundreds stays on the bridge and grows longer instead (like the army's).
  */

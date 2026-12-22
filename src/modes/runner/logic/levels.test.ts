@@ -8,7 +8,9 @@ import { createLevelRun, stepLevel, type LevelRun } from './level-run.ts';
 import { gateOf, gatePlaces } from '../../../core/logic/gate-pairs.ts';
 import { applyGate, hitShootingGate, type Gate, type GateOp } from '../../../core/logic/gates.ts';
 import { armyWidth } from '../../../core/logic/army.ts';
-import { GROUP_MAX_FIGURES, GROUP_MAX_HALF_WIDTH, groupHalfLength, isWaiting } from '../../../core/logic/enemies.ts';
+import { GROUP_MAX_FIGURES, GROUP_MAX_HALF_WIDTH, SHIELD_ENEMY_HP, STANDARD_ENEMY_HP, groupHalfLength, isWaiting } from '../../../core/logic/enemies.ts';
+import { MAX_SWING } from './level-generator.ts';
+import { shareAfter, smallMistakes } from './small-mistakes.ts';
 import { WEAPONS } from '../../../core/logic/weapons.ts';
 import { trackCrates, trackEnemies, trackGatePairs, trackLength } from './track.ts';
 
@@ -189,6 +191,8 @@ const TRAPS: Record<string, readonly { gate: number; obvious: 'left' | 'right'; 
 
 /** The levels built by hand. The rules for all levels hold for the generated ones (11 to 20) as well. */
 const HAND_BUILT = LEVEL_DATA.length;
+/** Small mistakes change what is left at the end of levels 4 to 10 by at most this share; the generated levels keep to `MAX_SWING`. */
+const MAX_HAND_BUILT_SWING = 0.25;
 
 describe('the 20 levels', () => {
   it('are 20, named Level 1 to Level 20, each starting with 1 soldier, the first 10 built by hand', () => {
@@ -361,6 +365,25 @@ describe('the 20 levels', () => {
           if (other.g === g || other.g.wake >= CLEAR_AHEAD) continue;
           expect(Math.abs(other.g.z - g.z)).toBeGreaterThan(half + other.half);
         }
+      }
+    });
+  });
+
+  LEVELS.forEach((level, i) => {
+    it(`${level.name}: a soldier or 5 % less costs about as much, not the army (#117)`, () => {
+      const { best } = checkLevel(level);
+      for (const mistake of smallMistakes(best!.sides.length)) {
+        const share = shareAfter(level, best!.sides, best!.army, mistake);
+        // Levels 1–3 start with so few soldiers that one of them is a lot, but no small mistake loses them.
+        if (i < 3) expect(share, mistake.name).toBeGreaterThan(0.4);
+        else expect(Math.abs(share - 1), mistake.name).toBeLessThanOrEqual(i < HAND_BUILT ? MAX_HAND_BUILT_SWING : MAX_SWING);
+      }
+    });
+
+    it(`${level.name}: ${i < 3 ? 'no horde has shields' : 'the hordes that storm have shields, the slow waves none'} (#117)`, () => {
+      for (const e of trackEnemies(level.track)) {
+        const shields = i >= 3 && e.speed > RUNNER_CONFIG.speed;
+        expect(e.hp ?? STANDARD_ENEMY_HP, `${e.count} at ${e.z}`).toBe(shields ? SHIELD_ENEMY_HP : STANDARD_ENEMY_HP);
       }
     });
   });

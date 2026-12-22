@@ -5,7 +5,7 @@
  *
  * It does not estimate firepower from distances and speeds: it plays the real
  * game logic (`stepLevel`) with the game's own settings and steering inertia.
- * Who falls in a fight can hang on a single soldier (#117), so a simplified
+ * Whether a fight is won can hang on a few soldiers, so a simplified
  * calculation would reach other verdicts than the game. To be fast enough for
  * the generator (#39), routes share their way up to the gate where they part:
  * the state is copied there instead of playing each route from the start.
@@ -61,6 +61,10 @@ export interface CheckOptions {
    * before the previous one. Default `Infinity`: right after the previous gate.
    */
   readonly switchLead?: number;
+  /** Plays only this route instead of all of them. */
+  readonly route?: readonly GateWay[];
+  /** What if the army were another size: right behind gate `gate` (from 0) it has `army(count)` soldiers, at least one. */
+  readonly change?: { readonly gate: number; readonly army: (count: number) => number };
 }
 
 /**
@@ -89,7 +93,7 @@ export interface LevelCheck {
   readonly best: RouteResult | null;
   /** Number of routes that win. */
   readonly wins: number;
-  /** All 2^n routes, one per combination of sides. */
+  /** All 2^n routes, one per combination of sides, or only the one asked for. */
   readonly routes: readonly RouteResult[];
 }
 
@@ -108,17 +112,20 @@ interface Play {
 
 /** Plays every gate route of `level` (2^gate pairs) and returns all results with the best one. */
 export function checkLevel(level: Level, options: CheckOptions = {}): LevelCheck {
-  const { startArmy = level.startArmy, startWeapon = STARTING_WEAPON, boost = NO_BOOST, switchLead = Infinity } = options;
+  const { startArmy = level.startArmy, startWeapon = STARTING_WEAPON, boost = NO_BOOST, switchLead = Infinity, route: only, change } = options;
   if (!(switchLead >= 0)) throw new RangeError(`switchLead must be non-negative, got ${switchLead}`);
 
   const run = createLevelRun(level.track, startArmy, startWeapon, level.boss, RUNNER_CONFIG, boost);
   const pairs = run.gatePairs;
   const routes: RouteResult[] = [];
 
+  /** The ways to try at gate `index`. */
+  const waysAt = (index: number): readonly GateWay[] => (only ? [only[index]!] : gateWays(pairs[index]!));
+
   /** Ends the routes that start with `sides`: what would have come after a lost level makes no difference. */
   const finish = (play: Play, sides: readonly GateWay[], outcome: RouteOutcome): void => {
     if (sides.length < pairs.length) {
-      for (const side of gateWays(pairs[sides.length]!)) finish(play, [...sides, side], outcome);
+      for (const side of waysAt(sides.length)) finish(play, [...sides, side], outcome);
       return;
     }
     routes.push({ sides, outcome, army: play.level.army.count, seconds: play.steps * LOGIC_STEP });
@@ -135,12 +142,14 @@ export function checkLevel(level: Level, options: CheckOptions = {}): LevelCheck
     const early = playUntil(play, pair.distance - switchLead * RUNNER_CONFIG.speed, x);
     if (play.level.outcome) return finish(play, sides, play.level.outcome);
 
-    const ways = gateWays(pair);
+    const ways = waysAt(sides.length);
     for (const side of ways) {
-      const next = side === ways[0] ? structuredClone(play) : play;
+      const next = side === ways[0] && ways.length > 1 ? structuredClone(play) : play;
       const goal = { pair, side };
       const taken = playUntil(next, pair.distance, x, goal) ?? early;
       const route = [...sides, side];
+      const { army } = next.level;
+      if (change?.gate === sides.length && army.count > 0) army.count = Math.max(1, change.army(army.count));
       if (taken !== undefined && taken !== side) finish(next, route, 'missed');
       else if (next.level.outcome) finish(next, route, next.level.outcome);
       else explore(next, route, laneX(next.level, goal));

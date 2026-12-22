@@ -194,7 +194,7 @@ function shootingGate(army: number, growth: number, hits: number, depth: number)
 /** One target behind a gate. `meet` as in `GroupPlan`, `after` as in `CratePlan`. */
 export type TargetPart =
   | { readonly kind: 'wave'; readonly meet: number } // slow, falls under fire
-  | { readonly kind: 'charge'; readonly meet: number } // fast, part of it gets through
+  | { readonly kind: 'charge'; readonly meet: number } // fast and with shields, most of it gets through
   | { readonly kind: 'crate'; readonly after: number; readonly content: 'weapon' | 'soldiers' };
 
 /**

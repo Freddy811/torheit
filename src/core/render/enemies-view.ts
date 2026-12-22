@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {
   GROUP_MAX_FIGURES,
   GROUP_MAX_HALF_WIDTH,
+  STANDARD_ENEMY_HP,
   groupFigures,
   groupHalfLength,
   isWaiting,
@@ -16,6 +17,7 @@ import { FORMATION_SPACING } from './army-view.ts';
 import type { FallingView } from './falling-view.ts';
 import { ENEMY_RED, createFigureGeometry } from './figure.ts';
 import { ImpactDelay } from './impact-delay.ts';
+import { colored, merge, uploadFirst } from './instances.ts';
 import type { NumberLabels } from './number-label.ts';
 
 /**
@@ -41,9 +43,14 @@ import type { NumberLabels } from './number-label.ts';
  * to the army's front, and a "−N" rises above the army. The army's share of
  * that is `armyContactPending()`, to be added to the army's shown count.
  *
+ * Enemies with more HP than the standard carry a big shield (#117). A hit that
+ * kills nobody still shows: as the shots land, some at the front stagger and
+ * their shields light up.
+ *
  * Draw calls: all standing figures of all groups are one InstancedMesh (hidden
- * when empty); the numbers go into the shared `NumberLabels` batch. Nothing is
- * allocated per frame apart from the label strings.
+ * when empty), all shields another one (hidden while there are none in sight);
+ * the numbers go into the shared `NumberLabels` batch. Nothing is allocated
+ * per frame apart from the label strings.
  *
  * Coordinates: the logic runs along +distance, the scene towards −z.
  */
@@ -90,11 +97,51 @@ const APPEAR_Z = 2 * groupHalfLength(GROUP_MAX_FIGURES, FORMATION_SPACING) + RUN
 /** They start up to this much further back, not yet visible, so they come as a stream and not in rows. */
 const SCATTER = 2;
 
+/** Steel, so it stands out from the red crowd but still can get brighter when hit. */
+const SHIELD_STEEL = '#c3d2e4';
+const SHIELD_RIM = '#26303f';
+/** The instance colour multiplies the steel: 1 at rest, this much right after a hit (warm white). */
+const SHIELD_LIT = [2.6, 2.2, 1] as const;
+/** At most this many shields light up for the hits on one group that land together. */
+const MAX_CLANKS = 8;
+/** How fast that fades, in 1/s, how far the one hit is thrown back and how much it leans back. */
+const CLANK_FADE = 5;
+const CLANK_PUSH = 0.22;
+const CLANK_LEAN = 0.45;
+
+/** A shield held in front of a figure (`createFigureGeometry`); the enemies are drawn turned around, so in front is −z. */
+function createShieldGeometry(): THREE.BufferGeometry {
+  const rim = new THREE.BoxGeometry(0.46, 0.6, 0.05).translate(0, 0.45, -0.24);
+  const plate = new THREE.BoxGeometry(0.36, 0.5, 0.05).translate(0, 0.45, -0.265);
+  const boss = new THREE.CylinderGeometry(0.07, 0.09, 0.06, 6).rotateX(-Math.PI / 2).translate(0, 0.45, -0.31);
+  return merge([
+    colored(rim, new THREE.Color(SHIELD_RIM)),
+    colored(plate, new THREE.Color(SHIELD_STEEL)),
+    colored(boss, new THREE.Color(SHIELD_RIM)),
+  ]);
+}
+
+function createShields(capacity: number): THREE.InstancedMesh {
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const mesh = new THREE.InstancedMesh(createShieldGeometry(), material, capacity);
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  mesh.visible = false;
+  // Creates the instance colour buffer once, up front.
+  const calm = new THREE.Color(1, 1, 1);
+  for (let i = 0; i < capacity; i++) mesh.setColorAt(i, calm);
+  return mesh;
+}
+
 export class EnemiesView {
   readonly mesh: THREE.InstancedMesh;
+  /** The shields, a child of `mesh`; null if no group has any. */
+  readonly shields: THREE.InstancedMesh | null;
 
   /** Kills dealt by the logic but not yet landed, per group index. */
   private readonly impacts = new ImpactDelay();
+  /** The same for all hits on groups with shields, whether they kill or not. */
+  private readonly clanks = new ImpactDelay();
   /** Forward position of the front row (the logic's while alive, then walks on until the last shot lands). */
   private readonly front: Float64Array;
   private readonly x: Float64Array;
@@ -116,6 +163,8 @@ export class EnemiesView {
   private readonly figures: Int32Array;
   private readonly posX: Float32Array[];
   private readonly posZ: Float32Array[];
+  /** Per figure of a group with shields: 1 right after a hit on its shield, decays to 0. Empty for other groups. */
+  private readonly clank: Float32Array[];
   /** Distance front row − label, following the drawn horde's length softly. */
   private readonly middle: Float32Array;
   private readonly random = createRandom(0x6c078965);
@@ -123,8 +172,17 @@ export class EnemiesView {
   private readonly dummy = new THREE.Object3D();
   private readonly offset = { x: 0, z: 0 };
   private readonly uploadRange = { start: 0, count: 0 };
+  private readonly shieldRange = { start: 0, count: 0 };
+  private readonly shieldColorRange = { start: 0, count: 0 };
+  private readonly color = new THREE.Color();
   private readonly onLand = (key: number): void => {
     this.punch[key] = 1;
+  };
+  private readonly onClank = (key: number, shots: number): void => {
+    const figures = this.figures[key]!;
+    if (figures === 0) return;
+    this.punch[key] = 1;
+    for (let i = Math.min(shots, MAX_CLANKS); i > 0; i--) this.clank[key]![pickFront(this.posZ[key]!, figures, this.random)] = 1;
   };
 
   constructor(
@@ -150,19 +208,25 @@ export class EnemiesView {
     const sizes = groups.map((g) => Math.min(g.count, GROUP_MAX_FIGURES));
     this.posX = sizes.map((size) => new Float32Array(size));
     this.posZ = sizes.map((size) => new Float32Array(size));
+    this.clank = sizes.map((size, i) => new Float32Array((groups[i]!.hp ?? STANDARD_ENEMY_HP) > STANDARD_ENEMY_HP ? size : 0));
     const capacity = sizes.reduce((sum, size) => sum + size, 0);
     const material = new THREE.MeshLambertMaterial({ color: ENEMY_RED, flatShading: true });
     this.mesh = new THREE.InstancedMesh(createFigureGeometry(), material, Math.max(1, capacity));
     this.mesh.frustumCulled = false;
+    const shields = this.clank.reduce((sum, { length }) => sum + length, 0);
+    this.shields = shields > 0 ? createShields(shields) : null;
+    if (this.shields) this.mesh.add(this.shields);
     this.reset();
   }
 
   /**
    * Reports a `HitEvent` on group `index`: `killed` enemies died in the
    * logic, the tracers need `delay` seconds to get there (`shotFlightTime`).
+   * `shots`: how many hit, for the shields.
    */
-  hit(index: number, killed: number, delay: number): void {
+  hit(index: number, killed: number, delay: number, shots = killed): void {
     this.impacts.report(index, killed, delay);
+    if (this.clank[index]!.length > 0) this.clanks.report(index, shots, delay);
   }
 
   /**
@@ -210,12 +274,14 @@ export class EnemiesView {
   ): void {
     const ls = labelScale;
     this.impacts.update(dt, this.onLand);
+    this.clanks.update(dt, this.onClank);
     const capacity = this.mesh.instanceMatrix.count;
 
     const glide = 1 - Math.exp(-CLOSE_RATE * Math.max(0, dt));
     const maxStep = RUN_SPEED * Math.max(0, dt);
 
     let figures = 0;
+    let shields = 0;
     for (let i = 0; i < this.groups.length; i++) {
       const group = states[i]!;
       this.punch[i] = Math.max(0, this.punch[i]! - dt * 8);
@@ -278,6 +344,8 @@ export class EnemiesView {
       this.figures[i] = n;
       if (n === 0) continue;
 
+      const clank = this.clank[i]!;
+      const hasShields = clank.length > 0;
       const halfLength = groupHalfLength(n, FORMATION_SPACING);
       this.middle[i]! += (halfLength - this.middle[i]!) * glide;
       // A charging horde bounces faster; a waiting one only shifts from foot to foot.
@@ -294,11 +362,17 @@ export class EnemiesView {
         const pz = (posZ[k] = posZ[k]! + wayZ * step);
         const hurry = Math.min(1, way / HURRY_WAY);
         const phase = time * stride + k * 1.7 + i - pz * HURRY_STRIDE;
-        this.dummy.position.set(gx + px, Math.abs(Math.sin(phase)) * (hop + HURRY_HOP * hurry), -(front + pz));
-        this.dummy.rotation.set(LEAN + HURRY_LEAN * hurry, Math.PI, Math.sin(phase) * 0.08);
+        const hit = hasShields ? (clank[k] = Math.max(0, clank[k]! - dt * CLANK_FADE)) : 0;
+        this.dummy.position.set(gx + px, Math.abs(Math.sin(phase)) * (hop + HURRY_HOP * hurry), -(front + pz + CLANK_PUSH * hit));
+        this.dummy.rotation.set(LEAN + HURRY_LEAN * hurry - CLANK_LEAN * hit, Math.PI, Math.sin(phase) * 0.08);
         this.dummy.scale.setScalar(Math.max(1e-3, Math.min(1, (APPEAR_Z - pz) / GROW_WAY)));
         this.dummy.updateMatrix();
         this.mesh.setMatrixAt(figures++, this.dummy.matrix);
+        if (!hasShields) continue;
+        this.shields!.setMatrixAt(shields, this.dummy.matrix);
+        const [red, green, blue] = SHIELD_LIT;
+        this.color.setRGB(1 + (red - 1) * hit, 1 + (green - 1) * hit, 1 + (blue - 1) * hit);
+        this.shields!.setColorAt(shields++, this.color);
       }
 
       const size = (0.9 + 0.15 * this.punch[i]!) * ls;
@@ -307,6 +381,14 @@ export class EnemiesView {
 
     this.mesh.count = figures;
     this.mesh.visible = figures > 0;
+    if (this.shields) {
+      this.shields.count = shields;
+      this.shields.visible = shields > 0;
+      if (shields > 0) {
+        uploadFirst(this.shields.instanceMatrix, shields, this.shieldRange);
+        uploadFirst(this.shields.instanceColor!, shields, this.shieldColorRange);
+      }
+    }
     if (figures === 0) return;
     // Upload only the figures in use: the buffer holds every horde of the level.
     const matrices = this.mesh.instanceMatrix;
@@ -318,6 +400,8 @@ export class EnemiesView {
   /** Back to the start of a run: every group at its start, no effects. */
   reset(): void {
     this.impacts.clear();
+    this.clanks.clear();
+    for (const clank of this.clank) clank.fill(0);
     this.groups.forEach((g, i) => {
       this.front[i] = g.z - groupHalfLength(g.count, FORMATION_SPACING);
       this.x[i] = g.x ?? 0;
