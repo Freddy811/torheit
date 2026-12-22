@@ -16,6 +16,7 @@ import { applyGate, hitShootingGate, type Gate } from '../../../core/logic/gates
 import { armyWidth } from '../../../core/logic/army.ts';
 import { GROUP_MAX_FIGURES, GROUP_MAX_HALF_WIDTH, SHIELD_ENEMY_HP, STANDARD_ENEMY_HP, groupHalfLength, isWaiting } from '../../../core/logic/enemies.ts';
 import { obstacleReach } from '../../../core/logic/obstacles.ts';
+import { armsFor } from '../logic/level-blocks.ts';
 import { MAX_SWING } from '../logic/level-generator.ts';
 import { shareAfter, smallMistakes } from '../logic/small-mistakes.ts';
 import { WEAPONS } from '../../../core/logic/weapons.ts';
@@ -187,7 +188,7 @@ const TRAPS: Record<string, readonly { gate: number; obvious: 'left' | 'right'; 
   'Level 6': [{ gate: 4, obvious: 'left', kind: 'Reihenfolge zählt: erst +150, dann ×5' }],
 };
 
-/** The levels built by hand. The rules for all levels hold for the generated ones (7 to 20) as well. */
+/** The levels built by hand. The rules for all levels hold for the generated ones (from 7 on) as well. */
 export const HAND_BUILT = LEVEL_DATA.length;
 /** Small mistakes change what is left at the end of levels 4 to 6 by at most this share; the generated levels keep to `MAX_SWING`. */
 const MAX_HAND_BUILT_SWING = 0.25;
@@ -384,7 +385,7 @@ export function describeLevels(from: number, to: number): void {
       it(`${level.name}: at a weapon gate the choice counts, but between shotgun and machine gun the wrong one still wins (#164)`, () => {
         const best = bestRoute(i);
         const choices = trackGatePairs(level.track).flatMap((pair, g) => (!isGliding(pair) && pair.left.op === 'weapon' && pair.right.op === 'weapon' ? [g] : []));
-        expect(choices).toHaveLength(i < 14 ? 1 : 2);
+        expect(choices).toHaveLength(armsFor(i + 1).gates.length);
         for (const g of choices) {
           const other = resultsOf(i).find((r) => r.sides.every((side, k) => (side === best.sides[k]) === (k !== g)))!;
           if (g === choices[0]) expect(other.outcome).toBe('victory');

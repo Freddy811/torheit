@@ -28,14 +28,12 @@ describe('withSmallerHordes', () => {
     expect(TRACK).toEqual(before);
   });
 
-  // Levels 4 to 20 are the ones in which only a few routes win.
-  it('lets more routes win with the first step already, and more still at the limit', { timeout: 60_000 }, () => {
-    for (const level of LEVELS.slice(3)) {
-      const wins = [0, DEFEAT_HELP.perDefeat, DEFEAT_HELP.max].map(
-        (percent) => checkLevel({ ...level, track: withSmallerHordes(level.track, percent) }).wins,
-      );
-      expect(wins[1], level.name).toBeGreaterThan(wins[0]!);
-      expect(wins[2], level.name).toBeGreaterThanOrEqual(wins[1]!);
-    }
+  // Levels 4 to 30 are the ones in which only a few routes win.
+  it.each(LEVELS.slice(3))('lets more routes of $name win with the first step already, and more still at the limit', (level) => {
+    const [none, first, limit] = [0, DEFEAT_HELP.perDefeat, DEFEAT_HELP.max].map(
+      (percent) => checkLevel({ ...level, track: withSmallerHordes(level.track, percent) }).wins,
+    );
+    expect(first!).toBeGreaterThan(none!);
+    expect(limit!).toBeGreaterThanOrEqual(first!);
   });
 });

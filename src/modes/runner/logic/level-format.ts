@@ -15,7 +15,7 @@
  *   name: 'Level 1',                 // optional, shown in error messages
  *   startArmy: 1,                    // soldiers at the start, integer ≥ 1
  *   width: 7,                        // optional, track width, default 7
- *   sections: [                      // 3 to 7 sections, one after another
+ *   sections: [                      // 3 to 8 sections, one after another
  *     {
  *       length: 60,                  // optional, default 60
  *       gates: {                     // the section's gate pair (required)
@@ -100,7 +100,7 @@ import { MAX_PER_KIND, VEHICLE_KINDS, isVehicleKind } from '../../../core/logic/
 import { BOOST_KINDS, WEAPON_IDS, isBoostKind, isWeaponId } from '../../../core/logic/weapons.ts';
 
 export const MIN_SECTIONS = 3;
-export const MAX_SECTIONS = 7;
+export const MAX_SECTIONS = 8;
 export const DEFAULT_TRACK_WIDTH = 7;
 export const DEFAULT_SECTION_LENGTH = 60;
 export const DEFAULT_FINALE_LENGTH = 20;

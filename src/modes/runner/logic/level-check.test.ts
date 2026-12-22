@@ -219,13 +219,20 @@ describe('checkLevel with upgrades (#36)', () => {
     expect(checkLevel(makeLevel(305, SUMS), { boost: { damage: 0, fireRate: 5, range: 0 } }).beatable).toBe(true);
   });
 
-  it('the MP from the shop can win every level, on more routes than the pistol (#164)', () => {
-    const wins = (startWeapon: 'pistol' | 'mp') => LEVELS.map((level) => checkLevel(level, { startWeapon }).wins);
-    const mp = wins('mp');
-    expect(mp.filter((n) => n === 0)).toEqual([]);
-    const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
-    expect(sum(mp)).toBeGreaterThan(sum(wins('pistol')));
-  }, 60_000);
+  describe('the MP from the shop (#164)', () => {
+    const more: number[] = [];
+
+    it.each(LEVELS)('can win $name', (level) => {
+      const mp = checkLevel(level, { startWeapon: 'mp' }).wins;
+      expect(mp).toBeGreaterThan(0);
+      more.push(mp - checkLevel(level).wins);
+    });
+
+    it('wins on more routes than the pistol, all levels together', () => {
+      expect(more).toHaveLength(LEVELS.length);
+      expect(more.reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
+    });
+  });
 });
 
 describe('checkLevel: gliding gates (#25)', () => {

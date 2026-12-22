@@ -1,5 +1,5 @@
 /**
- * Levels 7 to 20 (#39): made by level-generator.ts and shipped as data, so
+ * Levels 7 to 30 (#39): made by level-generator.ts and shipped as data, so
  * the game never has to wait for the generator and everyone plays exactly the
  * levels that were tested. `npm run levels` writes generated-levels.json anew
  * after a change to the generator, its blocks or the game rules;

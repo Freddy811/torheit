@@ -20,9 +20,9 @@ describe('the test level for upgrades from crates', () => {
     expect(level.army.vehicles).toHaveLength(1);
   });
 
-  it('is not one of the levels, and none of them has such a crate', () => {
+  it('is not one of the levels, and none before 21 has such a crate (#146)', () => {
     expect(LEVELS).not.toContain(BOOSTS_LEVEL);
-    const contents = LEVELS.flatMap((l) => l.track.sections.flatMap((s) => (s.crates ?? []).map((c) => c.content.kind)));
+    const contents = LEVELS.slice(0, 20).flatMap((l) => l.track.sections.flatMap((s) => (s.crates ?? []).map((c) => c.content.kind)));
     expect(contents).not.toContain('boost');
   });
 });
