@@ -92,6 +92,7 @@ describe('the button out of the shop', () => {
 
   it('names where it leads', () => {
     expect(shopContent(shop(0))!.leave).toBe('Zurück');
+    expect(shopContent(shop(0))!.menu).toBe(false); // that button leads there
     expect(after('victory', 3)).toBe('Weiter: Level 5');
     expect(after('victory', 19)).toBe('Weiter: Level 1');
     expect(after('defeat', 3)).toBe('Nochmal: Level 4');

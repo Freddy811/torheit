@@ -151,13 +151,15 @@ function proceed(): void {
 function leaveShop(): void {
   if (closeShop(flow)) loadLevel();
 }
-const hud = new Hud(container, () => pause(flow)); // level number + pause button (#8)
-const hintText = new HintText(container, 'Draufschießen!');
-const overlay = new FlowOverlay(container, proceed, () => {
+/** From the pause, the result or the shop. */
+function leaveForMenu(): void {
   if (!toMenu(flow)) return;
   sounds.stop(); // the pause only held them
   loadLevel();
-});
+}
+const hud = new Hud(container, () => pause(flow)); // level number + pause button (#8)
+const hintText = new HintText(container, 'Draufschießen!');
+const overlay = new FlowOverlay(container, proceed, leaveForMenu);
 const mainMenu = new MainMenu(container, {
   play: proceed,
   levels: () => openLevels(flow),
@@ -175,6 +177,7 @@ const resultScreen = new ResultScreen(
   () => {
     if (backToLevels(flow)) loadLevel();
   },
+  leaveForMenu,
 );
 const levelSelect = new LevelSelect(container, {
   choose: (level) => {
@@ -193,6 +196,7 @@ const shop = new Shop(
     return bought;
   },
   leaveShop,
+  leaveForMenu,
 );
 const soundButton = new SoundButton(container, () => {
   soundOn = !soundOn;

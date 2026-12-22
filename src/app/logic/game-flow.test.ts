@@ -442,7 +442,7 @@ describe('main menu', () => {
     expect(flow.level).toBe(1);
   });
 
-  it('is reached from the pause only and gives up the run', () => {
+  it('is not reached from a running level, but from its pause, and gives up the run', () => {
     const store = memoryProgressStore({ level: 1 });
     const flow = createGameFlow(3, store);
     expect(toMenu(flow)).toBe(false);
@@ -594,6 +594,26 @@ describe('shop (#37)', () => {
     expect(openShop(flow)).toBe(true);
     expect(closeShop(flow)).toBe(true);
     expect(flow).toMatchObject({ phase: 'menu', level: 2 });
+  });
+
+  it('and the result lead to the menu, at the level that comes next', () => {
+    for (const viaShop of [false, true]) {
+      for (const [outcome, level] of [['victory', 2], ['defeat', 1]] as const) {
+        const flow = atResult(outcome, 1);
+        if (viaShop) openShop(flow);
+        expect(toMenu(flow)).toBe(true);
+        expect(flow).toMatchObject({ phase: 'menu', level, outcome: null });
+      }
+    }
+  });
+
+  it('keeps what was bought on the way to the menu', () => {
+    const flow = atResult('defeat');
+    openShop(flow);
+    expect(buyUpgrade(flow, 'damage')).toBe(true);
+    toMenu(flow);
+    expect(flow.upgrades).toEqual({ damage: 1 });
+    expect(flow.store.load().upgrades).toEqual({ damage: 1 });
   });
 
   it('is closed in the menu without progress and during a level', () => {

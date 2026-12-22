@@ -61,6 +61,14 @@ describe('strikeLosses', () => {
     expect(strikeLosses({ kind: 'fraction', fraction: 1 }, 10)).toBe(10);
   });
 
+  it('kills at least `atLeast`, so weak strikes end the fight of a small army (#146)', () => {
+    const weak = { kind: 'fraction', fraction: 0.1, atLeast: 50 } as const;
+    expect(strikeLosses(weak, 1000)).toBe(100);
+    expect(strikeLosses(weak, 300)).toBe(50);
+    expect(strikeLosses(weak, 20)).toBe(20);
+    expect(() => createBoss({ ...DEFAULT_BOSS, strike: { ...weak, atLeast: 0.5 } }, 0)).toThrow(RangeError);
+  });
+
   it('kills a fixed number, never more than are left', () => {
     expect(strikeLosses({ kind: 'fixed', amount: 5 }, 20)).toBe(5);
     expect(strikeLosses({ kind: 'fixed', amount: 5 }, 3)).toBe(3);

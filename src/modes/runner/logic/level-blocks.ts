@@ -10,7 +10,11 @@
  *
  * To add something new to generated levels: give a new gate pattern to
  * `GATE_BLOCKS` or a new arrangement to `TARGET_BLOCKS`. A new kind of thing
- * on the track (vehicles …) also needs its own `TargetPart`.
+ * on the track also needs its own `TargetPart`.
+ *
+ * From level 21 on (#146) there are gliding gates (`GLIDE_BLOCKS`), a weapon gate
+ * before the boss (`WEAPON_GATE_BLOCKS`) and crates with vehicles and upgrades;
+ * `featuresFor` says which level has what.
  *
  * Obstacles (`OBSTACLE_BLOCKS`, #135) come on top of the targets: every army
  * can dodge them, so the hordes behind them stay as big as without.
@@ -19,6 +23,7 @@
  */
 
 import type { CountGate, ShootingGate } from '../../../core/logic/gates.ts';
+import type { CrateContent } from '../../../core/logic/crates.ts';
 import type { ObstacleKind } from '../../../core/logic/obstacles.ts';
 import type { WeaponId } from '../../../core/logic/weapons.ts';
 import { add, div, mul, sub } from './level-plan.ts';
@@ -48,8 +53,10 @@ export interface GateChoice {
  * - `growth`: makes the army bigger
  * - `shoot`: the same with a shooting gate; the army has the machine gun
  * - `red`: both gates cost soldiers
+ * - `catch`, `dodge`: a gliding gate (`GLIDE_BLOCKS`)
+ * - `weapon`: the weapon gate before the boss (`WEAPON_GATE_BLOCKS`)
  */
-export type GateRole = 'opening' | 'growth' | 'shoot' | 'red';
+export type GateRole = 'opening' | 'growth' | 'shoot' | 'red' | 'catch' | 'dodge' | 'weapon';
 
 export interface GateBlock {
   readonly name: string;
@@ -195,17 +202,47 @@ function shootingGate(army: number, growth: number, hits: number, depth: number)
   return hits > start && max >= army * 0.7 ? { op: 'shoot', value: -start, max } : null;
 }
 
+/** A single gliding gate (#25): worth hitting (`catch`) or better missed (`dodge`). */
+export interface GlideBlock {
+  readonly name: string;
+  readonly from: number;
+  readonly role: 'catch' | 'dodge';
+  build(context: Pick<GateContext, 'army' | 'growth' | 'random'>): CountGate;
+}
+
+export const GLIDE_BLOCKS: readonly GlideBlock[] = [
+  { name: 'Catch ×', from: 21, role: 'catch', build: ({ growth }) => mul(factor(growth)) },
+  { name: 'Catch +', from: 21, role: 'catch', build: ({ army, growth }) => add(round2(army * (growth - 1))) },
+  { name: 'Dodge ÷', from: 21, role: 'dodge', build: () => div(2) },
+  { name: 'Dodge −', from: 21, role: 'dodge', build: ({ army, random }) => sub(round2(army * between(random, 0.35, 0.6))) },
+];
+
+/** What stands beside a weapon gate, so that there is a way without a change of weapon: an army of `army` becomes about `result`. */
+export interface WeaponGateBlock {
+  readonly name: string;
+  readonly from: number;
+  build(army: number, result: number): CountGate | null;
+}
+
+export const WEAPON_GATE_BLOCKS: readonly WeaponGateBlock[] = [
+  { name: 'Weapon or ×', from: 21, build: mulTo },
+  { name: 'Weapon or +', from: 21, build: addTo },
+];
+
 /** One target behind a gate. `meet` as in `GroupPlan`, `after` as in `CratePlan`. */
 export type TargetPart =
   | { readonly kind: 'wave'; readonly meet: number } // slow, falls under fire
   | { readonly kind: 'charge'; readonly meet: number } // fast and with shields, most of it gets through
-  | { readonly kind: 'crate'; readonly after: number; readonly content: 'weapon' | 'soldiers' };
+  | { readonly kind: 'crate'; readonly after: number; readonly content: 'weapon' | 'soldiers' | 'feature' };
 
 /**
  * Where a target block may stand: behind the first gate (`start`), in
- * between, as the weapon crate's section (`weapon`), or before the boss (`end`).
+ * between, as the weapon crate's section (`weapon`), before the boss (`end`),
+ * with a crate the level has to have (`feature`), or before the boss with a new
+ * weapon (`armedEnd`). A strong weapon breaks shields so fast that a charge
+ * would make a small lead or lag a big one (#117, #146), so there is none.
  */
-export type TargetRole = 'start' | 'middle' | 'weapon' | 'end';
+export type TargetRole = 'start' | 'middle' | 'weapon' | 'end' | 'feature' | 'armedEnd';
 
 export interface TargetBlock {
   readonly name: string;
@@ -242,6 +279,18 @@ export const TARGET_BLOCKS: readonly TargetBlock[] = [
     parts: [{ kind: 'wave', meet: 25 }, { kind: 'crate', after: 36, content: 'weapon' }, { kind: 'charge', meet: 53 }],
   },
   {
+    name: 'Vehicle or upgrade crate',
+    from: 21,
+    role: 'feature',
+    parts: [{ kind: 'wave', meet: 25 }, { kind: 'crate', after: 36, content: 'feature' }, { kind: 'charge', meet: 53 }],
+  },
+  {
+    name: 'Wave before the boss',
+    from: 21,
+    role: 'armedEnd',
+    parts: [{ kind: 'wave', meet: 23 }],
+  },
+  {
     name: 'Charge from the boss',
     from: 4,
     role: 'end',
@@ -271,8 +320,54 @@ export function obstaclesFor(number: number): readonly ObstacleBlock[] {
   return fresh.length > 0 ? fresh : OBSTACLE_BLOCKS.filter((b) => b.from < number);
 }
 
-/** The weapon a weapon crate holds. More weapons come with #26. */
+/** The weapons generated levels hand out: in the weapon crate, and at the weapon gate before the boss. */
 export const CRATE_WEAPON: WeaponId = 'machineGun';
+export const LAST_GATE_WEAPON: WeaponId = 'rocket';
+
+/** What a level from 21 on has on top of the others (#146). */
+export interface Features {
+  /** Gliding gates of each role. */
+  readonly catches: number;
+  readonly dodges: number;
+  /** Vehicle and upgrade crates, each behind a gate of its own. */
+  readonly crates: readonly CrateContent[];
+  /** The last pair has a gate with `LAST_GATE_WEAPON`. */
+  readonly lastWeaponGate: boolean;
+}
+
+const NO_FEATURES: Features = { catches: 0, dodges: 0, crates: [], lastWeaponGate: false };
+const TANK: CrateContent = { kind: 'vehicle', vehicle: 'tank' };
+const HELICOPTER: CrateContent = { kind: 'vehicle', vehicle: 'helicopter' };
+const FIRE_RATE: CrateContent = { kind: 'boost', boost: 'fireRate' };
+const DAMAGE: CrateContent = { kind: 'boost', boost: 'damage' };
+const RANGE: CrateContent = { kind: 'boost', boost: 'range' };
+
+/** Every new kind of thing first in a level of its own. */
+const INTRODUCED: Readonly<Record<number, Features>> = {
+  21: { ...NO_FEATURES, catches: 1, dodges: 1 },
+  22: { ...NO_FEATURES, crates: [FIRE_RATE, DAMAGE] },
+  23: { ...NO_FEATURES, crates: [TANK, HELICOPTER] },
+  24: { ...NO_FEATURES, lastWeaponGate: true },
+};
+
+/**
+ * Then all mixed, in turns: a gliding gate, a vehicle, one or two upgrades, and
+ * two times out of three the weapon gate. Two upgrades come only with a gate
+ * worth hitting: they make small mistakes grow, so few such levels pass the
+ * generator's checks.
+ */
+export function featuresFor(number: number): Features | null {
+  if (number < 21) return null;
+  const introduced = INTRODUCED[number];
+  if (introduced) return introduced;
+  const upgrades = [[FIRE_RATE], [RANGE], [DAMAGE], [FIRE_RATE], [RANGE], [FIRE_RATE, DAMAGE]][number % 6]!;
+  return {
+    catches: number % 2,
+    dodges: 1 - (number % 2),
+    crates: [number % 2 ? TANK : HELICOPTER, ...upgrades],
+    lastWeaponGate: number % 3 !== 2,
+  };
+}
 
 /** The blocks of one role that level `number` may use. */
 export function blocksFor<B extends { readonly from: number; readonly role: string }>(
