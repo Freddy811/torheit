@@ -65,7 +65,7 @@ export class Projectiles {
     this.progress[i] = 0;
     this.rate[i] = 1 / flightTime;
     // Size and direction never change in flight; `place` only moves it.
-    this.dummy.rotation.set(0, Math.atan2(tx - fx, tz - fz), 0);
+    this.dummy.rotation.set(Math.atan2(fy - TARGET_Y, Math.hypot(tx - fx, tz - fz)), Math.atan2(tx - fx, tz - fz), 0, 'YXZ');
     this.dummy.scale.set(thickness, thickness, length);
     this.dummy.updateMatrix();
     this.mesh.setMatrixAt(i, this.dummy.matrix);

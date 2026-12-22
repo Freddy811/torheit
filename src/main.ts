@@ -38,6 +38,7 @@ import { MOVING_LEVEL } from './modes/runner/logic/moving-level.ts';
 import { shootingGateInRange } from './modes/runner/logic/shoot-hint.ts';
 import { OBSTACLES_LEVEL } from './modes/runner/logic/obstacles-level.ts';
 import { STRESS_LEVEL } from './modes/runner/logic/stress-level.ts';
+import { VEHICLES_LEVEL } from './modes/runner/logic/vehicles-level.ts';
 import { WEAPONS_LEVEL } from './modes/runner/logic/weapons-level.ts';
 import { Runner } from './modes/runner/runner.ts';
 
@@ -51,6 +52,7 @@ const MAX_DT = 1 / 20; // avoid huge jumps after a stalled tab
 // ?moving the same for gliding gates (#25),
 // ?stumble a soldier stumbles every other second (#121),
 // ?weapons all weapons from weapon gates and crates in a test level (#26),
+// ?vehicles the same for tanks and helicopters (#30),
 // ?weapon=laser start with that weapon (pistol, machineGun, shotgun, rocket, laser).
 const params = new URLSearchParams(location.search);
 const START_SIZE = Math.max(0, Math.floor(Number(params.get('army')))) || START_ARMY;
@@ -66,7 +68,9 @@ const TEST_LEVEL = STRESS
         ? WEAPONS_LEVEL
         : params.has('moving')
           ? MOVING_LEVEL
-          : null;
+          : params.has('vehicles')
+            ? VEHICLES_LEVEL
+            : null;
 const weaponParam = params.get('weapon');
 /** Null: the weapon from the upgrades, at first the pistol. */
 const START_WEAPON: WeaponId | null = isWeaponId(weaponParam)

@@ -26,6 +26,8 @@ import { StairsView } from './render/stairs-view.ts';
 
 /** The beaten boss is gone after 1/n of the way to the bonus stairs. */
 const BOSS_SHRINK = 5;
+/** The army's number comes this far towards the camera, so its helicopters never hide it. */
+const NUMBER_FRONT = 3;
 
 export interface RunnerOptions {
   /** The levels to play, in order. */
@@ -164,12 +166,14 @@ export class Runner {
     labels.begin(); // crates, enemies and the finale target add their numbers
     scene.update(dt, time, camera.zoom, squeeze);
     ground?.update(labels);
-    army.update(shownCount, armyX, armyZ, time, dt, squeeze, this.trail, edge, scene.falling, scene.armyObstacles, ground);
+    army.update(climb?.count ?? scene.shownSoldiers(), armyX, armyZ, time, dt, squeeze, this.trail, edge, scene.falling, scene.armyObstacles, ground);
+    scene.vehicles.update(dt, time, army, armyX, armyZ, labels, camera.zoom, this.stage.camera.position.x, ground);
     ground?.updateStaying(time);
     scene.falling.update(dt); // both sides have reported who fell
     // On the stairs the army takes up less room, so its number comes down to it.
     const labelY = ground ? ground.heightAt(armyZ) + (1.7 - 0.6 * ground.fit) * camera.zoom : 1.7 * camera.zoom;
-    if (shownCount > 0) labels.add(String(shownCount), armyX + army.shiftX, labelY, armyZ, 0.9 * camera.zoom);
+    const front = scene.vehicles.strength > 0 ? NUMBER_FRONT : 0;
+    if (shownCount > 0) labels.add(String(shownCount), armyX + army.shiftX, labelY, armyZ, 0.9 * camera.zoom, 0, Infinity, front);
     camera.update(dt, level.army.count, armyX, armyZ);
     labels.end(this.stage.camera);
   }

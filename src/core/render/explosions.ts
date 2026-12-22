@@ -26,19 +26,20 @@ function createExplosionGeometry(): THREE.BufferGeometry {
 }
 
 /**
- * The blasts of rockets, as big as the real blast radius. A fixed pool in one
+ * The blasts of rockets and shells, as big as the real blast radius. A fixed pool in one
  * draw call (none while nothing explodes), nothing allocated per frame.
  */
 export class Explosions {
   readonly mesh: THREE.InstancedMesh;
   private readonly x = new Float32Array(EXPLOSION_POOL_SIZE);
   private readonly z = new Float32Array(EXPLOSION_POOL_SIZE);
+  private readonly radius = new Float32Array(EXPLOSION_POOL_SIZE);
   private readonly age = new Float32Array(EXPLOSION_POOL_SIZE);
   private active = 0;
   private readonly range = { start: 0, count: 0 };
   private readonly dummy = new THREE.Object3D();
 
-  constructor(private readonly radius: number) {
+  constructor() {
     // Custom blending on a material that is not `transparent`: drawn with the
     // solid objects (see EFFECT_ORDER) instead of after the labels.
     const material = new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.CustomBlending, depthWrite: false });
@@ -48,8 +49,8 @@ export class Explosions {
     this.mesh.count = 0;
   }
 
-  /** An explosion on the ground at (x, z), scene coordinates. If the pool is full, the oldest makes way. */
-  add(x: number, z: number): void {
+  /** An explosion of `radius` on the ground at (x, z), scene coordinates. If the pool is full, the oldest makes way. */
+  add(x: number, z: number, radius: number): void {
     let i = this.active;
     if (i === EXPLOSION_POOL_SIZE) {
       i = 0;
@@ -59,6 +60,7 @@ export class Explosions {
     }
     this.x[i] = x;
     this.z[i] = z;
+    this.radius[i] = radius;
     this.age[i] = 0;
   }
 
@@ -70,12 +72,13 @@ export class Explosions {
         const last = --this.active;
         this.x[i] = this.x[last]!;
         this.z[i] = this.z[last]!;
+        this.radius[i] = this.radius[last]!;
         this.age[i] = this.age[last]!;
         continue;
       }
       this.dummy.position.set(this.x[i]!, 0, this.z[i]!);
       this.dummy.rotation.y = this.x[i]! * 7 + this.z[i]!; // not all alike
-      this.dummy.scale.setScalar(Math.max(1e-3, this.radius * explosionSize(this.age[i]! / EXPLOSION_TIME)));
+      this.dummy.scale.setScalar(Math.max(1e-3, this.radius[i]! * explosionSize(this.age[i]! / EXPLOSION_TIME)));
       this.dummy.updateMatrix();
       this.mesh.setMatrixAt(i, this.dummy.matrix);
       i++;

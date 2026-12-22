@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { WEAPON_IDS } from '../logic/weapons.ts';
 import { LABEL_ORDER } from './instances.ts';
-import { WEAPON_ICONS, drawWeaponIcon } from './weapon-icons.ts';
+import { ICONS, drawIcon, type IconId } from './weapon-icons.ts';
 
 /**
  * Big, bold, white numbers with a dark outline (GDD "Look & Feel > Zahlen"),
@@ -71,10 +70,11 @@ let sharedAtlas: Atlas | null = null;
 function getAtlas(): Atlas {
   if (sharedAtlas) return sharedAtlas;
 
-  // The weapon icons take up two cells each, in rows of their own below the characters.
+  const icons = Object.keys(ICONS) as IconId[];
+  // The icons take up two cells each, in rows of their own below the characters.
   const charRows = Math.ceil(CHARS.length / COLS);
   const iconsPerRow = COLS / 2;
-  const rows = charRows + Math.ceil(WEAPON_IDS.length / iconsPerRow);
+  const rows = charRows + Math.ceil(icons.length / iconsPerRow);
   const canvas = document.createElement('canvas');
   canvas.width = COLS * CELL;
   canvas.height = rows * CELL;
@@ -115,11 +115,11 @@ function getAtlas(): Atlas {
     glyphs.set(ch, glyphAt(cx, cy, px, canvas));
   });
 
-  WEAPON_IDS.forEach((weapon, i) => {
+  icons.forEach((icon, i) => {
     const left = (i % iconsPerRow) * 2 * CELL;
     const top = (charRows + Math.floor(i / iconsPerRow)) * CELL;
-    drawWeaponIcon(ctx, weapon, left, top, CELL, FILL, OUTLINE, OUTLINE_PX);
-    glyphs.set(WEAPON_ICONS[weapon], glyphAt(left + CELL, top + CELL / 2, 2 * CELL, canvas));
+    drawIcon(ctx, icon, left, top, CELL, FILL, OUTLINE, OUTLINE_PX);
+    glyphs.set(ICONS[icon], glyphAt(left + CELL, top + CELL / 2, 2 * CELL, canvas));
   });
 
   const texture = new THREE.CanvasTexture(canvas);

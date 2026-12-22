@@ -7,6 +7,7 @@ import { FIGURE_RADIUS, distanceFrom, obstacleRect, type Obstacle, type Obstacle
 import type { TrackRect } from '../logic/collision.ts';
 import { createRandom } from '../logic/random.ts';
 import { closeGap, pickFront } from '../logic/ranks.ts';
+import { MAX_PER_KIND, TANK_LENGTH, TANK_WIDTH, tankOffset } from '../logic/vehicles.ts';
 import { STUMBLE_PAUSE, Stumble, createStumblePose, type StumblePause } from '../logic/stumble.ts';
 import type { FallingView } from './falling-view.ts';
 import { ARMY_BLUE, createFigureGeometry } from './figure.ts';
@@ -38,6 +39,14 @@ const CROWD_LOSSES_MAX = 0.1;
 const RUN_LEAN = 0.15;
 /** The army counts as running from this speed on, units/s. */
 const RUNNING = 0.5;
+
+/** How fast a tank follows the ends of the formation, in 1/s: soon where the logic has it, without a jump. */
+const TANK_RATE = 12;
+/** Soldiers whose place is under a tank walk beside it: nobody nearer to its middle than `ASIDE_FROM`, those up to `ASIDE_TO` close up. */
+const ASIDE_FROM = TANK_WIDTH / 2 + 0.16;
+const ASIDE_TO = 1.4;
+/** Ahead of and behind a tank they get out of the way over this distance. */
+const ASIDE_BLEND = 0.3;
 
 /** Figures that drop into an abyss stay this far from its walls. */
 const HOLE_MARGIN = 0.2;
@@ -80,9 +89,14 @@ const NO_TRAIL: Readonly<ArmyTrail> = createArmyTrail();
  * Soldiers lost to an obstacle fall right there (#32). As in the logic
  * (logic/obstacles.ts) the others leave the gaps open until the whole army is
  * past it, or they would run through the saw and over the abyss unharmed.
+ *
+ * `armySize` are the soldiers alone. Vehicles (#30, vehicles-view.ts) take no
+ * place in the formation, but nobody is drawn inside a tank (`tankRoom`).
  */
 export class ArmyView {
   readonly mesh: THREE.InstancedMesh;
+  /** Per tank (its slot): how much room the soldiers make for it, 0 (there is none) to 1. */
+  readonly tankRoom = new Float32Array(MAX_PER_KIND);
   private readonly dummy = new THREE.Object3D();
   private readonly target = { x: 0, z: 0 };
   /** Current offset of each drawn figure from the army centre. */
@@ -93,6 +107,11 @@ export class ArmyView {
   private halfWidth = 0;
   /** The same for its half-length. */
   private halfLength = 0;
+  /** The same for the tanks, which follow faster. */
+  private tankHalfLength = 0;
+  private tail = 0;
+  /** Tanks stay this far from the middle at most (on a step of the stairs). */
+  private tankLimit = Infinity;
   /** Places of the formation in use: the figures drawn and the gaps an obstacle left between them. */
   private shown = 0;
   /** 1 for every gap, and how many there are. Their position is infinitely far away. */
@@ -132,6 +151,22 @@ export class ArmyView {
     return this.shape.shiftX;
   }
 
+  /** How far the drawn army reaches ahead of and behind its middle. */
+  get length(): number {
+    return this.halfLength * this.shape.length;
+  }
+
+  /** Where the middle of tank `slot` is drawn, from the army's middle along scene z: as in the logic (`tankOffset`). */
+  tankZ(slot: number): number {
+    const z = -tankOffset(slot, this.tankHalfLength) * this.shape.length;
+    return Math.max(-this.tankLimit, Math.min(this.tankLimit, z));
+  }
+
+  /** The same sideways, for a tank at `tankZ`: on the middle line, bent like the army while it steers. */
+  tankX(tankZ: number): number {
+    return this.shape.shiftX + trailOffset(this.tail, tankZ, this.halfLength);
+  }
+
   /** Forgets the figures, so the next `update` starts a new army instead of showing losses. */
   reset(): void {
     this.shown = 0;
@@ -140,6 +175,8 @@ export class ArmyView {
     this.unseen = 0;
     this.halfWidth = 0;
     this.halfLength = 0;
+    this.tankHalfLength = 0;
+    this.tankRoom.fill(0);
     this.lastZ = NaN;
     this.stumble.cancel();
   }
@@ -220,10 +257,13 @@ export class ArmyView {
     const t = 1 - Math.exp(-CLOSE_RATE * Math.max(0, dt));
     this.halfWidth += (ARMY_FORMATION.halfWidth(size) - this.halfWidth) * t;
     this.halfLength += (ARMY_FORMATION.halfLength(size) - this.halfLength) * t;
+    this.tankHalfLength += (ARMY_FORMATION.halfLength(size) - this.tankHalfLength) * (1 - Math.exp(-TANK_RATE * Math.max(0, dt)));
     squeezeShape(squeeze, this.halfWidth, this.shape);
+    // Two tanks still fit on a step one behind the other.
+    this.tankLimit = ground ? TANK_LENGTH / 2 + Math.max(0, ground.halfLength - TANK_LENGTH) / Math.max(1e-3, ground.fit) : Infinity;
     if (ground) this.fitInto(ground);
     const { width, length, shiftX } = this.shape;
-    const tail = tailOffset(trail, this.halfLength);
+    const tail = (this.tail = tailOffset(trail, this.halfLength));
     let drawn = 0;
     for (let i = 0; i < this.shown; i++) {
       if (this.gone[i]) continue;
@@ -232,7 +272,7 @@ export class ArmyView {
       const pz = (this.posZ[i] = this.posZ[i]! + (this.target.z - this.posZ[i]!) * t);
       const phase = time * 12 + i * 1.7;
       // The army runs towards −z, so the rear is at positive pz.
-      const drawnX = x + shiftX + px * width + trailOffset(tail, pz, this.halfLength);
+      const drawnX = x + shiftX + this.aside(i, px * width, pz * length) + trailOffset(tail, pz, this.halfLength);
       let figureX = drawnX;
       let y = Math.abs(Math.sin(phase)) * 0.08;
       let figureZ = z + pz * length;
@@ -305,7 +345,29 @@ export class ArmyView {
   }
 
   private drawnX(i: number): number {
-    return Math.max(-this.edge, Math.min(this.edge, this.x + this.shape.shiftX + this.posX[i]! * this.shape.width));
+    return Math.max(-this.edge, Math.min(this.edge, this.freeX(i)));
+  }
+
+  /** Before the edge of the bridge has its say. */
+  private freeX(i: number): number {
+    return this.x + this.shape.shiftX + this.aside(i, this.posX[i]! * this.shape.width, this.posZ[i]! * this.shape.length);
+  }
+
+  /** Sideways offset of figure `i` whose place is at (x, z) from the army's middle: beside the tank there, if any. */
+  private aside(i: number, x: number, z: number): number {
+    const from = Math.abs(x);
+    if (from >= ASIDE_TO) return x;
+    let room = 0;
+    for (let slot = 0; slot < MAX_PER_KIND; slot++) {
+      const wanted = this.tankRoom[slot]!;
+      if (wanted === 0) continue;
+      const away = Math.abs(z - this.tankZ(slot)) - TANK_LENGTH / 2 - FIGURE_RADIUS;
+      room = Math.max(room, wanted * Math.max(0, Math.min(1, 1 - away / ASIDE_BLEND)));
+    }
+    if (room === 0) return x;
+    const beside = ASIDE_FROM + (from * (ASIDE_TO - ASIDE_FROM)) / ASIDE_TO;
+    const side = x === 0 ? (i % 2 === 0 ? 1 : -1) : Math.sign(x);
+    return x + (side * beside - x) * room;
   }
 
   private drawnZ(i: number): number {
@@ -332,7 +394,7 @@ export class ArmyView {
       const upright = Math.cos(stumblePose.roll);
       const upX = -Math.sin(stumblePose.roll);
       const upZ = -upright * Math.sin(lean);
-      const free = this.x + this.shape.shiftX + this.posX[j]! * this.shape.width;
+      const free = this.freeX(j);
       const middleX = Math.max(-edge, Math.min(edge, free + stumblePose.x)) + upX * STAND_Y;
       const middleZ = fallZ + stumblePose.z + upZ * STAND_Y;
       falling.soldier(middleX, middleZ, speed, stumblePose.y + upright * Math.cos(lean) * STAND_Y, upX, upZ);

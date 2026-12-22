@@ -12,7 +12,7 @@ Die aktuelle Version von `main` läuft auf GitHub Pages: <https://freddy811.gith
 
 Steuerung: Maus oder Finger ziehen, alternativ A/D oder Pfeiltasten. Tippen (oder Enter) startet ein Level und geht nach dem Ergebnis weiter; P oder Esc pausiert, von dort geht es auch ins Hauptmenü. Im Shop (nach jedem Level und im Hauptmenü) gibt es für Münzen dauerhafte Upgrades. Level, Münzen und Upgrades werden im Browser gespeichert und lassen sich im Hauptmenü zurücksetzen. Nach Level 20 beginnt das Spiel wieder bei Level 1.
 
-Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Start-Armee, `?mg` Start mit Maschinengewehr, `?weapon=laser` Start mit dieser Waffe (`pistol`, `machineGun`, `shotgun`, `rocket`, `laser`), `?level=2` direkt dieses Level, `?gates` Testlevel mit Schießtoren, `?obstacles` Testlevel mit Hindernissen, `?weapons` Testlevel mit allen Waffen, `?moving` Testlevel mit Wandertoren, `?stumble` etwa alle zwei Sekunden stolpert ein Soldat (sonst nur alle 8–15 Sekunden), `?stress` Leistungsmessung.
+Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Start-Armee, `?mg` Start mit Maschinengewehr, `?weapon=laser` Start mit dieser Waffe (`pistol`, `machineGun`, `shotgun`, `rocket`, `laser`), `?level=2` direkt dieses Level, `?gates` Testlevel mit Schießtoren, `?obstacles` Testlevel mit Hindernissen, `?weapons` Testlevel mit allen Waffen, `?moving` Testlevel mit Wandertoren, `?vehicles` Testlevel mit Panzern und Hubschraubern, `?stumble` etwa alle zwei Sekunden stolpert ein Soldat (sonst nur alle 8–15 Sekunden), `?stress` Leistungsmessung.
 
 `?gates` spielt statt der echten Level ein kurzes Testlevel mit Schießtoren, etwa 25 Sekunden lang: <https://freddy811.github.io/torheit/?gates>. Wer erst kurz vor dem ersten Tor die Seite wechselt, verliert, weil dann kein Tor genug Treffer hat. Der Spielstand bleibt unberührt. Der Hinweis „Draufschießen!“, den es sonst nur beim allerersten Schießtor gibt, erscheint hier nach jedem Neuladen.
 
@@ -53,6 +53,16 @@ Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Star
 | 4 | groß (über 400, aus der Kiste davor) | Schießtor: Wer davor bleibt, bekommt alle Treffer | rechts, gleitet noch nach außen |
 | 5 | groß | ÷2: verfehlen | links, gleitet noch nach außen |
 | 6 | groß | ×2: treffen | links, hat gerade gewendet |
+
+`?vehicles` spielt ein Testlevel mit Panzern und Hubschraubern aus Kisten, etwa 40 Sekunden lang: <https://freddy811.github.io/torheit/?vehicles>. Jeder Weg gewinnt. Der Spielstand bleibt unberührt.
+
+| Abschnitt | Armee | Was kommt | Worauf achten |
+| --- | --- | --- | --- |
+| 1 | klein (12) | Kisten mit Panzer und Hubschrauber, dann ×2 oder +27 | Dazu kommen nur Soldaten, die Fahrzeuge bleiben einzeln |
+| 2 | klein | −32 oder −30, dahinter eine Horde | Erst fallen die Soldaten, dann ist der Panzer beschädigt: dunkler, seine Zahl sinkt unter 10 |
+| 3 | klein | Kisten mit dem zweiten Panzer und dem zweiten Hubschrauber, dann +500 oder ×20 | Zwei Panzer hintereinander, einer beschädigt |
+| 4 | groß | Abgrund rechts, dann Sägeblatt links | Wer hineinläuft, verliert den Panzer ganz, die Hubschrauber fliegen darüber |
+| 5 | groß | +50 oder −20, eine zähe Kiste (+100), eine lange Horde, dann der Boss | Granaten explodieren mit Radius 2, Hubschrauber schießen nur auf die Kiste |
 
 `?stress` startet sofort eine Szene mit voller Last: 300 Soldaten mit Maschinengewehr, vier bis fünf Horden zu je 300 Figuren in Sicht, Dauerfeuer. Nach einer Minute steht unten links das Ergebnis: Bilder pro Sekunde im Schnitt und im langsamsten Prozent, längstes Bild, Rechenzeit pro Bild (JS), Draw Calls. Ist die Bildrate niedrig, die Rechenzeit aber klein, bremst die Grafik und nicht der Code. Der Spielstand bleibt unberührt.
 

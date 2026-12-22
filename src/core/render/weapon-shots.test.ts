@@ -144,10 +144,10 @@ describe('rocket', () => {
 describe('explosion', () => {
   it('grows to exactly the blast radius', () => {
     const radius = 1.5;
-    const explosions = new Explosions(radius);
+    const explosions = new Explosions();
     explosions.mesh.geometry.computeBoundingBox();
     expect(explosions.mesh.geometry.boundingBox!.max.x).toBeCloseTo(1);
-    explosions.add(0, 0);
+    explosions.add(0, 0, radius);
     let largest = 0;
     for (let t = 0; t < EXPLOSION_TIME; t += 0.004) {
       explosions.update(0.004);
@@ -160,9 +160,9 @@ describe('explosion', () => {
   });
 
   it('replaces the oldest when the pool is full', () => {
-    const explosions = new Explosions(1);
+    const explosions = new Explosions();
     for (let i = 0; i <= EXPLOSION_POOL_SIZE; i++) {
-      explosions.add(i, 0);
+      explosions.add(i, 0, 1);
       explosions.update(0.001);
     }
     expect(explosions.mesh.count).toBe(EXPLOSION_POOL_SIZE);
