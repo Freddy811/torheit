@@ -33,7 +33,7 @@ export const VEHICLES_LEVEL = loadLevel({
     },
     {
       length: 70,
-      gates: { at: 20, left: { op: 'sub', value: 32 }, right: { op: 'sub', value: 30 } },
+      gates: { at: 20, left: { op: 'sub', value: 32 }, right: { op: 'sub', value: 32 } },
       enemies: [{ at: 60, count: 47, speed: 20, wake: 14 }],
     },
     {

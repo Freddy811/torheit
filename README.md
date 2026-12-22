@@ -59,7 +59,7 @@ Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Star
 | Abschnitt | Armee | Was kommt | Worauf achten |
 | --- | --- | --- | --- |
 | 1 | klein (12) | Kisten mit Panzer und Hubschrauber, dann ×2 oder +27 | Dazu kommen nur Soldaten, die Fahrzeuge bleiben einzeln |
-| 2 | klein | −32 oder −30, dahinter eine Horde | Erst fallen die Soldaten, dann ist der Panzer beschädigt: dunkler, seine Zahl sinkt unter 10 |
+| 2 | klein | −32 auf beiden Seiten, dahinter eine Horde | Erst fallen die Soldaten, dann ist der Panzer beschädigt: dunkler, seine Zahl sinkt unter 10 |
 | 3 | klein | Kisten mit dem zweiten Panzer und dem zweiten Hubschrauber, dann +500 oder ×20 | Zwei Panzer hintereinander, einer beschädigt |
 | 4 | groß | Abgrund rechts, dann Sägeblatt links | Wer hineinläuft, verliert den Panzer ganz, die Hubschrauber fliegen darüber |
 | 5 | groß | +50 oder −20, eine zähe Kiste (+100), eine lange Horde, dann der Boss | Granaten explodieren mit Radius 2, Hubschrauber schießen nur auf die Kiste |
