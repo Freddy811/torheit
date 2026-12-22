@@ -1,10 +1,15 @@
 /**
  * For tests only: lets the number labels build their glyph atlas without a
  * browser. Digits and signs get about the widths of a heavy system font.
+ * Returns the pen that each character of the font was outlined with, filled
+ * in as soon as the atlas is built.
  */
-export function stubCanvas(): void {
+export function stubCanvas(): Map<string, { color: string; width: number }> {
+  const outlines = new Map<string, { color: string; width: number }>();
   const context = {
-    strokeText: () => {},
+    strokeStyle: '',
+    lineWidth: 0,
+    strokeText: (ch: string) => outlines.set(ch, { color: context.strokeStyle, width: context.lineWidth }),
     fillText: () => {},
     beginPath: () => {},
     arc: () => {},
@@ -17,4 +22,5 @@ export function stubCanvas(): void {
   };
   const canvas = { width: 0, height: 0, getContext: () => context };
   (globalThis as unknown as Record<string, unknown>).document = { createElement: () => canvas };
+  return outlines;
 }

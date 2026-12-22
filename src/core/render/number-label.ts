@@ -37,8 +37,10 @@ export const CROSSHAIR = '⌖';
 /** Two arrows pointing outwards, over gliding gates (#25), and with the crosshair in between if it is a shooting gate, too. */
 export const GLIDE_ARROWS = '◀▶';
 export const GLIDE_CROSSHAIR = `◀${CROSSHAIR}▶`;
+/** Drawn by hand: the font's own looks like a "+" from afar (#145). */
+const DIVIDE = '÷';
 /** Characters the atlas can draw; anything else becomes a gap. Capitals for weapon names on gates and crates (#26). */
-const CHARS = `0123456789+−×÷-${GLIDE_ARROWS}${CROSSHAIR}ABCDEFGHIJKLMNOPQRSTUVWXYZ`;
+const CHARS = `0123456789+−×${DIVIDE}-${GLIDE_ARROWS}${CROSSHAIR}ABCDEFGHIJKLMNOPQRSTUVWXYZ`;
 const COLS = 8;
 const CELL = 128; // px per atlas cell (square)
 const FONT_PX = 100;
@@ -83,14 +85,15 @@ function getAtlas(): Atlas {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  ctx.lineWidth = OUTLINE_PX;
-  ctx.strokeStyle = OUTLINE;
-  ctx.fillStyle = FILL;
 
   const glyphs = new Map<string, Glyph>();
   [...CHARS].forEach((ch, i) => {
     const cx = (i % COLS) * CELL + CELL / 2;
     const cy = Math.floor(i / COLS) * CELL + CELL / 2;
+    // For every character anew: the crosshair needs other pens and leaves them behind (#145).
+    ctx.lineWidth = OUTLINE_PX;
+    ctx.strokeStyle = OUTLINE;
+    ctx.fillStyle = FILL;
     if (ch === CROSSHAIR) {
       drawCrosshair(ctx, cx, cy);
       glyphs.set(ch, glyphAt(cx, cy, CELL, canvas));
@@ -101,11 +104,14 @@ function getAtlas(): Atlas {
       glyphs.set(ch, glyphAt(cx, cy, CELL * 0.75, canvas));
       return;
     }
-    // Digits ascend higher than they descend; nudge them to the cell centre.
-    ctx.strokeText(ch, cx, cy + FONT_PX * 0.04);
-    ctx.fillText(ch, cx, cy + FONT_PX * 0.04);
-
     const px = Math.min(CELL, Math.ceil(ctx.measureText(ch).width + OUTLINE_PX));
+    if (ch === DIVIDE) {
+      drawDivide(ctx, cx, cy, px);
+    } else {
+      // Digits ascend higher than they descend; nudge them to the cell centre.
+      ctx.strokeText(ch, cx, cy + FONT_PX * 0.04);
+      ctx.fillText(ch, cx, cy + FONT_PX * 0.04);
+    }
     glyphs.set(ch, glyphAt(cx, cy, px, canvas));
   });
 
@@ -140,6 +146,31 @@ function drawArrow(ctx: CanvasRenderingContext2D, cx: number, cy: number, dir: n
   ctx.lineTo(cx - dir * reach, cy - CELL * 0.3);
   ctx.lineTo(cx - dir * reach, cy + CELL * 0.3);
   ctx.closePath();
+  ctx.stroke();
+  ctx.fill();
+}
+
+/**
+ * A division sign as wide as the font's (`px` with its outline), but with a
+ * thinner bar and bigger dots further away from it: from afar the gaps stay
+ * dark, so it reads neither as "+" nor, thanks to the big dots, as "−".
+ */
+function drawDivide(ctx: CanvasRenderingContext2D, cx: number, cy: number, px: number): void {
+  const bar = CELL * 0.1;
+  const reach = px / 2 - 1.2 * OUTLINE_PX;
+  const dot = CELL * 0.095;
+  const dotY = CELL * 0.27;
+  ctx.beginPath();
+  ctx.moveTo(cx - reach, cy - bar / 2);
+  ctx.lineTo(cx + reach, cy - bar / 2);
+  ctx.lineTo(cx + reach, cy + bar / 2);
+  ctx.lineTo(cx - reach, cy + bar / 2);
+  ctx.closePath();
+  for (const y of [cy - dotY, cy + dotY]) {
+    ctx.moveTo(cx + dot, y);
+    ctx.arc(cx, y, dot, 0, 2 * Math.PI);
+    ctx.closePath();
+  }
   ctx.stroke();
   ctx.fill();
 }
