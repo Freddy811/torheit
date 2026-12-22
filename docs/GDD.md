@@ -329,7 +329,7 @@ Damit niemand festhängt, hilft das Spiel nach drei Niederlagen im selben Level 
 
 - Nach der dritten Niederlage sind alle Horden in diesem Level 5 % kleiner, mit jeder weiteren Niederlage 5 Prozentpunkte mehr, höchstens 20 %. Vorher ändert sich nichts.
 - Statt des Spruchs steht dann auf dem Niederlagen-Bildschirm, um wie viel die Horden kleiner werden.
-- Gezählt wird pro Level und über einen Neustart hinweg. Ein Sieg setzt den Zähler des Levels zurück. Ein Abbruch ins Hauptmenü zählt nicht als Niederlage.
+- Gezählt wird pro Level und über einen Neustart hinweg. Ein Sieg setzt den Zähler des Levels zurück. Ein Abbruch ins Hauptmenü zählt nicht als Niederlage, eine Niederlage beim Wiederholen aus der Level-Auswahl auch nicht (#160).
 - Münzen und Bonus-Treppe bleiben gleich. Auch der Maßstab der Treppe ist weiter die Restarmee auf dem besten Weg ohne Hilfe.
 
 ## Meta-Progression und Ökonomie
@@ -340,7 +340,9 @@ Für die Münzen gilt (#35):
 
 - Münzen = Grundbetrag × Stufe der Bonus-Treppe × (1 + Münzbonus). Eine Niederlage bringt keine Münzen, kostet aber auch keine.
 - Der Grundbetrag ist 50 in Level 1 und steigt pro Level um 10 (Level 10: 140, Level 20: 240).
-- Ein Level noch einmal zu schaffen bringt wieder den vollen Betrag.
+- Ein Level aus der Level-Auswahl zu wiederholen zahlt nur die Differenz zur besten Treppenstufe, die dort schon erreicht wurde: Wer von ×3 auf ×5 kommt, bekommt zwei Grundbeträge, sonst gibt es nichts (#160). Der Ergebnis-Bildschirm sagt, warum: „Treppe ×5 statt ×3“ oder „bis ×5 schon ausgezahlt“.
+- Alte Spielstände kennen die beste Stufe nicht. Dann gilt die kleinste, die zu den Sternen passt: ×1 bei 1 Stern, ×4 bei 2, ×5 bei 3.
+- Wer nach dem letzten Level über „Weiter“ wieder vorne beginnt, bekommt den vollen Betrag.
 - Gutgeschrieben wird, sobald der Sieg feststeht, nicht erst nach der Treppe.
 
 | Shop-Upgrade | Wirkung pro Stufe | Max. Stufe | Grundpreis |
@@ -387,7 +389,8 @@ Torheit sieht aus wie ein Ad: klare Farben, riesige Zahlen und ständig passiert
 - **Musik:** Leiser Grundbeat, der im Finale lauter wird (#44).
 - **Ton an und aus:** Der Ton ist beim ersten Start an und ab der ersten Berührung zu hören. Ein Lautsprecher-Knopf oben rechts im Hauptmenü und in der Pause schaltet ihn aus. Das bleibt gespeichert, auch über „Fortschritt zurücksetzen“ hinaus. In der Pause und bei verstecktem Tab ist Ruhe. Der Stummschalter am iPhone gilt auch fürs Spiel, eigene Musik läuft weiter (#43).
 - **UI:** Level-Nummer oben, Pause oben rechts, sonst nichts während des Laufs. Einzige Ausnahme ist der einmalige Hinweis beim ersten Schießtor (#129).
-- **Hauptmenü:** Titel und ein großer Knopf („Spielen“ bzw. „Weiter: Level N“), der das Level direkt startet. Klein darunter „Fortschritt zurücksetzen“ mit Rückfrage, nur wenn es Fortschritt gibt. Erreichbar beim Öffnen und aus der Pause, zwischen den Leveln kommt es nicht vor. Unter dem großen Knopf steht der Shop, auch er nur mit Fortschritt (#37). Unter dem Titel steht klein die Summe der Sterne (#49). Platz für die Modusauswahl ist frei gehalten.
+- **Hauptmenü:** Titel und ein großer Knopf („Spielen“ bzw. „Weiter: Level N“), der das Level direkt startet. Klein darunter „Fortschritt zurücksetzen“ mit Rückfrage, nur wenn es Fortschritt gibt. Erreichbar beim Öffnen und aus der Pause, zwischen den Leveln kommt es nicht vor. Unter dem großen Knopf stehen „Level“ (#160) und „Shop“ (#37), beide nur mit Fortschritt. Unter dem Titel steht klein die Summe der Sterne (#49). Platz für die Modusauswahl ist frei gehalten.
+- **Level-Auswahl:** Ein Raster mit fünf Spalten zeigt jedes Level mit seinen besten Sternen, das aktuelle blau, noch nicht erreichte mit Schloss. 30 Level passen auf eine Seite, ab dem 31. wird mit Pfeilen neben „Zurück“ geblättert. Ein Tipp startet das Level. Nach einem Sieg geht es zurück zur Auswahl, nach einer Niederlage mit „Nochmal“ ins selbe Level oder mit „Level“ zur Auswahl. Eine Wiederholung ändert nie, wo „Weiter: Level N“ weitermacht (#160).
 
 ## Technik und Umsetzung
 
@@ -471,5 +474,6 @@ Zweiter Spielmodus mit fester Kanone und anstürmenden Gegnern. Beschrieben im e
 - **Waffen:** Klare Reihenfolge nach Stärke statt fünf gleich guter Waffen, weil nach dem Maschinengewehr alles schwächer war. Der Kistenbonus ist nur 10 %, damit das Spiel mit gekaufter Waffe nicht zu leicht wird. Ohne Einkäufe ändert sich nichts (#154).
 - **Upgrades aus Kisten:** Feuerrate +15 %, Schaden +25 % und Reichweite +20 % helfen etwa gleich viel. Feuerrate +25 % wäre klar die beste Kiste gewesen, und mehr Schaden als +25 % bringt kaum noch etwas (#27).
 - **Shop:** Auch nach einer Niederlage und im Hauptmenü, nicht nur nach einem Sieg. Wer festhängt, braucht ein Upgrade am ehesten (#37).
+- **Level wiederholen:** Zahlt nur die Differenz zum besten Ergebnis. Bei vollen Münzen hätte Level 3 ohne Upgrades pro Minute mehr gebracht als jedes Level von 4 bis 14 (#160).
 - **Fortschritt zurücksetzen:** Löscht immer den ganzen Speicherstand, auch Münzen, Upgrades, Sterne und gezählte Niederlagen (#101, #35, #40, #49).
 - **Hilfe nach Niederlagen:** Kleinere Horden statt weniger Boss-HP. Die meisten falschen Wege enden vor dem Boss, deshalb halfen selbst 99 % weniger Boss-HP kaum, 5 % kleinere Horden dagegen deutlich (#40).

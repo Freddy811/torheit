@@ -16,6 +16,8 @@
  *   result ──nextLevel──▶ start (next level after a victory, same after a defeat)
  *   result ──openShop──▶ shop ──closeShop──▶ start (the same as with nextLevel)
  *   menu ──openShop──▶ shop ──closeShop──▶ menu
+ *   menu ──openLevels──▶ levels ──closeLevels──▶ menu
+ *                        levels ──chooseLevel──▶ start
  *   run / finale / stairs ◀──pause / resume──▶ paused ──toMenu──▶ menu
  *
  * Between `endLevel` and `stairs` or `result` the phase stays `run` or `finale`: the logic
@@ -37,7 +39,11 @@
  *
  * A victory also gives 1 to 3 stars (#49); the best result of each level is kept (stars.ts).
  *
- * Progress (the level to play next, the coins, the upgrades, the defeats, the stars) goes through a small
+ * The level selection (#160) replays levels already won. A replay never touches
+ * the level to continue with (`resumeLevel`), pays only for a higher multiplier
+ * than before, and leads back to the selection once it is won.
+ *
+ * Progress (the level to play next, the coins, the upgrades, the defeats, the stars, the best multipliers) goes through a small
  * `ProgressStore` (save.ts), which puts it into localStorage.
  *
  * Pure logic: no DOM, no Three.js. Transitions that do not apply in the
@@ -46,11 +52,13 @@
 
 import { levelCoins } from '../../core/logic/coins.ts';
 import { buyStep, upgradeEffects, type UpgradeId, type UpgradeSteps } from '../../core/logic/upgrades.ts';
-import { addDefeat, clearDefeats, type DefeatCounts } from './defeat-help.ts';
+import { REPLAY_DEFEATS_COUNT, addDefeat, clearDefeats, type DefeatCounts } from './defeat-help.ts';
+import { furthestLevel, pageOf } from './level-select.ts';
+import { paidMultiplier, type MultiplierCounts } from './paid-multiplier.ts';
 import type { ProgressStore } from './save.ts';
 import { addStars, type StarCounts } from './stars.ts';
 
-export type Phase = 'menu' | 'confirmReset' | 'start' | 'run' | 'finale' | 'stairs' | 'paused' | 'result' | 'shop';
+export type Phase = 'menu' | 'levels' | 'confirmReset' | 'start' | 'run' | 'finale' | 'stairs' | 'paused' | 'result' | 'shop';
 export type Outcome = 'victory' | 'defeat';
 
 /** GDD: the army starts with the size from the upgrades, at first 1 soldier. */
@@ -66,6 +74,10 @@ export interface GameFlow {
   readonly levelCount: number;
   /** Set by `jumpToLevel`: victories no longer lower the saved level. */
   jumped: boolean;
+  /** The level to continue with after a replay, null while the current level is none (#160). */
+  resumeLevel: number | null;
+  /** Page the level selection shows, 0-based. */
+  levelPage: number;
   /** Whether there is anything to continue or to reset. */
   hasProgress: boolean;
   /** Army size a level starts with, upgrades included; the caller sets it with every level it builds. */
@@ -78,6 +90,8 @@ export interface GameFlow {
   multiplier: number;
   /** All coins in hand, those won in this level included. */
   coins: number;
+  /** In a replay the multiplier that was already paid for, else 0; set by a victory. */
+  paidBefore: number;
   /** Coins won in this level; set by a victory, 0 after a defeat and while the level is open. */
   coinsWon: number;
   /** Steps bought per upgrade, as saved; read them with upgrades.ts. */
@@ -90,6 +104,8 @@ export interface GameFlow {
   stars: StarCounts;
   /** Stars won in this level; set by a victory, 0 after a defeat and while the level is open. */
   starsWon: number;
+  /** Best coin multiplier per level, this one included; read them with paid-multiplier.ts. */
+  multipliers: MultiplierCounts;
   /** Seconds the ended level has been settled on screen. */
   settled: number;
   /** Phase to return to from `paused`. */
@@ -116,18 +132,22 @@ export function createGameFlow(levelCount: number, store: ProgressStore, startAr
     level,
     levelCount,
     jumped: false,
+    resumeLevel: null,
+    levelPage: 0,
     hasProgress: next !== null || saved.coins > 0 || Object.keys(saved.upgrades).length > 0,
     startArmy,
     outcome: null,
     armyLeft: 0,
     multiplier: 0,
     coins: saved.coins,
+    paidBefore: 0,
     coinsWon: 0,
     upgrades: saved.upgrades,
     coinBonus: upgradeEffects(saved.upgrades).coinBonus,
     defeats: saved.defeats,
     stars: saved.stars,
     starsWon: 0,
+    multipliers: saved.multipliers,
     settled: 0,
     resumePhase: 'run',
     shopFrom: 'menu',
@@ -152,6 +172,7 @@ export function startLevel(flow: GameFlow): boolean {
   flow.outcome = null;
   flow.armyLeft = flow.startArmy;
   flow.multiplier = 0;
+  flow.paidBefore = 0;
   flow.coinsWon = 0;
   flow.starsWon = 0;
   flow.settled = 0;
@@ -170,7 +191,8 @@ export function enterFinale(flow: GameFlow): boolean {
  * until the screen has caught up (`updateFlow`). A victory pays its coins and
  * stars and saves them with the next level right away, so that a reload or leaving for
  * the menu during the last effects or on the stairs keeps them all. A defeat is counted
- * and saved right away, too.
+ * and saved right away, too. A replay is paid for what it has beyond the best
+ * multiplier so far, and saves no level.
  * `multiplier`: the step of the bonus stairs `armyLeft` is enough for, `stars`:
  * what the victory is worth (1 to 3); the mode knows both rules.
  */
@@ -181,16 +203,21 @@ export function endLevel(flow: GameFlow, outcome: Outcome, armyLeft: number, mul
   flow.multiplier = outcome === 'victory' ? multiplier : 0;
   flow.settled = 0;
   if (outcome === 'victory') {
-    flow.coinsWon = levelCoins(flow.level, flow.multiplier, flow.coinBonus);
+    const replay = flow.resumeLevel !== null;
+    const paid = paidMultiplier(flow.multipliers, flow.stars, flow.level);
+    flow.paidBefore = replay ? paid : 0;
+    flow.coinsWon = levelCoins(flow.level, Math.max(0, flow.multiplier - flow.paidBefore), flow.coinBonus);
+    flow.multipliers = { ...flow.multipliers, [flow.level]: Math.max(paid, flow.multiplier) };
     flow.coins += flow.coinsWon;
     flow.starsWon = stars;
     flow.stars = addStars(flow.stars, flow.level, stars);
     flow.defeats = clearDefeats(flow.defeats, flow.level);
     const next = flow.level + 1; // past the last level: all done (createGameFlow)
     const level = flow.jumped ? Math.max(next, flow.store.load().level ?? 0) : next;
-    flow.store.save({ level, coins: flow.coins, defeats: flow.defeats, stars: flow.stars });
+    const { coins, defeats, stars: best, multipliers } = flow;
+    flow.store.save({ ...(!replay && { level }), coins, defeats, stars: best, multipliers });
     flow.hasProgress = true;
-  } else {
+  } else if (flow.resumeLevel === null || REPLAY_DEFEATS_COUNT) {
     flow.defeats = addDefeat(flow.defeats, flow.level);
     flow.store.save({ defeats: flow.defeats });
   }
@@ -249,6 +276,51 @@ export function toMenu(flow: GameFlow): boolean {
   return true;
 }
 
+/** menu → levels, at the page of the current level. Only with progress: before that there is nothing to choose. */
+export function openLevels(flow: GameFlow): boolean {
+  if (flow.phase !== 'menu' || !flow.hasProgress) return false;
+  flow.levelPage = pageOf(flow.level);
+  flow.phase = 'levels';
+  return true;
+}
+
+/** levels → menu. */
+export function closeLevels(flow: GameFlow): boolean {
+  if (flow.phase !== 'levels') return false;
+  flow.phase = 'menu';
+  return true;
+}
+
+/** Turns the selection's page by `by`; false if there is none. */
+export function turnLevelPage(flow: GameFlow, by: number): boolean {
+  const page = flow.levelPage + by;
+  if (flow.phase !== 'levels' || page < 0 || page > pageOf(flow.levelCount - 1)) return false;
+  flow.levelPage = page;
+  return true;
+}
+
+/**
+ * levels → start: `level` has to be built and can then start. The current
+ * level and the furthest open one are played as usual, every other one as a
+ * replay. False for a locked level.
+ */
+export function chooseLevel(flow: GameFlow, level: number): boolean {
+  const furthest = furthestLevel(flow.level, flow.stars, flow.levelCount);
+  if (flow.phase !== 'levels' || level < 0 || level > furthest) return false;
+  const usual = level === flow.level || (level === furthest && !flow.stars[level]);
+  flow.resumeLevel = usual ? null : flow.level;
+  flow.level = level;
+  flow.phase = 'start';
+  return true;
+}
+
+/** result → levels after a replay: gives the level up, whatever its outcome. */
+export function backToLevels(flow: GameFlow): boolean {
+  if (flow.phase !== 'result' || flow.resumeLevel === null) return false;
+  leaveReplay(flow);
+  return true;
+}
+
 /** menu → confirmReset: ask before deleting the progress, if there is any. */
 export function askReset(flow: GameFlow): boolean {
   if (flow.phase !== 'menu' || !flow.hasProgress) return false;
@@ -263,7 +335,7 @@ export function cancelReset(flow: GameFlow): boolean {
   return true;
 }
 
-/** confirmReset → menu: deletes the whole saved progress, coins, upgrades, defeats and stars too, back to the first level. */
+/** confirmReset → menu: deletes the whole saved progress, coins, upgrades, defeats, stars and best multipliers too, back to the first level. */
 export function resetProgress(flow: GameFlow): boolean {
   if (flow.phase !== 'confirmReset') return false;
   flow.store.clear();
@@ -274,6 +346,7 @@ export function resetProgress(flow: GameFlow): boolean {
   flow.coinBonus = 0;
   flow.defeats = {};
   flow.stars = {};
+  flow.multipliers = {};
   flow.phase = 'menu';
   return true;
 }
@@ -287,14 +360,14 @@ export function openShop(flow: GameFlow): boolean {
 }
 
 /**
- * shop → menu if it was opened there, else → start, on to the same level as
- * without the shop. Either way the caller has to build the level (anew), or
+ * shop → menu if it was opened there, else on to the same place as without
+ * the shop (`nextLevel`). Either way the caller has to build the level (anew), or
  * what was bought would only count one level later.
  */
 export function closeShop(flow: GameFlow): boolean {
   if (flow.phase !== 'shop') return false;
   if (flow.shopFrom === 'menu') flow.phase = 'menu';
-  else leaveLevel(flow, 'start');
+  else goOn(flow);
   return true;
 }
 
@@ -329,10 +402,11 @@ export function gameDt(flow: GameFlow, rawDt: number, maxDt: number): number {
 /**
  * result → start: after a victory the next level (after the last one the
  * first again, until there are more levels), after a defeat the same one.
+ * After a won replay → levels.
  */
 export function nextLevel(flow: GameFlow): boolean {
   if (flow.phase !== 'result') return false;
-  leaveLevel(flow, 'start');
+  goOn(flow);
   return true;
 }
 
@@ -341,9 +415,27 @@ export function levelAfter(flow: Pick<GameFlow, 'outcome' | 'level' | 'levelCoun
   return flow.outcome === 'victory' ? (flow.level + 1) % flow.levelCount : flow.level;
 }
 
-function leaveLevel(flow: GameFlow, phase: 'start' | 'menu'): void {
-  flow.level = levelAfter(flow);
+function goOn(flow: GameFlow): void {
+  if (flow.resumeLevel !== null && flow.outcome === 'victory') leaveReplay(flow);
+  else leaveLevel(flow, 'start');
+}
+
+/** Back to the selection, at the page of the level just played: its stars are the news. */
+function leaveReplay(flow: GameFlow): void {
+  flow.levelPage = pageOf(flow.level);
+  leaveLevel(flow, 'levels');
+}
+
+/** `start` after a defeat repeats a replay; every other way ends it and returns to the level to continue with. */
+function leaveLevel(flow: GameFlow, phase: 'start' | 'menu' | 'levels'): void {
+  if (flow.resumeLevel === null) {
+    flow.level = levelAfter(flow);
+  } else if (phase !== 'start') {
+    flow.level = flow.resumeLevel;
+    flow.resumeLevel = null;
+  }
   flow.phase = phase;
+  flow.paidBefore = 0;
   flow.outcome = null;
   flow.multiplier = 0;
   flow.coinsWon = 0;

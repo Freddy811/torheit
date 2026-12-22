@@ -419,6 +419,18 @@ body {
   cursor: pointer;
 }
 
+/* The shop, after a lost replay (#160) with the levels beside it: then both shrink to fit. */
+.result-more {
+  display: flex;
+  justify-content: center;
+  gap: 3cqw;
+  width: 100%;
+}
+
+.result-shop[hidden] {
+  display: none;
+}
+
 .result-shop {
   opacity: 0.55;
   transition: opacity 0.2s;
@@ -534,6 +546,147 @@ body {
   }
 }
 
+/* Level selection (#160). Six rows of tiles and the buttons fill the frame,
+   so everything is measured in its width. */
+.level-select-layer {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  background: linear-gradient(rgb(12 20 44 / 88%), rgb(12 20 44 / 74%));
+  color: #fff;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  text-align: center;
+}
+
+.level-select-layer[hidden],
+.level-tile[hidden],
+.level-arrow[hidden] {
+  display: none;
+}
+
+.level-select {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 6cqw 4cqw 4cqw;
+}
+
+.level-select-title {
+  margin: 0;
+  font-size: 9cqw;
+  font-weight: 900;
+  line-height: 1.1;
+  color: #ffd23f;
+}
+
+.level-select-stars {
+  margin: 1cqw 0 4cqw;
+  color: #ffd23f;
+  font-size: 5cqw;
+  font-weight: 800;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2.4cqw;
+  width: 100%;
+}
+
+.level-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4cqw;
+  box-sizing: border-box;
+  height: 18.6cqw;
+  padding: 0;
+  border: 0.5cqw solid rgb(255 255 255 / 22%);
+  border-radius: 3cqw;
+  background: rgb(16 26 52 / 88%);
+  color: #fff;
+  font: 800 3.9cqw/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  cursor: pointer;
+}
+
+.level-tile-number {
+  font-size: 7cqw;
+  font-weight: 900;
+}
+
+.level-tile-below {
+  display: flex;
+  align-items: center;
+  height: 4.6cqw;
+}
+
+.level-tile .won {
+  color: #ffd23f;
+}
+
+.level-tile .missed {
+  color: rgb(255 255 255 / 28%);
+}
+
+.level-tile svg {
+  width: 4.6cqw;
+  height: 4.6cqw;
+  fill: currentcolor;
+}
+
+.level-tile[data-state='current'] {
+  border-color: #fff;
+  background: #2f6bff;
+}
+
+.level-tile[data-state='locked'] {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.level-tile:not([data-state='locked']):active {
+  transform: translateY(0.6cqw);
+}
+
+.level-select-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5cqw;
+  margin-top: auto;
+}
+
+.level-arrow {
+  box-sizing: border-box;
+  width: 13cqw;
+  height: 13cqw;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0 1cqw;
+  border: 0.6cqw solid #ffd23f;
+  border-radius: 50%;
+  background: rgb(16 26 52 / 88%);
+  color: #ffd23f;
+  font: 800 9cqw/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  cursor: pointer;
+}
+
+.level-arrow[aria-disabled='true'] {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.level-tile:focus-visible,
+.level-arrow:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
 /* Main menu and the question before a reset (#101). Sizes follow the frame
    width (cqw) as on the result screen; the level shows through behind it. */
 .main-menu {
@@ -606,7 +759,10 @@ body {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  height: 18cqw; /* shop button (#37), clear of the play button */
+  gap: 3cqw;
+  box-sizing: border-box;
+  height: 18cqw; /* levels (#160) and shop (#37), clear of the play button and together as wide */
+  padding: 0 4cqw;
 }
 
 .menu-play,

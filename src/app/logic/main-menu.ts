@@ -9,6 +9,8 @@ export interface MenuContent {
   play: string;
   /** Whether the shop is offered: only with progress, so the first start stays plain. */
   shop: boolean;
+  /** Whether the level selection (#160) is offered: only with progress, too. */
+  levels: boolean;
   /** All stars won of all there are, "★ 18 / 60" (#49); null without progress. */
   stars: string | null;
   /** Whether "Fortschritt zurücksetzen" is offered. */
@@ -23,6 +25,7 @@ export function menuContent(flow: Pick<GameFlow, 'phase' | 'level' | 'levelCount
   return {
     play: flow.hasProgress || flow.level > 0 ? `Weiter: Level ${flow.level + 1}` : 'Spielen',
     shop: flow.hasProgress,
+    levels: flow.hasProgress,
     stars: flow.hasProgress ? `★ ${totalStars(flow.stars, flow.levelCount)} / ${flow.levelCount * MAX_STARS}` : null,
     canReset: flow.hasProgress,
     confirming: flow.phase === 'confirmReset',

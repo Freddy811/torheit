@@ -4,6 +4,7 @@ import { tapButton } from './tap-button.ts';
 
 export interface MainMenuActions {
   play(): void;
+  levels(): void;
   shop(): void;
   askReset(): void;
   cancelReset(): void;
@@ -16,7 +17,8 @@ export interface MainMenuActions {
  * DOM is only touched when that changes.
  *
  * An empty slot keeps room for the choice of mode (#90), so adding it later
- * does not move the rest. The shop button (#37) keeps its place while hidden.
+ * does not move the rest. The buttons for the levels (#160) and the shop (#37)
+ * keep their place while hidden.
  */
 export class MainMenu {
   private readonly el = div('main-menu');
@@ -24,6 +26,7 @@ export class MainMenu {
   private readonly dialog = div('menu-dialog');
   private readonly stars = div('menu-stars');
   private readonly playButton: HTMLButtonElement;
+  private readonly levelsButton: HTMLButtonElement;
   private readonly shopButton: HTMLButtonElement;
   private readonly resetButton: HTMLButtonElement;
   private readonly cancelButton: HTMLButtonElement;
@@ -34,9 +37,10 @@ export class MainMenu {
     title.className = 'menu-title';
     title.textContent = 'Torheit';
     this.playButton = tapButton('menu-play', '', actions.play);
+    this.levelsButton = tapButton('menu-shop-button', 'Level', actions.levels);
     this.shopButton = tapButton('menu-shop-button', 'Shop', actions.shop);
     const shop = div('menu-slot menu-shop');
-    shop.append(this.shopButton);
+    shop.append(this.levelsButton, this.shopButton);
     this.resetButton = tapButton('menu-reset', 'Fortschritt zurücksetzen', actions.askReset);
     const footer = div('menu-footer');
     footer.append(this.resetButton);
@@ -84,6 +88,7 @@ export class MainMenu {
     this.dialog.hidden = !content.confirming;
     this.playButton.textContent = content.play;
     this.stars.textContent = content.stars ?? '';
+    this.levelsButton.hidden = !content.levels;
     this.shopButton.hidden = !content.shop;
     this.resetButton.hidden = !content.canReset;
     if (content.confirming) this.cancelButton.focus(); // Enter takes the harmless answer

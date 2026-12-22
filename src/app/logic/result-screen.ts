@@ -7,7 +7,8 @@ import type { GameFlow, Outcome } from './game-flow.ts';
  *
  * Victory: level number, the stars (#49), the army left, the coins won and
  * "Weiter". Defeat: the level and "Nochmal", no stars. Both have a button to the
- * shop (#37).
+ * shop (#37). A replay (#160) leads back to the level selection and says why it
+ * pays less or nothing.
  *
  * Tone (GDD "Entscheidungen"): a fair game meant seriously, with a wink. The
  * wink lives in one short line under the numbers.
@@ -37,15 +38,18 @@ export interface ResultContent {
   /** The wink: one short line. After a defeat that brings help it says so instead (#40). */
   quip: string;
   /** Label of the continue button. */
-  action: 'Weiter' | 'Nochmal';
+  action: 'Weiter' | 'Nochmal' | 'Zur Auswahl';
+  /** Whether there is a second way to the level selection: after a defeat in a replay. */
+  levels: boolean;
 }
 
 /** The result screen's content, or null when the flow is not in the result phase. */
 export function resultContent(
-  flow: Pick<GameFlow, 'phase' | 'outcome' | 'level' | 'armyLeft' | 'multiplier' | 'coins' | 'coinsWon' | 'starsWon' | 'defeats'>,
+  flow: Pick<GameFlow, 'phase' | 'outcome' | 'level' | 'resumeLevel' | 'armyLeft' | 'multiplier' | 'paidBefore' | 'coins' | 'coinsWon' | 'starsWon' | 'defeats'>,
 ): ResultContent | null {
   if (flow.phase !== 'result' || flow.outcome === null) return null;
   const level = `Level ${flow.level + 1}`;
+  const replay = flow.resumeLevel !== null;
   if (flow.outcome === 'victory') {
     return {
       outcome: 'victory',
@@ -55,9 +59,10 @@ export function resultContent(
       army: formatCount(flow.armyLeft),
       armyLabel: flow.armyLeft === 1 ? 'Soldat übrig' : 'Soldaten übrig',
       coins: `+${formatCount(flow.coinsWon)}`,
-      coinsLine: `Treppe ×${flow.multiplier} · Gesamt ${formatCount(flow.coins)}`,
+      coinsLine: coinsLine(flow),
       quip: victoryQuip(flow.armyLeft),
-      action: 'Weiter',
+      action: replay ? 'Zur Auswahl' : 'Weiter',
+      levels: false,
     };
   }
   const cut = hordeCut(flow.defeats, flow.level);
@@ -72,7 +77,16 @@ export function resultContent(
     coinsLine: '',
     quip: cut > 0 ? helpLine(cut) : defeatQuip(flow.level),
     action: 'Nochmal',
+    levels: replay,
   };
+}
+
+/** Where the coins come from. A replay pays only for steps not reached before in this level (#160). */
+function coinsLine({ multiplier, paidBefore, coins }: Pick<GameFlow, 'multiplier' | 'paidBefore' | 'coins'>): string {
+  const total = `Gesamt ${formatCount(coins)}`;
+  if (paidBefore === 0) return `Treppe ×${multiplier} · ${total}`;
+  if (multiplier > paidBefore) return `Treppe ×${multiplier} statt ×${paidBefore} · ${total}`;
+  return `Treppe ×${multiplier} · bis ×${paidBefore} schon ausgezahlt`;
 }
 
 /** The line under a victory, by how much of the army made it. */

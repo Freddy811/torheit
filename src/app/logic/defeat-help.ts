@@ -23,6 +23,12 @@ export interface DefeatHelpRules {
 
 export const DEFEAT_HELP: DefeatHelpRules = { from: 3, perDefeat: 5, max: 20 };
 
+/**
+ * Whether defeats count while replaying a level already won (#160). They do
+ * not: nobody is stuck there, and losing on purpose would make 3 stars easier.
+ */
+export const REPLAY_DEFEATS_COUNT: boolean = false;
+
 /** Defeats per level (0-based index as key) since its last victory; a level that is missing has none. */
 export type DefeatCounts = Readonly<Record<string, number>>;
 
