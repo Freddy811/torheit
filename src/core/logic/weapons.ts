@@ -89,7 +89,7 @@ const PLAIN = { pellets: 1, spreadFrom: Infinity, blastRadius: 0, pierce: 1 } as
  */
 export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = {
   pistol: { id: 'pistol', name: 'Pistole', label: 'PISTOLE', damage: 1, fireRate: 1, range: 30, ...PLAIN },
-  mp: { id: 'mp', name: 'Maschinenpistole', label: 'MP', damage: 1, fireRate: 3, range: 30, ...PLAIN },
+  mp: { id: 'mp', name: 'MP', label: 'MP', damage: 1, fireRate: 3, range: 30, ...PLAIN },
   machineGun: { id: 'machineGun', name: 'Maschinengewehr', label: 'MG', damage: 2, fireRate: 3, range: 30, ...PLAIN },
   shotgun: {
     id: 'shotgun',
@@ -241,8 +241,17 @@ export function raiseStage(armament: Armament): number {
   return armament.stage;
 }
 
+/** The weapon in hand, as far as it can be seen. */
+export type CarriedWeapon = Pick<Armament, 'weapon' | 'stage'>;
+
+/** "MG", from the second stage on with its number: "MG 2". */
+export function carriedLabel({ weapon, stage }: CarriedWeapon): string {
+  const { label } = WEAPONS[weapon];
+  return stage > 1 ? `${label} ${stage}` : label;
+}
+
 /** The stage at which the army would carry `weapon` behind its gate. */
-export function stageBehindGate({ weapon: own, stage }: Pick<Armament, 'weapon' | 'stage'>, weapon: WeaponId): number {
+export function stageBehindGate({ weapon: own, stage }: CarriedWeapon, weapon: WeaponId): number {
   return weapon === own ? Math.min(MAX_STAGE, stage + 1) : 1;
 }
 

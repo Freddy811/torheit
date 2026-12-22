@@ -61,7 +61,7 @@ export const BOOSTS_LEVEL = loadLevel({
     {
       length: 60,
       gates: { at: 14, left: { op: 'mul', value: 2 }, right: { op: 'add', value: 150 } },
-      crates: [{ at: 40, hp: 200, content: { kind: 'weapon', weapon: 'machineGun' } }],
+      crates: [{ at: 40, hp: 200, content: { kind: 'weapon' } }],
     },
   ],
   finale: { boss: { hp: 4000, strikeInterval: 2, strike: { kind: 'fraction', fraction: 0.1 } } },

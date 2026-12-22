@@ -138,6 +138,12 @@ const RECIPES = {
     const tone = glide(260, 60, 0.03);
     return (t) => low(hiss()) * 1.4 * (decay(t, 0.05) + 0.35 * decay(t - 0.018, 0.07)) + 0.9 * sine(tone(t)) * decay(t, 0.06);
   }),
+  mp: recipe(0.06, () => {
+    const hiss = noise(23);
+    const band = bandpass(2400, 1.2);
+    const tone = glide(620, 200, 0.01);
+    return (t) => band(hiss()) * 1.5 * decay(t, 0.009) + 0.7 * sine(tone(t)) * decay(t, 0.013);
+  }),
   machineGun: recipe(0.07, () => {
     const hiss = noise(13);
     const band = bandpass(1700, 1.2);

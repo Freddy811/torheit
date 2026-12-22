@@ -15,7 +15,7 @@
  *   name: 'Level 1',                 // optional, shown in error messages
  *   startArmy: 1,                    // soldiers at the start, integer ≥ 1
  *   width: 7,                        // optional, track width, default 7
- *   sections: [                      // 3 to 6 sections, one after another
+ *   sections: [                      // 3 to 7 sections, one after another
  *     {
  *       length: 60,                  // optional, default 60
  *       gates: {                     // the section's gate pair (required)
@@ -33,7 +33,7 @@
  *         // amplitude: 1.75, x: 0,  // optional, way to each side of x; default from edge to edge
  *       },
  *       crates: [                    // optional; 0 ≤ at < length
- *         { at: 45, x: 0, hp: 30, content: { kind: 'weapon', weapon: 'machineGun' } }, // any of WEAPON_IDS
+ *         { at: 45, x: 0, hp: 30, content: { kind: 'weapon' } }, // the army's weapon rises one stage
  *         { at: 50, hp: 200, width: 1.6, content: { kind: 'soldiers', amount: 10 } },
  *         { at: 55, hp: 90, content: { kind: 'vehicle', vehicle: 'tank' } }, // or 'helicopter'; at most 2 of each per level
  *         { at: 58, hp: 60, content: { kind: 'boost', boost: 'fireRate' } }, // or 'damage', 'range'; at most 2 of each per level
@@ -100,7 +100,7 @@ import { MAX_PER_KIND, VEHICLE_KINDS, isVehicleKind } from '../../../core/logic/
 import { BOOST_KINDS, WEAPON_IDS, isBoostKind, isWeaponId } from '../../../core/logic/weapons.ts';
 
 export const MIN_SECTIONS = 3;
-export const MAX_SECTIONS = 6;
+export const MAX_SECTIONS = 7;
 export const DEFAULT_TRACK_WIDTH = 7;
 export const DEFAULT_SECTION_LENGTH = 60;
 export const DEFAULT_FINALE_LENGTH = 20;
@@ -390,7 +390,7 @@ export function validateLevel(data: unknown): string[] {
   function validateContent(path: string, c: unknown): void {
     if (!isObj(c)) return void fail(path, 'a crate content', c);
     if (c.kind === 'weapon') {
-      if (!isWeaponId(c.weapon)) fail(`${path}.weapon`, `one of ${WEAPON_IDS.join(', ')}`, c.weapon);
+      if (c.weapon !== undefined) fail(`${path}.weapon`, 'left out (the crate raises the weapon the army has)', c.weapon);
     } else if (c.kind === 'soldiers') {
       integer(`${path}.amount`, c.amount, 1);
     } else if (c.kind === 'vehicle') {

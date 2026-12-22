@@ -24,7 +24,7 @@ export type ShopRowState = 'affordable' | 'tooExpensive' | 'max';
 export interface ShopRow {
   readonly id: UpgradeId;
   readonly name: string;
-  /** "Stufe 3 von 20". */
+  /** "Stufe 3 von 20", or "Einmalig" for an upgrade with a single step. */
   readonly step: string;
   /** What the bought steps do: "+10 %"; without the unit if `next` names it ("+2" and "+3 Soldaten"). */
   readonly now: string;
@@ -79,9 +79,9 @@ const TEXTS: Readonly<Record<UpgradeId, ShopText>> = {
     note: 'Jeder Sieg bringt mehr Münzen.',
     effect: (steps) => `+${upgradeEffects(steps).coinBonus} %`,
   },
-  startWeapon: {
-    name: 'Startwaffe',
-    note: 'Nur bessere Waffen aus Kisten ersetzen sie. Andere bringen Feuerrate.',
+  mp: {
+    name: 'Aufrüstung',
+    note: 'Schießt dreimal so schnell. Gilt bis zum ersten Waffentor.',
     effect: (steps) => WEAPONS[upgradeEffects(steps).startWeapon].name,
   },
 };
@@ -107,7 +107,7 @@ function shopRow(coins: number, steps: UpgradeSteps, id: UpgradeId): ShopRow {
   return {
     id,
     name,
-    step: `Stufe ${step} von ${UPGRADES[id].maxStep}`,
+    step: UPGRADES[id].maxStep === 1 ? 'Einmalig' : `Stufe ${step} von ${UPGRADES[id].maxStep}`,
     now: effect(steps, price !== null),
     next: price === null ? null : effect({ ...steps, [id]: step + 1 }),
     note,

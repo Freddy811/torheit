@@ -14,7 +14,8 @@ import { RUN_SPEED } from './runner-config.ts';
 
 export { RUN_SPEED };
 
-export const MG = { kind: 'weapon', weapon: 'machineGun' } as const;
+/** The army's weapon, one stage up. */
+export const STAGE_UP = { kind: 'weapon' } as const;
 export const soldiers = (amount: number) => ({ kind: 'soldiers', amount }) as const;
 export const add = (value: number) => ({ op: 'add', value }) as const;
 export const sub = (value: number) => ({ op: 'sub', value }) as const;

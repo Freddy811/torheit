@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { bounceLoss, type Crate, type CrateContent, type CrateState } from '../logic/crates.ts';
-import { CRATE_BOOSTS, WEAPONS, type BoostKind } from '../logic/weapons.ts';
+import { CRATE_BOOSTS, STARTING_WEAPON, isWeaponId, type BoostKind, type CarriedWeapon } from '../logic/weapons.ts';
 import { ImpactDelay } from './impact-delay.ts';
 import { colored, merge } from './instances.ts';
 import type { NumberLabels } from './number-label.ts';
@@ -96,17 +96,17 @@ function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, cap
   return mesh;
 }
 
-/** What floats above a crate with this content, null for soldiers. */
-function modelOf(content: CrateContent): IconId | null {
+/** What floats above a crate with this content, null for soldiers. A weapon crate always shows the weapon the army has (#164). */
+function modelOf(content: CrateContent, carried: CarriedWeapon): IconId | null {
   if (content.kind === 'soldiers') return null;
   if (content.kind === 'boost') return content.boost;
-  return content.kind === 'weapon' ? content.weapon : content.vehicle;
+  return content.kind === 'weapon' ? carried.weapon : content.vehicle;
 }
 
 /** What the front of a crate says below the symbol. */
 function frontText(content: Exclude<CrateContent, { kind: 'soldiers' }>): string {
   if (content.kind === 'boost') return `+${CRATE_BOOSTS[content.boost]} %`;
-  return content.kind === 'weapon' ? WEAPONS[content.weapon].label : VEHICLE_LABELS[content.vehicle];
+  return content.kind === 'weapon' ? 'STUFE +1' : VEHICLE_LABELS[content.vehicle];
 }
 
 export class CratesView {
@@ -114,7 +114,7 @@ export class CratesView {
 
   private readonly bodies: THREE.InstancedMesh;
   private readonly painted: THREE.InstancedMesh;
-  /** Only the weapons and vehicles that are in crates of this level. */
+  /** Only those that crates of this level can show. A weapon that is not shown costs no draw call. */
   private readonly models: { readonly id: IconId; readonly mesh: THREE.InstancedMesh; shown: number }[] = [];
   private readonly soldiers: THREE.InstancedMesh;
   private readonly splinters: THREE.InstancedMesh;
@@ -149,6 +149,8 @@ export class CratesView {
   constructor(
     private readonly crates: readonly Crate[],
     private readonly labels: NumberLabels,
+    /** What the army is seen with now. */
+    private readonly carried: CarriedWeapon = { weapon: STARTING_WEAPON, stage: 1 },
   ) {
     const n = crates.length;
     this.shown = new Uint8Array(n);
@@ -161,7 +163,7 @@ export class CratesView {
     this.bodies = instanced(createCrateGeometry(WOOD, WOOD_DARK, true), material, n);
     this.painted = instanced(createCrateGeometry(PAINTED, PAINTED_DARK, false), material, crates.filter((c) => c.content.kind === 'boost').length);
     for (const id of Object.keys(ICONS) as IconId[]) {
-      const n = crates.filter((c) => modelOf(c.content) === id).length;
+      const n = crates.filter(({ content }) => (content.kind === 'weapon' ? isWeaponId(id) : modelOf(content, carried) === id)).length;
       if (n === 0) continue;
       const geometry = id === 'tank' || id === 'helicopter' ? createVehicleIcon(id) : createIconModel(id);
       this.models.push({ id, mesh: instanced(geometry, material, n), shown: 0 });
@@ -264,7 +266,7 @@ export class CratesView {
         this.dummy.rotation.set(0, time * 1.6 + i + pickup * 8, 0);
         this.dummy.scale.setScalar(size);
         this.dummy.updateMatrix();
-        const model = modelOf(crate.content);
+        const model = modelOf(crate.content, this.carried);
         if (model) {
           for (const g of this.models) if (g.id === model) g.mesh.setMatrixAt(g.shown++, this.dummy.matrix);
         } else this.soldiers.setMatrixAt(soldiers++, this.dummy.matrix);
@@ -282,7 +284,7 @@ export class CratesView {
         if (content.kind === 'soldiers') {
           this.labels.add(`+${content.amount}`, crate.x, w * 0.5, z + w / 2 + 0.3, w * 0.36);
         } else {
-          this.labels.add(ICONS[modelOf(content)!], crate.x, w * 0.62, z + w / 2 + 0.3, w * 0.5, 0, w);
+          this.labels.add(ICONS[modelOf(content, this.carried)!], crate.x, w * 0.62, z + w / 2 + 0.3, w * 0.5, 0, w);
           this.labels.add(frontText(content), crate.x, w * 0.24, z + w / 2 + 0.3, w * (content.kind === 'boost' ? 0.36 : 0.3), 0, w);
         }
       }

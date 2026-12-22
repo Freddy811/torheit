@@ -54,9 +54,10 @@ export interface GateChoice {
  * - `shoot`: the same with a shooting gate; the army has the machine gun
  * - `red`: both gates cost soldiers
  * - `catch`, `dodge`: a gliding gate (`GLIDE_BLOCKS`)
+ * - `arms`: a choice between two weapons (`ArmsGate`)
  * - `weapon`: the weapon gate before the boss (`WEAPON_GATE_BLOCKS`)
  */
-export type GateRole = 'opening' | 'growth' | 'shoot' | 'red' | 'catch' | 'dodge' | 'weapon';
+export type GateRole = 'opening' | 'growth' | 'shoot' | 'red' | 'catch' | 'dodge' | 'arms' | 'weapon';
 
 export interface GateBlock {
   readonly name: string;
@@ -320,8 +321,47 @@ export function obstaclesFor(number: number): readonly ObstacleBlock[] {
   return fresh.length > 0 ? fresh : OBSTACLE_BLOCKS.filter((b) => b.from < number);
 }
 
-/** The weapons generated levels hand out: in the weapon crate, and at the weapon gate before the boss. */
-export const CRATE_WEAPON: WeaponId = 'machineGun';
+/** A gate with a weapon on each side (#164). What follows is made for one of them, so the player has to look at it. */
+export interface ArmsGate {
+  /** The sections it may open, counted from 0. */
+  readonly from: number;
+  readonly to: number;
+  /** The weapon of the planned route. */
+  readonly good: WeaponId;
+  readonly bad: WeaponId;
+}
+
+/** The weapons a generated level hands out. */
+export interface Arms {
+  readonly gates: readonly ArmsGate[];
+  /** Weapon crates, each somewhere behind the first of these gates. */
+  readonly crates: number;
+  /**
+   * The other weapon wins the rest of the planned route as well, with at most
+   * this share of the soldiers. Null: it may cost the level.
+   */
+  readonly forgiven: number | null;
+}
+
+/**
+ * Levels 7 to 10 bring the choice between shotgun and machine gun and forgive
+ * the wrong one, levels 11 to 14 add a weapon crate, and from 15 on there is a
+ * second choice between rocket launcher and laser. From 21 on the second weapon
+ * gate is one of the `Features`. Each weapon takes its turn as the right one.
+ */
+export function armsFor(number: number): Arms {
+  const early: ArmsGate =
+    number % 2 ? { from: 1, to: 2, good: 'machineGun', bad: 'shotgun' } : { from: 1, to: 2, good: 'shotgun', bad: 'machineGun' };
+  const late: ArmsGate =
+    number % 4 < 2 ? { from: 3, to: 5, good: 'laser', bad: 'rocket' } : { from: 3, to: 5, good: 'rocket', bad: 'laser' };
+  return {
+    gates: number >= 15 && number <= 20 ? [early, late] : [early],
+    crates: number >= 11 ? 1 : 0,
+    forgiven: number <= 10 ? 0.85 : null,
+  };
+}
+
+/** The weapon at the weapon gate before the boss. */
 export const LAST_GATE_WEAPON: WeaponId = 'rocket';
 
 /** What a level from 21 on has on top of the others (#146). */

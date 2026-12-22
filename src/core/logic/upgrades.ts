@@ -11,25 +11,23 @@
  * Pure logic: no DOM, no Three.js.
  */
 
-import { STARTING_WEAPON, WEAPON_IDS, type WeaponBoost, type WeaponId } from './weapons.ts';
+import { STARTING_WEAPON, type WeaponBoost, type WeaponId } from './weapons.ts';
 
-export type UpgradeId = 'startArmy' | 'fireRate' | 'damage' | 'coinBonus' | 'startWeapon';
+export type UpgradeId = 'startArmy' | 'fireRate' | 'damage' | 'coinBonus' | 'mp';
 
 /** Steps bought per upgrade; an upgrade that is missing has not been bought. */
 export type UpgradeSteps = Readonly<Record<string, number>>;
 
 export interface Upgrade {
-  /** Coins for the first step; every further one costs `priceGrowth` times as much. */
+  /** Coins for the first step; every further one costs `PRICE_GROWTH` times as much. */
   readonly basePrice: number;
-  /** Default `PRICE_GROWTH`. */
-  readonly priceGrowth?: number;
   readonly maxStep: number;
-  /** What one step adds: soldiers, percent, or places in the weapon table. */
+  /** What one step adds: soldiers or percent. */
   readonly perStep: number;
 }
 
 /** All upgrades, in the order of the GDD table. */
-export const UPGRADE_IDS: readonly UpgradeId[] = ['startArmy', 'fireRate', 'damage', 'coinBonus', 'startWeapon'];
+export const UPGRADE_IDS: readonly UpgradeId[] = ['startArmy', 'fireRate', 'damage', 'coinBonus', 'mp'];
 
 /**
  * One soldier or 5 % fire rate more let clearly more gate routes win, damage
@@ -41,8 +39,8 @@ export const UPGRADES: Readonly<Record<UpgradeId, Upgrade>> = {
   // A share of the weapon's own damage: +1 would double the pistol and do next to nothing for the rocket launcher.
   damage: { basePrice: 300, maxStep: 10, perStep: 10 },
   coinBonus: { basePrice: 300, maxStep: 10, perStep: 10 },
-  // Every weapon wins far more than the one before (#154), so the price doubles.
-  startWeapon: { basePrice: 2000, priceGrowth: 2, maxStep: WEAPON_IDS.length - 1, perStep: 1 },
+  // Bought once: the submachine gun instead of the pistol (#164). It helps most in levels 4 to 6, later until the first weapon gate.
+  mp: { basePrice: 2000, maxStep: 1, perStep: 1 },
 };
 
 export const PRICE_GROWTH = 1.3;
@@ -58,10 +56,10 @@ export function upgradeStep(steps: UpgradeSteps, id: UpgradeId): number {
 
 /** Coins for the next step of `id`, or null if it is at its maximum. */
 export function upgradePrice(steps: UpgradeSteps, id: UpgradeId): number | null {
-  const { basePrice, priceGrowth = PRICE_GROWTH, maxStep } = UPGRADES[id];
+  const { basePrice, maxStep } = UPGRADES[id];
   const step = upgradeStep(steps, id);
   if (step >= maxStep) return null;
-  return Math.round((basePrice * priceGrowth ** step) / PRICE_UNIT) * PRICE_UNIT;
+  return Math.round((basePrice * PRICE_GROWTH ** step) / PRICE_UNIT) * PRICE_UNIT;
 }
 
 /** True if there is a next step of `id` and `coins` are enough for it. */
@@ -75,6 +73,24 @@ export function buyStep(coins: number, steps: UpgradeSteps, id: UpgradeId): { co
   const price = upgradePrice(steps, id);
   if (price === null || coins < price) return null;
   return { coins: coins - price, upgrades: { ...steps, [id]: upgradeStep(steps, id) + 1 } };
+}
+
+/** What the start weapons cost that the shop sold before #164: shotgun, machine gun, rocket launcher, laser, one after the other. */
+const OLD_START_WEAPON_PRICES = [2000, 4000, 8000, 16000];
+
+/**
+ * Coins and steps of a save from before #164: whoever bought a start weapon
+ * gets the submachine gun for it and the rest of what they paid back. Nothing
+ * of the old upgrade is left in the result, so it is never paid twice.
+ */
+export function exchangeStartWeapon(coins: number, steps: UpgradeSteps): { coins: number; upgrades: UpgradeSteps } {
+  if (!Object.hasOwn(steps, 'startWeapon')) return { coins, upgrades: steps };
+  const { startWeapon = 0, ...rest } = steps;
+  const paid = OLD_START_WEAPON_PRICES.slice(0, Math.max(0, startWeapon)).reduce((sum, price) => sum + price, 0);
+  if (paid === 0) return { coins, upgrades: rest };
+  // An old page still open can sell a start weapon to someone who has the submachine gun already.
+  const price = upgradeStep(rest, 'mp') > 0 ? 0 : UPGRADES.mp.basePrice;
+  return { coins: coins + Math.max(0, paid - price), upgrades: { ...rest, mp: 1 } };
 }
 
 /** What all bought steps together do. */
@@ -92,7 +108,7 @@ export function upgradeEffects(steps: UpgradeSteps): UpgradeEffects {
   const total = (id: UpgradeId): number => upgradeStep(steps, id) * UPGRADES[id].perStep;
   return {
     extraSoldiers: total('startArmy'),
-    startWeapon: WEAPON_IDS[total('startWeapon')] ?? STARTING_WEAPON,
+    startWeapon: total('mp') > 0 ? 'mp' : STARTING_WEAPON,
     boost: { damage: total('damage'), fireRate: total('fireRate'), range: 0 },
     coinBonus: total('coinBonus'),
   };

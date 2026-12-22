@@ -10,7 +10,7 @@ import {
   type ShootingGateState,
 } from '../logic/gate-pairs.ts';
 import { gateLabel, isGoodGate, type Gate, type ShootingGate } from '../logic/gates.ts';
-import { WEAPONS, type WeaponId } from '../logic/weapons.ts';
+import { STARTING_WEAPON, carriedLabel, stageBehindGate, type CarriedWeapon } from '../logic/weapons.ts';
 import { ImpactDelay } from './impact-delay.ts';
 import { CROSSHAIR, GLIDE_ARROWS, GLIDE_CROSSHAIR, type NumberLabels } from './number-label.ts';
 import { WEAPON_ICONS } from './weapon-icons.ts';
@@ -77,6 +77,8 @@ interface Passed {
   readonly side: GatePlace;
   /** The gate as it was applied. */
   readonly gate: Gate;
+  /** The stage a weapon gate gave. */
+  readonly stage: number | undefined;
   readonly time: number;
 }
 
@@ -97,7 +99,8 @@ interface ShownShooting {
  * panels in white frames, with the gate's value as a big number label.
  * A passed pair sinks into the bridge while the chosen gate's number pops up.
  *
- * A weapon gate is violet and shows its weapon as a symbol above its name ("SCHROT").
+ * A weapon gate is violet and shows its weapon as a symbol above its name ("SCHROT"),
+ * the army's own weapon with the stage it would get ("MG 2", #164).
  *
  * A shooting gate has a crosshair above it and posts with yellow and black
  * stripes (#129). It counts up as the shots land (`hit`, see `ImpactDelay`)
@@ -131,12 +134,13 @@ export class GatesView {
     if (s.jump <= HIT_AGAIN) s.jump = 1;
   };
 
-  /** `shooting`: the live shooting gates of the pairs (`GateRunState.shooting`). */
+  /** `shooting`: the live shooting gates of the pairs (`GateRunState.shooting`). `carried`: what the army is seen with now. */
   constructor(
     private readonly pairs: readonly GateRow[],
     private readonly shooting: readonly ShootingGateState[],
     private readonly trackWidth: number,
     private readonly labels: NumberLabels,
+    private readonly carried: CarriedWeapon = { weapon: STARTING_WEAPON, stage: 1 },
   ) {
     const capacity = Math.max(1, pairs.length);
     this.shown = shooting.map(({ gate }) => ({ gate, glow: 0, jump: 0, chars: longestLabel(gate) }));
@@ -178,7 +182,7 @@ export class GatesView {
   /** Feed the events of `updateGatePairs` so passed pairs react. */
   handle(events: readonly GateEvent[], time: number): void {
     for (const e of events) {
-      if (e.type === 'gate') this.passed.set(e.pairIndex, { side: e.side, gate: e.gate, time });
+      if (e.type === 'gate') this.passed.set(e.pairIndex, { side: e.side, gate: e.gate, stage: e.stage, time });
     }
   }
 
@@ -283,7 +287,10 @@ export class GatesView {
 
     const jump = 1 + (shot?.jump ?? 0) * HIT_JUMP;
     const chosen = this.passed.get(i)?.side === side;
-    this.label(gate, chosen, cx, z, k, sy, jump, shot?.chars, w * LABEL_SHARE);
+    if (gate.op === 'weapon') {
+      const stage = this.passed.get(i)?.stage;
+      if (chosen || !this.passed.has(i)) this.weaponLabel({ weapon: gate.weapon, stage: stage ?? stageBehindGate(this.carried, gate.weapon) }, chosen, cx, z, k, sy, w * LABEL_SHARE);
+    } else this.label(gate, chosen, cx, z, k, sy, jump, shot?.chars, w * LABEL_SHARE);
     // Sinks with the gate, but makes way at once for the number that pops up.
     if (chosen) return;
     if (shot) {
@@ -318,10 +325,6 @@ export class GatesView {
   }
 
   private label(gate: Gate, chosen: boolean, x: number, z: number, k: number, sy: number, jump: number, chars = 0, maxWidth: number): void {
-    if (gate.op === 'weapon') {
-      this.weaponLabel(gate.weapon, chosen, x, z, k, sy, maxWidth);
-      return;
-    }
     if (chosen) {
       // The chosen value pops up and grows while the gate sinks.
       const size = (1 + k * 0.6) * jump;
@@ -333,12 +336,12 @@ export class GatesView {
   }
 
   /** Symbol and name of a weapon gate. Chosen, both rise while the gate sinks; they stay as wide as the gate, or they would run off the screen. */
-  private weaponLabel(weapon: WeaponId, chosen: boolean, x: number, z: number, k: number, sy: number, maxWidth: number): void {
+  private weaponLabel(offer: CarriedWeapon, chosen: boolean, x: number, z: number, k: number, sy: number, maxWidth: number): void {
     if (!chosen && sy <= 0.35) return;
     const size = chosen ? 1 : sy;
     const rise = chosen ? k * 2.2 : 0;
-    this.labels.add(WEAPON_ICONS[weapon], x, ICON_Y * size + rise, z, ICON_HEIGHT * size, 0, maxWidth * size, LABEL_FRONT);
-    this.labels.add(WEAPONS[weapon].label, x, NAME_Y * size + rise, z, NAME_HEIGHT * size, 0, maxWidth * size, LABEL_FRONT);
+    this.labels.add(WEAPON_ICONS[offer.weapon], x, ICON_Y * size + rise, z, ICON_HEIGHT * size, 0, maxWidth * size, LABEL_FRONT);
+    this.labels.add(carriedLabel(offer), x, NAME_Y * size + rise, z, NAME_HEIGHT * size, 0, maxWidth * size, LABEL_FRONT);
   }
 
   private post(x: number, z: number, h: number, w: number, striped: boolean): void {

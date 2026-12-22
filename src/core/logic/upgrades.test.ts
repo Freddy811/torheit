@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { UPGRADES, UPGRADE_IDS, buyStep, canBuy, upgradeEffects, upgradePrice, upgradeStep } from './upgrades.ts';
+import { UPGRADES, UPGRADE_IDS, buyStep, canBuy, exchangeStartWeapon, upgradeEffects, upgradePrice, upgradeStep } from './upgrades.ts';
 import { NO_BOOST, STARTING_WEAPON } from './weapons.ts';
 
 describe('the upgrade table', () => {
@@ -9,7 +9,7 @@ describe('the upgrade table', () => {
       ['fireRate', 20],
       ['damage', 10],
       ['coinBonus', 10],
-      ['startWeapon', 4],
+      ['mp', 1],
     ]);
   });
 
@@ -22,10 +22,6 @@ describe('upgradePrice', () => {
   it('grows by 30 % per step, rounded to 10', () => {
     expect([0, 1, 2, 3, 4].map((n) => upgradePrice({ startArmy: n }, 'startArmy'))).toEqual([1000, 1300, 1690, 2200, 2860]);
     expect([0, 1, 2, 3, 4].map((n) => upgradePrice({ damage: n }, 'damage'))).toEqual([300, 390, 510, 660, 860]);
-  });
-
-  it('doubles per step for the start weapon (#154)', () => {
-    expect([0, 1, 2, 3].map((n) => upgradePrice({ startWeapon: n }, 'startWeapon'))).toEqual([2000, 4000, 8000, 16000]);
   });
 
   it('is null at the maximum', () => {
@@ -50,9 +46,9 @@ describe('buyStep', () => {
   });
 
   it('stops at the maximum', () => {
-    expect(canBuy(1e9, { startWeapon: 4 }, 'startWeapon')).toBe(false);
-    expect(buyStep(1e9, { startWeapon: 4 }, 'startWeapon')).toBeNull();
-    expect(buyStep(1e9, { startWeapon: 99 }, 'startWeapon')).toBeNull();
+    expect(canBuy(1e9, { mp: 1 }, 'mp')).toBe(false);
+    expect(buyStep(1e9, { mp: 1 }, 'mp')).toBeNull();
+    expect(buyStep(1e9, { mp: 99 }, 'mp')).toBeNull();
   });
 
   it('leaves the given steps alone and keeps unknown ids', () => {
@@ -68,20 +64,42 @@ describe('upgradeEffects', () => {
   });
 
   it('adds up the steps', () => {
-    expect(upgradeEffects({ startArmy: 3, fireRate: 2, damage: 4, coinBonus: 5, startWeapon: 1 })).toEqual({
+    expect(upgradeEffects({ startArmy: 3, fireRate: 2, damage: 4, coinBonus: 5, mp: 1 })).toEqual({
       extraSoldiers: 3,
-      startWeapon: 'shotgun',
+      startWeapon: 'mp',
       boost: { damage: 40, fireRate: 10, range: 0 },
       coinBonus: 50,
     });
-    expect([2, 3, 4].map((startWeapon) => upgradeEffects({ startWeapon }).startWeapon)).toEqual(['machineGun', 'rocket', 'laser']);
   });
 
   it('ignores unknown ids and counts a step above the maximum as the maximum', () => {
     expect(upgradeEffects({ skins: 3 })).toEqual(upgradeEffects({}));
-    const most = { startArmy: 20, fireRate: 20, damage: 10, coinBonus: 10, startWeapon: 4 };
-    expect(upgradeEffects({ startArmy: 1e9, fireRate: 21, damage: 11, coinBonus: 500, startWeapon: 5 })).toEqual(upgradeEffects(most));
+    const most = { startArmy: 20, fireRate: 20, damage: 10, coinBonus: 10, mp: 1 };
+    expect(upgradeEffects({ startArmy: 1e9, fireRate: 21, damage: 11, coinBonus: 500, mp: 5 })).toEqual(upgradeEffects(most));
     expect(upgradeStep({ damage: -1 }, 'damage')).toBe(0);
     expect(upgradeStep({ damage: NaN }, 'damage')).toBe(0);
+  });
+});
+
+describe('exchangeStartWeapon (#164)', () => {
+  it('gives the submachine gun and the rest of what was paid', () => {
+    const coins = [1, 2, 3, 4].map((startWeapon) => exchangeStartWeapon(100, { startWeapon }).coins);
+    expect(coins).toEqual([100, 4100, 12100, 28100]);
+    expect(exchangeStartWeapon(5, { damage: 3, startWeapon: 2, skins: 1 })).toEqual({ coins: 4005, upgrades: { damage: 3, skins: 1, mp: 1 } });
+  });
+
+  it('happens once', () => {
+    const once = exchangeStartWeapon(0, { startWeapon: 4 });
+    expect(exchangeStartWeapon(once.coins, once.upgrades)).toEqual(once);
+  });
+
+  it('leaves everyone else alone', () => {
+    expect(exchangeStartWeapon(7, { damage: 1 })).toEqual({ coins: 7, upgrades: { damage: 1 } });
+    expect(exchangeStartWeapon(7, { startWeapon: 0 })).toEqual({ coins: 7, upgrades: {} });
+  });
+
+  it('counts a step above the old maximum as the maximum, and pays in full for one bought on top of the submachine gun', () => {
+    expect(exchangeStartWeapon(0, { startWeapon: 99 })).toEqual({ coins: 28000, upgrades: { mp: 1 } });
+    expect(exchangeStartWeapon(0, { startWeapon: 1, mp: 1 })).toEqual({ coins: 2000, upgrades: { mp: 1 } });
   });
 });

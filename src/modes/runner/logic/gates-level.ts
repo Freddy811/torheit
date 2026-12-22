@@ -35,7 +35,7 @@ export const GATES_LEVEL = loadLevel({
       crates: [{ at: GATE_AT + 8, x: 1.5, hp: 40, content: { kind: 'soldiers', amount: 10 } }],
     },
     {
-      crates: [{ at: GATE_AT - 8, x: 0, hp: 40, content: { kind: 'weapon', weapon: 'machineGun' } }],
+      crates: [{ at: GATE_AT - 8, x: 0, hp: 40, content: { kind: 'weapon' } }],
       gates: { at: GATE_AT, left: { op: 'shoot', value: -150, max: 500 }, right: { op: 'add', value: 100 } },
       enemies: [{ at: GATE_AT + 12, count: 60, speed: 0 }],
     },
