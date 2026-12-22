@@ -40,8 +40,8 @@ const KICK = 0.12;
 
 /**
  * A vehicle left on the stairs is in its place after about 1/n seconds. A tank
- * stays in the gap the soldiers left for it, where it is easy to see; only if
- * another one still has to get past, it goes this far aside.
+ * stays in the gap the soldiers left for it, where it is easy to see. While
+ * another one still has to get past, it waits this far aside.
  */
 const PARK_RATE = 7;
 const PARK_ASIDE = 1.2;
@@ -132,6 +132,8 @@ export class VehiclesView {
   private readonly rotorMatrix = new THREE.Matrix4();
   private readonly tint = new THREE.Color();
   private climbing = false;
+  /** How far parked tanks are out of the way now. */
+  private aside = 0;
   private speed = 0;
   private lastZ = NaN;
 
@@ -225,9 +227,11 @@ export class VehiclesView {
       this.remove(place);
       place.parked = true;
       const tank = place.kind === 'tank';
-      place.parkX = place.x + (tank && this.count('tank') > 0 ? PARK_ASIDE : 0);
-      place.parkZ = ground.restZ(place.z, TANK_LENGTH / 2);
+      place.parkX = place.x;
+      // Two tanks on one step: the first in front, the second behind it.
+      place.parkZ = ground.restZ(!tank ? place.z : place.slot === 0 ? -Infinity : Infinity, TANK_LENGTH / 2);
     }
+    this.aside = this.count('tank') > 0 ? PARK_ASIDE : 0;
   }
 
   /** How many stayed behind on the stairs. */
@@ -334,7 +338,8 @@ export class VehiclesView {
   private drawParked(place: ShownVehicle, dt: number, time: number, ground: ArmyGround): void {
     const t = 1 - Math.exp(-PARK_RATE * dt);
     const height = ground.heightAt(place.parkZ) + (place.kind === 'tank' ? 0 : PARK_Y);
-    place.x += (place.parkX - place.x) * t;
+    const parkX = place.parkX + (place.kind === 'tank' ? this.aside : 0);
+    place.x += (parkX - place.x) * t;
     place.y += (height - place.y) * t;
     place.z += (place.parkZ - place.z) * t;
     this.dummy.position.set(place.x, place.y, place.z);
