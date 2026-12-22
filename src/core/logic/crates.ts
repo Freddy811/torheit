@@ -13,7 +13,7 @@ import type { Army } from './army.ts';
 import { armyHits, type TrackRect } from './collision.ts';
 import { hpLeft } from './hp.ts';
 import { VEHICLES, type VehicleKind } from './vehicles.ts';
-import type { WeaponId } from './weapons.ts';
+import type { WeaponBoost, WeaponId } from './weapons.ts';
 
 /** What a crate releases when it bursts. */
 export type CrateContent =
@@ -47,12 +47,13 @@ export interface CrateState {
   /** HP left, never below 0. */
   readonly hp: number;
   readonly status: CrateStatus;
+  /** What the army got instead of the weapon in this burst crate, as its own was at least as strong (#154). */
+  readonly boost?: WeaponBoost;
 }
 
 /** The part of the army a crate cares about. */
 export interface CrateArmy {
   readonly count: Army['count'];
-  readonly weapon: WeaponId;
 }
 
 export interface CrateHitResult {
@@ -116,9 +117,8 @@ export function crateBonus(content: CrateContent): number {
   }
 }
 
-/** Applies a crate's content to the army's number and weapon. The vehicle itself joins in `stepShooting` (`addVehicle`). */
+/** Applies a crate's content to the army's number. Weapon and vehicle themselves join in `stepShooting` (`findWeapon`, `addVehicle`). */
 export function applyCrateContent(army: CrateArmy, content: CrateContent): CrateArmy {
-  if (content.kind === 'weapon') return { ...army, weapon: content.weapon };
   return { ...army, count: army.count + crateBonus(content) };
 }
 

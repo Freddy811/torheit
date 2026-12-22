@@ -220,11 +220,15 @@ describe('checkLevel with upgrades (#36)', () => {
     expect(checkLevel(makeLevel(305, SUMS), { boost: { damage: 0, fireRate: 5 } }).beatable).toBe(true);
   });
 
-  it('every start weapon can win every level with a weapon crate', () => {
+  it('every start weapon can win every level with a weapon crate, a stronger one on more routes (#154)', () => {
     const levels = LEVELS.slice(6); // from level 7 on; before that a better weapon is only ever a help
-    for (const startWeapon of ['machineGun', 'shotgun', 'rocket', 'laser'] as const) {
-      const lost = levels.filter((level) => !checkLevel(level, { startWeapon }).beatable);
-      expect(lost).toEqual([]);
+    let before = 0;
+    for (const startWeapon of ['shotgun', 'machineGun', 'rocket', 'laser'] as const) {
+      const checks = levels.map((level) => checkLevel(level, { startWeapon }));
+      expect(levels.filter((_, i) => !checks[i]!.beatable)).toEqual([]);
+      const wins = checks.reduce((sum, check) => sum + check.wins, 0);
+      expect(wins, startWeapon).toBeGreaterThan(before);
+      before = wins;
     }
   }, 60_000);
 });

@@ -98,6 +98,26 @@ describe('LevelScene: what is shown follows the visible shots', () => {
     expect(scene.crateView.shownGone(0)).toBe(true);
     expect(run.army.count).toBe(0); // lost ⌊rest HP ÷ 10⌋ ≥ 12 soldiers
   });
+
+  it('shows the fire rate the army gets for a weapon it does not need, once the crate has visibly burst (#154)', () => {
+    const mg: Crate = { z: 20, x: 0, width: 1.6, hp: 20, content: { kind: 'weapon', weapon: 'machineGun' } };
+    const { scene, step } = setup(mg, 10, 'laser');
+    let shown = 0;
+    for (let f = 0; f < 300; f++) {
+      step();
+      if (!shownLabels.includes('+10 %')) continue;
+      expect(scene.crateView.shownGone(0)).toBe(true);
+      expect(shownLabels).toContain('FEUERRATE');
+      shown++;
+    }
+    expect(shown * DT).toBeCloseTo(1.6, 1); // once, not again and again
+
+    const better = setup(mg, 10, 'shotgun');
+    for (let f = 0; f < 300; f++) {
+      better.step();
+      expect(shownLabels).not.toContain('FEUERRATE');
+    }
+  });
 });
 
 describe('LevelScene: shots of the other weapons (#28)', () => {

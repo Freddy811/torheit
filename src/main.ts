@@ -55,7 +55,7 @@ const MAX_DT = 1 / 20; // avoid huge jumps after a stalled tab
 // ?stumble a soldier stumbles every other second (#121),
 // ?weapons all weapons from weapon gates and crates in a test level (#26),
 // ?vehicles the same for tanks and helicopters (#30),
-// ?weapon=laser start with that weapon (pistol, machineGun, shotgun, rocket, laser).
+// ?weapon=laser start with that weapon (pistol, shotgun, machineGun, rocket, laser).
 const params = new URLSearchParams(location.search);
 const START_SIZE = Math.max(0, Math.floor(Number(params.get('army')))) || START_ARMY;
 const STRESS = params.has('stress');
