@@ -1,16 +1,17 @@
 /**
  * What is kept between visits (GDD "Technik": Speicherstand): the level to play
- * next, coins, upgrades, defeats, the hints already shown and whether the sound is off.
+ * next, coins, upgrades, defeats, stars, the hints already shown and whether the sound is off.
  *
  * `storageProgressStore` keeps it as JSON in localStorage:
  *
- *   {"version":1,"level":2,"coins":170,"upgrades":{"coinBonus":1},"defeats":{"2":3},"hints":["shootingGate"],"sound":false}
+ *   {"version":1,"level":2,"coins":170,"upgrades":{"coinBonus":1},"defeats":{"2":3},"stars":{"0":3,"1":1},"hints":["shootingGate"],"sound":false}
  *
  * - Version 0 (before #35) had no `version`, only `level` and `hints`. It is
  *   understood when read and rewritten as version 1 by the next save.
  * - Each part is checked on its own: a broken one counts as missing, the
  *   others stay. New optional parts need no new version, only a changed
  *   meaning does.
+ * - Saves from before there were stars (#49) get one for every level won so far.
  * - A save from a newer version of the game (an old page still open or cached)
  *   is neither read nor overwritten: the game plays on without saving.
  *
@@ -22,6 +23,7 @@
 
 import type { UpgradeSteps } from '../../core/logic/upgrades.ts';
 import type { DefeatCounts } from './defeat-help.ts';
+import { MAX_STARS, type StarCounts } from './stars.ts';
 
 export interface Progress {
   /**
@@ -34,9 +36,11 @@ export interface Progress {
   readonly upgrades: UpgradeSteps;
   /** Defeats per level since its last victory (#40). */
   readonly defeats: DefeatCounts;
+  /** Best stars per level (#49). */
+  readonly stars: StarCounts;
 }
 
-export const NO_PROGRESS: Progress = { level: null, coins: 0, upgrades: {}, defeats: {} };
+export const NO_PROGRESS: Progress = { level: null, coins: 0, upgrades: {}, defeats: {}, stars: {} };
 
 /** Where the progress is kept between visits. */
 export interface ProgressStore {
@@ -66,6 +70,9 @@ export const SAVE_VERSION = 1;
  */
 const LEVELS_BEFORE_39 = 10;
 
+/** Levels there were when stars came (#49): no older save can have won more. */
+const LEVELS_BEFORE_49 = 20;
+
 type Json = Readonly<Record<string, unknown>>;
 type SaveData = Progress & { readonly hints: readonly string[]; readonly sound?: boolean };
 
@@ -79,14 +86,26 @@ function counts(value: unknown): Record<string, number> {
   return Object.fromEntries(entries.filter((entry): entry is [string, number] => isCount(entry[1])));
 }
 
+/**
+ * The stars of a save. One from before #49 has none: every level before the
+ * saved one was won, and a victory is worth at least one star. Only then: later
+ * the saved level says nothing about them, it starts over after the last one.
+ */
+function readStars(value: unknown, level: number | null): StarCounts {
+  if (isObject(value)) return Object.fromEntries(Object.entries(counts(value)).filter(([, n]) => n >= 1 && n <= MAX_STARS));
+  return Object.fromEntries(Array.from({ length: Math.min(level ?? 0, LEVELS_BEFORE_49) }, (_, i) => [i, 1]));
+}
+
 /** Reads a save of any known version; whatever is missing or broken counts as not there. */
 function parse(raw: Json): SaveData {
-  const level = raw.version === undefined && raw.level === 0 ? LEVELS_BEFORE_39 : raw.level;
+  const saved = raw.version === undefined && raw.level === 0 ? LEVELS_BEFORE_39 : raw.level;
+  const level = isCount(saved) && saved > 0 ? saved : null;
   return {
-    level: isCount(level) && level > 0 ? level : null,
+    level,
     coins: isCount(raw.coins) ? raw.coins : 0,
     upgrades: counts(raw.upgrades),
     defeats: counts(raw.defeats),
+    stars: readStars(raw.stars, level),
     hints: Array.isArray(raw.hints) ? raw.hints.filter((id) => typeof id === 'string') : [],
     ...(typeof raw.sound === 'boolean' && { sound: raw.sound }),
   };
@@ -121,8 +140,8 @@ export function storageProgressStore(storage: KeyValueStorage | null, key = PROG
   };
   return {
     load() {
-      const { level, coins, upgrades, defeats } = read();
-      return { level, coins, upgrades, defeats };
+      const { level, coins, upgrades, defeats, stars } = read();
+      return { level, coins, upgrades, defeats, stars };
     },
     save: write,
     hintSeen(id) {

@@ -22,6 +22,7 @@ import {
   togglePause,
   updateFlow,
   type GameFlow,
+  type Outcome,
 } from './game-flow.ts';
 import { hordeCut } from './defeat-help.ts';
 import { memoryProgressStore, storageProgressStore } from './save.ts';
@@ -504,7 +505,8 @@ describe('reset progress', () => {
     expect(flow.hasProgress).toBe(false);
     expect(storage.data).toEqual({ other: 'x' });
     expect(flow.coins).toBe(0);
-    expect(createGameFlow(3, storageProgressStore(storage, 'k'))).toMatchObject({ level: 0, coins: 0, hasProgress: false });
+    expect(flow.stars).toEqual({});
+    expect(createGameFlow(3, storageProgressStore(storage, 'k'))).toMatchObject({ level: 0, coins: 0, stars: {}, hasProgress: false });
   });
 
   it('keeps everything when cancelled', () => {
@@ -761,5 +763,47 @@ describe('defeats per level (#40)', () => {
     resetProgress(flow);
     expect(flow.defeats).toEqual({});
     expect(store.saved.defeats).toEqual({});
+  });
+});
+
+describe('stars per level (#49)', () => {
+  const play = (flow: GameFlow, outcome: Outcome, stars?: number) => {
+    startLevel(flow);
+    endLevel(flow, outcome, 10, 1, stars);
+  };
+
+  it('are saved as soon as the level is won', () => {
+    const store = memoryProgressStore({ level: 2, stars: { 0: 3, 1: 1 } });
+    const flow = createGameFlow(3, store);
+    play(flow, 'victory', 2);
+    expect(flow.starsWon).toBe(2);
+    expect(store.saved).toMatchObject({ level: 3, stars: { 0: 3, 1: 1, 2: 2 } });
+    settle(flow);
+    nextLevel(flow);
+    expect(flow.starsWon).toBe(0);
+  });
+
+  it('are none for a defeat, which leaves the best as it was', () => {
+    const store = memoryProgressStore({ level: 1, stars: { 0: 1, 1: 2 } });
+    const flow = createGameFlow(3, store);
+    play(flow, 'defeat');
+    expect(flow.starsWon).toBe(0);
+    expect(store.saved.stars).toEqual({ 0: 1, 1: 2 });
+  });
+
+  it.each([[1, 2], [3, 3]])('rise but never fall in a level opened by link: %i stars after 2 keep %i', (won, best) => {
+    const store = memoryProgressStore({ level: 18, stars: { 3: 2 } });
+    const flow = createGameFlow(20, store);
+    jumpToLevel(flow, 3);
+    play(flow, 'victory', won);
+    expect(flow.starsWon).toBe(won);
+    expect(store.saved).toMatchObject({ level: 18, stars: { 3: best } });
+  });
+
+  it('survive starting over after the last level', () => {
+    const store = memoryProgressStore({ level: 3, stars: { 0: 3, 1: 2, 2: 1 } });
+    const flow = createGameFlow(3, store);
+    play(flow, 'victory', 1);
+    expect(store.saved).toMatchObject({ level: 1, stars: { 0: 3, 1: 2, 2: 1 } });
   });
 });

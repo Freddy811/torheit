@@ -49,6 +49,14 @@ Für die Bonus-Treppe gilt (#33):
 - Die Schwellen verdoppeln sich, weil ein falsches Tor meist einen Faktor kostet. So kommen alle Stufen vor, und ab Level 4 erreicht ×5 fast nur, wer den besten Weg nimmt.
 - Der Maßstab ist pro Level fest und wächst nicht mit der Startarmee. Upgrades machen ×5 also leichter, das ist gewollt.
 
+Für die Sterne gilt (#49):
+
+- Jeder Sieg bringt mindestens 1 Stern. Ab 50 % der Restarmee auf dem besten Weg sind es 2, ab 90 % sind es 3. Der Maßstab ist derselbe wie bei der Bonus-Treppe, also ohne Upgrades und ohne Hilfe. Eine Niederlage bringt keine Sterne.
+- 3 Sterne verlangen damit mehr als ×5 (80 %), verzeihen auf dem besten Weg aber noch ein paar verlorene Soldaten. Ohne Upgrades schafft das etwa jeder vierte Weg, der gewinnt.
+- Pro Level zählt der beste Wert. Er kann steigen, aber nie sinken, auch nicht, wenn das Spiel nach dem letzten Level wieder vorne beginnt. Gespeichert wird er zusammen mit den Münzen.
+- Der Ergebnis-Bildschirm zeigt die Sterne dieses Siegs, das Hauptmenü die Summe („★ 18 / 60“), sobald es Fortschritt gibt.
+- Wer schon vor den Sternen gespielt hat, bekommt für jedes geschaffte Level 1 Stern.
+
 *Diagram: Jeder Sieg macht die nächste Startarmee stärker (Core Loop · ein Level bis zum nächsten)*
 
 Oben läuft das Level selbst, unten die Belohnung. Der Shop schließt den Kreis, weil er die Startarmee des nächsten Levels vergrößert.
@@ -364,7 +372,7 @@ Torheit sieht aus wie ein Ad: klare Farben, riesige Zahlen und ständig passiert
 - **Musik:** Leiser Grundbeat, der im Finale lauter wird (#44).
 - **Ton an und aus:** Der Ton ist beim ersten Start an und ab der ersten Berührung zu hören. Ein Lautsprecher-Knopf oben rechts im Hauptmenü und in der Pause schaltet ihn aus. Das bleibt gespeichert, auch über „Fortschritt zurücksetzen“ hinaus. In der Pause und bei verstecktem Tab ist Ruhe. Der Stummschalter am iPhone gilt auch fürs Spiel, eigene Musik läuft weiter (#43).
 - **UI:** Level-Nummer oben, Pause oben rechts, sonst nichts während des Laufs. Einzige Ausnahme ist der einmalige Hinweis beim ersten Schießtor (#129).
-- **Hauptmenü:** Titel und ein großer Knopf („Spielen“ bzw. „Weiter: Level N“), der das Level direkt startet. Klein darunter „Fortschritt zurücksetzen“ mit Rückfrage, nur wenn es Fortschritt gibt. Erreichbar beim Öffnen und aus der Pause, zwischen den Leveln kommt es nicht vor. Unter dem großen Knopf steht der Shop, auch er nur mit Fortschritt (#37). Platz für die Modusauswahl ist frei gehalten.
+- **Hauptmenü:** Titel und ein großer Knopf („Spielen“ bzw. „Weiter: Level N“), der das Level direkt startet. Klein darunter „Fortschritt zurücksetzen“ mit Rückfrage, nur wenn es Fortschritt gibt. Erreichbar beim Öffnen und aus der Pause, zwischen den Leveln kommt es nicht vor. Unter dem großen Knopf steht der Shop, auch er nur mit Fortschritt (#37). Unter dem Titel steht klein die Summe der Sterne (#49). Platz für die Modusauswahl ist frei gehalten.
 
 ## Technik und Umsetzung
 
@@ -447,5 +455,5 @@ Zweiter Spielmodus mit fester Kanone und anstürmenden Gegnern. Beschrieben im e
 - **Upgrades:** Hohe Preise, weil das Spiel nicht leichter werden soll. Schaden +10 % statt +1, weil +1 die Pistole verdoppelt und dem Raketenwerfer fast nichts bringt (#36).
 - **Waffen:** Klare Reihenfolge nach Stärke statt fünf gleich guter Waffen, weil nach dem Maschinengewehr alles schwächer war. Der Kistenbonus ist nur 10 %, damit das Spiel mit gekaufter Waffe nicht zu leicht wird. Ohne Einkäufe ändert sich nichts (#154).
 - **Shop:** Auch nach einer Niederlage und im Hauptmenü, nicht nur nach einem Sieg. Wer festhängt, braucht ein Upgrade am ehesten (#37).
-- **Fortschritt zurücksetzen:** Löscht immer den ganzen Speicherstand, auch Münzen, Upgrades und gezählte Niederlagen (#101, #35, #40).
+- **Fortschritt zurücksetzen:** Löscht immer den ganzen Speicherstand, auch Münzen, Upgrades, Sterne und gezählte Niederlagen (#101, #35, #40, #49).
 - **Hilfe nach Niederlagen:** Kleinere Horden statt weniger Boss-HP. Die meisten falschen Wege enden vor dem Boss, deshalb halfen selbst 99 % weniger Boss-HP kaum, 5 % kleinere Horden dagegen deutlich (#40).

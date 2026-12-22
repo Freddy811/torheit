@@ -1,32 +1,40 @@
 import { describe, expect, it } from 'vitest';
 import { menuContent } from './main-menu.ts';
 
+const FLOW = { phase: 'menu', level: 2, levelCount: 20, hasProgress: true, stars: { 0: 1, 1: 3 } } as const;
+
 describe('menuContent', () => {
   it('offers to play, but neither shop nor reset, without progress', () => {
-    expect(menuContent({ phase: 'menu', level: 0, hasProgress: false })).toEqual({
+    expect(menuContent({ ...FLOW, level: 0, hasProgress: false, stars: {} })).toEqual({
       play: 'Spielen',
       shop: false,
+      stars: null,
       canReset: false,
       confirming: false,
     });
   });
 
   it('offers to continue at the saved level (1-based), the shop and to reset', () => {
-    expect(menuContent({ phase: 'menu', level: 2, hasProgress: true })).toEqual({
+    expect(menuContent(FLOW)).toEqual({
       play: 'Weiter: Level 3',
       shop: true,
+      stars: '★ 4 / 60',
       canReset: true,
       confirming: false,
     });
   });
 
   it('shows the question while a reset waits for its answer', () => {
-    expect(menuContent({ phase: 'confirmReset', level: 2, hasProgress: true })?.confirming).toBe(true);
+    expect(menuContent({ ...FLOW, phase: 'confirmReset' })?.confirming).toBe(true);
+  });
+
+  it('counts the stars of all levels there are', () => {
+    expect(menuContent({ ...FLOW, level: 18, stars: { 0: 3, 1: 1, 25: 3 } })?.stars).toBe('★ 4 / 60');
   });
 
   it('is gone outside the menu', () => {
     for (const phase of ['start', 'run', 'finale', 'paused', 'result', 'shop'] as const) {
-      expect(menuContent({ phase, level: 2, hasProgress: true })).toBeNull();
+      expect(menuContent({ ...FLOW, phase })).toBeNull();
     }
   });
 });

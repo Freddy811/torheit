@@ -21,6 +21,7 @@ import { createLevelRun, stepLevel, type LevelRun } from './logic/level-run.ts';
 import { createLevelSounds, levelCues, resetLevelSounds } from './logic/level-sounds.ts';
 import type { Level } from './logic/level-format.ts';
 import { RUNNER_CONFIG } from './logic/runner-config.ts';
+import { starsFor } from './logic/star-rating.ts';
 import { STAIRS, reachedStep } from './logic/stairs.ts';
 import { withSmallerHordes } from './logic/smaller-hordes.ts';
 import { lateralLimit } from './logic/track.ts';
@@ -146,6 +147,11 @@ export class Runner {
   /** The multiplier of the bonus stairs for the army left after a victory (#33). */
   stairsMultiplier(): number {
     return reachedStep(this.level.army.count, this.bestArmy).multiplier;
+  }
+
+  /** The stars a victory with the army left is worth (#49). */
+  stars(): number {
+    return starsFor(this.level.army.count, this.bestArmy);
   }
 
   /** The army climbs the bonus stairs. Call every frame after a victory until `stairsDone`. */

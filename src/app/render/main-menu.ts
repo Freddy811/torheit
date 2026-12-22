@@ -22,6 +22,7 @@ export class MainMenu {
   private readonly el = div('main-menu');
   private readonly home = div('menu-home');
   private readonly dialog = div('menu-dialog');
+  private readonly stars = div('menu-stars');
   private readonly playButton: HTMLButtonElement;
   private readonly shopButton: HTMLButtonElement;
   private readonly resetButton: HTMLButtonElement;
@@ -42,6 +43,7 @@ export class MainMenu {
     this.home.append(
       title,
       div('menu-tagline', 'Das Spiel, das dir die Werbung versprochen hat.'),
+      this.stars,
       div('menu-slot menu-modes'),
       this.playButton,
       shop,
@@ -81,6 +83,7 @@ export class MainMenu {
     this.home.hidden = content.confirming;
     this.dialog.hidden = !content.confirming;
     this.playButton.textContent = content.play;
+    this.stars.textContent = content.stars ?? '';
     this.shopButton.hidden = !content.shop;
     this.resetButton.hidden = !content.canReset;
     if (content.confirming) this.cancelButton.focus(); // Enter takes the harmless answer

@@ -217,7 +217,7 @@ function frame(now: number): void {
   if (running) {
     const { enteredFinale, outcome, army } = runner.level;
     if (enteredFinale) enterFinale(flow);
-    if (outcome !== null) endLevel(flow, outcome, army.count, runner.stairsMultiplier());
+    if (outcome !== null) endLevel(flow, outcome, army.count, runner.stairsMultiplier(), runner.stars());
     updateHint(shootHint, dt, shootingGateInRange(runner.level));
     updateFlow(flow, dt, runner.settled()); // the result waits until the last effects have played out
   }
