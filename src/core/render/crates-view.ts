@@ -1,16 +1,17 @@
 import * as THREE from 'three';
-import { bounceLoss, crateBonus, type Crate, type CrateState } from '../logic/crates.ts';
-import { WEAPONS, WEAPON_IDS, type WeaponId } from '../logic/weapons.ts';
+import { bounceLoss, type Crate, type CrateContent, type CrateState } from '../logic/crates.ts';
+import { WEAPONS } from '../logic/weapons.ts';
 import { ImpactDelay } from './impact-delay.ts';
 import { colored, merge } from './instances.ts';
 import type { NumberLabels } from './number-label.ts';
-import { WEAPON_ICONS, createWeaponModel } from './weapon-icons.ts';
+import { createVehicleIcon } from './vehicle-models.ts';
+import { ICONS, VEHICLE_LABELS, createWeaponModel, type IconId } from './weapon-icons.ts';
 
 /**
  * Weapon crates (GDD "Mechaniken > Waffenkisten", "Look & Feel"): a low-poly
  * wooden crate with its HP number above it and its content floating on top
- * (a model of the weapon, with its symbol and name on the crate's front, or a
- * blue soldier with "+N").
+ * (a model of the weapon or vehicle, with its symbol and name on the crate's
+ * front, or a blue soldier with "+N").
  *
  * What is shown follows the visible shots, not the logic: hits are reported
  * with the tracers' flight time (`hit`), the HP number counts down as they
@@ -18,10 +19,10 @@ import { WEAPON_ICONS, createWeaponModel } from './weapon-icons.ts';
  * into a crate with HP left shows at once: the crate tips over and "−N"
  * rises for the soldiers lost.
  *
- * Draw calls: crate bodies, the models of each weapon, soldier icons and
+ * Draw calls: crate bodies, the models of each weapon and vehicle, soldier icons and
  * splinters are one InstancedMesh each (a mesh with nothing to show is hidden);
  * the numbers go into the shared `NumberLabels` batch. At most 3 plus the
- * different weapons in crates in sight, however many crates.
+ * different weapons and vehicles in crates in sight, however many crates.
  *
  * Coordinates: the logic runs along +distance, the scene towards −z.
  */
@@ -87,12 +88,18 @@ function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, cap
   return mesh;
 }
 
+/** What floats above a crate with this content, null for soldiers. */
+function modelOf(content: CrateContent): IconId | null {
+  if (content.kind === 'soldiers') return null;
+  return content.kind === 'weapon' ? content.weapon : content.vehicle;
+}
+
 export class CratesView {
   readonly group = new THREE.Group();
 
   private readonly bodies: THREE.InstancedMesh;
-  /** Only the weapons that are in crates of this level. */
-  private readonly guns: { readonly weapon: WeaponId; readonly mesh: THREE.InstancedMesh; shown: number }[] = [];
+  /** Only the weapons and vehicles that are in crates of this level. */
+  private readonly models: { readonly id: IconId; readonly mesh: THREE.InstancedMesh; shown: number }[] = [];
   private readonly soldiers: THREE.InstancedMesh;
   private readonly splinters: THREE.InstancedMesh;
 
@@ -135,17 +142,19 @@ export class CratesView {
 
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     this.bodies = instanced(createCrateGeometry(), material, n);
-    for (const weapon of WEAPON_IDS) {
-      const n = crates.filter((c) => c.content.kind === 'weapon' && c.content.weapon === weapon).length;
-      if (n > 0) this.guns.push({ weapon, mesh: instanced(createWeaponModel(weapon), material, n), shown: 0 });
+    for (const id of Object.keys(ICONS) as IconId[]) {
+      const n = crates.filter((c) => modelOf(c.content) === id).length;
+      if (n === 0) continue;
+      const geometry = id === 'tank' || id === 'helicopter' ? createVehicleIcon(id) : createWeaponModel(id);
+      this.models.push({ id, mesh: instanced(geometry, material, n), shown: 0 });
     }
-    this.soldiers = instanced(createSoldierGeometry(), material, crates.filter((c) => c.content.kind !== 'weapon').length);
+    this.soldiers = instanced(createSoldierGeometry(), material, crates.filter((c) => c.content.kind === 'soldiers').length);
 
     const splinterMaterial = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true });
     this.splinters = instanced(new THREE.BoxGeometry(1, 1, 1), splinterMaterial, SPLINTER_POOL_SIZE);
     for (let i = 0; i < SPLINTER_POOL_SIZE; i++) this.splinters.setColorAt(i, i % 3 === 0 ? WOOD_DARK : WOOD);
 
-    this.group.add(this.bodies, ...this.guns.map((g) => g.mesh), this.soldiers, this.splinters);
+    this.group.add(this.bodies, ...this.models.map((g) => g.mesh), this.soldiers, this.splinters);
     this.reset();
   }
 
@@ -184,7 +193,7 @@ export class CratesView {
     this.impacts.update(dt, this.onLand);
 
     let bodies = 0;
-    for (const g of this.guns) g.shown = 0;
+    for (const g of this.models) g.shown = 0;
     let soldiers = 0;
     for (let i = 0; i < this.crates.length; i++) {
       const crate = this.crates[i]!;
@@ -234,12 +243,13 @@ export class CratesView {
         this.dummy.rotation.set(0, time * 1.6 + i + pickup * 8, 0);
         this.dummy.scale.setScalar(size);
         this.dummy.updateMatrix();
-        if (crate.content.kind === 'weapon') {
-          for (const g of this.guns) if (g.weapon === crate.content.weapon) g.mesh.setMatrixAt(g.shown++, this.dummy.matrix);
+        const model = modelOf(crate.content);
+        if (model) {
+          for (const g of this.models) if (g.id === model) g.mesh.setMatrixAt(g.shown++, this.dummy.matrix);
         } else this.soldiers.setMatrixAt(soldiers++, this.dummy.matrix);
       }
 
-      // Numbers: HP above, "+N" or the weapon's name on the front, "−N" rising after a bounce.
+      // Numbers: HP above, "+N" or the symbol and name of the content on the front, "−N" rising after a bounce.
       if (shown === BOUNCED && since < LOSS_LABEL_TIME && this.lost[i]! > 0) {
         // The loss is the army's: it rises above the army's own number.
         this.labels.add(`−${this.lost[i]}`, crate.x, (2.6 + since * 1.2) * ls, -armyDistance, 0.8 * ls);
@@ -247,19 +257,19 @@ export class CratesView {
       if (crate.z < armyDistance - BEHIND_CULL) continue;
       if (shown === STANDING) {
         this.labels.add(String(this.shownHp(i)), crate.x, w + 0.8 + 0.45 * ls, z, (0.85 + 0.15 * this.punch[i]!) * ls);
-        if (crate.content.kind !== 'weapon') {
-          // A vehicle shows as the soldiers it counts for until it has its own look (#30).
-          this.labels.add(`+${crateBonus(crate.content)}`, crate.x, w * 0.5, z + w / 2 + 0.3, w * 0.36);
+        const { content } = crate;
+        if (content.kind === 'soldiers') {
+          this.labels.add(`+${content.amount}`, crate.x, w * 0.5, z + w / 2 + 0.3, w * 0.36);
         } else {
-          const { weapon } = crate.content;
-          this.labels.add(WEAPON_ICONS[weapon], crate.x, w * 0.62, z + w / 2 + 0.3, w * 0.5, 0, w);
-          this.labels.add(WEAPONS[weapon].label, crate.x, w * 0.24, z + w / 2 + 0.3, w * 0.3, 0, w);
+          const name = content.kind === 'weapon' ? WEAPONS[content.weapon].label : VEHICLE_LABELS[content.vehicle];
+          this.labels.add(ICONS[modelOf(content)!], crate.x, w * 0.62, z + w / 2 + 0.3, w * 0.5, 0, w);
+          this.labels.add(name, crate.x, w * 0.24, z + w / 2 + 0.3, w * 0.3, 0, w);
         }
       }
     }
 
     this.finish(this.bodies, bodies);
-    for (const g of this.guns) this.finish(g.mesh, g.shown);
+    for (const g of this.models) this.finish(g.mesh, g.shown);
     this.finish(this.soldiers, soldiers);
     this.updateSplinters(dt);
   }

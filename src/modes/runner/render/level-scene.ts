@@ -3,8 +3,11 @@ import * as THREE from 'three';
 import { armyWidth } from '../../../core/logic/army.ts';
 import type { EdgeSqueeze } from '../../../core/logic/edge-squeeze.ts';
 import { GROUP_MAX_HALF_WIDTH, groupHalfLength, isWaiting } from '../../../core/logic/enemies.ts';
+import type { TrackRect } from '../../../core/logic/collision.ts';
+import { obstacleRect } from '../../../core/logic/obstacles.ts';
 import { trackCrates, trackEnemies, trackObstacles } from '../logic/track.ts';
 import type { LevelRun } from '../logic/level-run.ts';
+import { VEHICLES, VEHICLE_KINDS, type VehicleKind } from '../../../core/logic/vehicles.ts';
 import { WEAPONS, groupLine, type WeaponId } from '../../../core/logic/weapons.ts';
 import { ARMY_FORMATION, FORMATION_SPACING } from '../../../core/render/army-view.ts';
 import { BossView } from './boss-view.ts';
@@ -14,7 +17,9 @@ import { FallingView } from '../../../core/render/falling-view.ts';
 import { GatesView } from '../../../core/render/gates-view.ts';
 import type { NumberLabels } from '../../../core/render/number-label.ts';
 import { ObstaclesView } from '../../../core/render/obstacles-view.ts';
-import { ShotsView, meetingDistance, shotFlightTime } from '../../../core/render/shots-view.ts';
+import { ShotsView, meetingDistance, shotFlightTime, type Shooter } from '../../../core/render/shots-view.ts';
+import { HELICOPTER_MUZZLE } from '../../../core/render/vehicle-models.ts';
+import { VehiclesView } from '../../../core/render/vehicles-view.ts';
 import { Track } from './track.ts';
 
 /** How long a "−N" (contact, crate bounce, obstacle) stays up; the result waits for it. */
@@ -36,8 +41,8 @@ const FALL_MARGIN = 0.25;
  * Everything drawn for one level (bridge, gates, crates, obstacles, enemy
  * groups, shots, boss) and the rule that what is shown follows the visible shots:
  * the views delay HP, kills and bursts by the tracers' flight time, and so
- * does the army's new weapon and soldier bonus from a crate (`shownWeapon`,
- * `shownCount`). A contact fight plays out over a short moment.
+ * does what the army gets from a crate: weapon, soldiers and vehicles
+ * (`shownWeapon`, `shownCount`, `vehicles`). A contact fight plays out over a short moment.
  *
  * Built anew for every level; `dispose` frees its GPU resources. The army,
  * camera and number labels live across levels (runner.ts).
@@ -52,12 +57,19 @@ export class LevelScene {
   readonly bossView: BossView;
   /** Soldiers and enemies falling over; the runner updates it once the army is placed too. */
   readonly falling: FallingView;
+  /** The army's tanks and helicopters; the runner updates it once the army is placed. */
+  readonly vehicles = new VehiclesView((x, z, radius) => this.shots.explosions.add(x, z, radius));
   /** What the army view needs to know about the obstacles; `time` is set in `update`. */
   readonly armyObstacles: { readonly states: LevelRun['obstacles']; readonly hits: LevelRun['obstacleHits']; time: number };
   /** Weapon the tracers show: switches when the crate visibly bursts. */
   private shownWeapon: WeaponId;
   /** Soldiers from crates that burst in the logic but not yet on screen. */
   private hiddenBonus = 0;
+  /** Vehicles in those crates. */
+  private readonly hiddenVehicles: Record<VehicleKind, number> = { tank: 0, helicopter: 0 };
+  /** The abyss that took someone in this frame. */
+  private hole: TrackRect | null = null;
+  private readonly muzzle = { x: 0, y: 0, z: 0 };
   /** Seconds a "−N" from a contact, bounce, obstacle or boss strike is still on screen. */
   private lossEffect = 0;
   /** "−N" of the last boss strike or obstacle and how long it has been up. */
@@ -90,6 +102,7 @@ export class LevelScene {
       this.obstacleView.group,
       this.enemyView.mesh,
       this.falling.mesh,
+      this.vehicles.group,
       this.bossView.group,
       this.shots.group,
     );
@@ -101,14 +114,17 @@ export class LevelScene {
     const army = level.army;
     this.gateView.handle(level.gateEvents, time);
     const weapon = this.shownWeapon;
-    // Tracers fly to the middle of their target; rockets explode at its front and beams flash there.
-    const atFront = weapon === 'rocket' || weapon === 'laser';
+    // Tracers fly to the middle of their target; rockets and shells explode at its front and beams flash there.
     const beams = this.beams;
     beams.hits = 0;
+    let blastBy: Shooter | null = null;
     let blastX = Infinity;
     let blastAt = Infinity;
     for (const e of level.hits) {
       const { target } = e;
+      const shooter: Shooter = e.by ?? weapon;
+      const blast = blastOf(shooter);
+      const atFront = blast > 0 || shooter === 'laser';
       let at = e.z;
       let spread: number;
       /** How far a beam goes on behind `at`, and how many of its hits it makes here. */
@@ -130,9 +146,9 @@ export class LevelScene {
           line = Math.max(1, Math.min(WEAPONS.laser.pierce - beams.hits, groupLine(count)));
           depth = line * FORMATION_SPACING;
           if (atFront) at -= groupHalfLength(count, FORMATION_SPACING);
-          // The group comes towards the rocket.
-          if (weapon === 'rocket' && !isWaiting(group, army.distance)) {
-            at = army.distance + meetingDistance(weapon, Math.max(0, at - army.distance), group.speed);
+          // The group comes towards the rocket or shell.
+          if (blast > 0 && !isWaiting(group, army.distance)) {
+            at = army.distance + meetingDistance(shooter, Math.max(0, at - army.distance), group.speed);
           }
           break;
         }
@@ -146,13 +162,13 @@ export class LevelScene {
           break;
       }
       // Same path as the final tracer: from the army centre to the target.
-      const delay = shotFlightTime(weapon, Math.hypot(e.x - army.x, at - army.distance));
+      const delay = shotFlightTime(shooter, Math.hypot(e.x - army.x, at - army.distance));
       if (target.kind === 'crate') this.crateView.hit(target.index, e.damage, delay);
       else if (target.kind === 'enemy') this.enemyView.hit(target.index, e.killed, delay);
       else if (target.kind === 'gate') this.gateView.hit(target.index, e.shots, delay);
       else this.bossView.hit(e.damage, delay);
 
-      if (weapon === 'laser') {
+      if (shooter === 'laser') {
         // One beam through all targets of this step: it ends at the last one.
         for (let k = 0; k < line; k++) this.shots.pierce(-at - k * FORMATION_SPACING, beams.hits + k === 0);
         if (beams.hits === 0) beams.shots = 0;
@@ -164,11 +180,17 @@ export class LevelScene {
         beams.end = at + depth + (target.kind === 'boss' ? 0 : BEAM_REST);
         continue;
       }
-      // What the blast of the last rocket reaches needs no rocket of its own.
-      const { blastRadius } = WEAPONS.rocket;
-      if (weapon === 'rocket' && Math.abs(e.z - blastAt) <= blastRadius && Math.abs(e.x - blastX) <= blastRadius) continue;
-      blastX = e.x;
-      blastAt = e.z;
+      // What the blast of the last rocket or shell reaches needs none of its own.
+      if (blast > 0) {
+        if (shooter === blastBy && Math.abs(e.z - blastAt) <= blast && Math.abs(e.x - blastX) <= blast) continue;
+        blastBy = shooter;
+        blastX = e.x;
+        blastAt = e.z;
+      }
+      if (e.by) {
+        this.vehicleShots(e.by, e.shots, e.x, -at, delay);
+        continue;
+      }
       this.shots.fire(e.shots, e.x, -at, spread, e.destroyed);
     }
     if (beams.hits > 0) this.shots.fire(beams.shots, beams.x, -beams.end, beams.spread, beams.final);
@@ -177,7 +199,10 @@ export class LevelScene {
       if (c.lost > 0) this.lossEffect = CONTACT_PLUS_LABEL;
     }
     for (const b of level.bounces) if (b.lost > 0) this.lossEffect = LOSS_EFFECT_TIME;
+    this.hole = null;
     for (const o of level.obstacleHits) {
+      const { obstacle } = level.obstacles[o.index]!;
+      if (obstacle.kind === 'abyss') this.hole = obstacleRect(obstacle, level.shown.time);
       // One number per obstacle, counting up while it takes more and more.
       const more = o.index === this.lossIndex;
       this.lossIndex = o.index;
@@ -186,6 +211,16 @@ export class LevelScene {
     }
     // Boss strike: the boss slams, the soldiers fall when its shock wave arrives.
     for (const s of level.strikes) this.bossView.strike(s.killed, army.distance);
+  }
+
+  /** Shows `shots` of one kind of vehicle, each from another one's guns to (x, z), scene coordinates. */
+  private vehicleShots(kind: VehicleKind, shots: number, x: number, z: number, flightTime: number): void {
+    const { vehicles, muzzle } = this;
+    for (let n = Math.min(shots, vehicles.count(kind)); n > 0; n--) {
+      if (!vehicles.shoot(kind, this.level.army.vehicles, muzzle)) return;
+      if (kind === 'tank') this.shots.shell(muzzle, x, z, flightTime);
+      else this.shots.streaks(muzzle, HELICOPTER_MUZZLE.x, x, z, flightTime);
+    }
   }
 
   /**
@@ -220,14 +255,18 @@ export class LevelScene {
     // Crate content shows once the crate visibly bursts.
     let weaponInFlight = false;
     this.hiddenBonus = 0;
+    for (const kind of VEHICLE_KINDS) this.hiddenVehicles[kind] = 0;
     for (let i = 0; i < crates.length; i++) {
       if (!this.crateView.burstInFlight(i, crates[i]!)) continue;
       const content = crates[i]!.crate.content;
       if (content.kind === 'weapon') weaponInFlight = true;
       else this.hiddenBonus += crateBonus(content);
+      if (content.kind === 'vehicle') this.hiddenVehicles[content.vehicle]++;
     }
     if (!weaponInFlight) this.shownWeapon = level.armament.weapon;
-    this.shots.update(dt, this.shownWeapon, this.shownCount(), army.x, -army.distance, squeeze);
+    const playingOut = this.enemyView.armyContactPending() + this.bossView.armyStrikePending() > 0;
+    this.vehicles.sync(level.army.vehicles, this.hiddenVehicles, playingOut, this.shownCount(), level.obstacleHits.length > 0, this.hole);
+    this.shots.update(dt, this.shownWeapon, this.shownSoldiers(), army.x, -army.distance, squeeze);
   }
 
   /** A "−N" above the army, rising since `since` seconds. */
@@ -265,6 +304,11 @@ export class LevelScene {
     );
   }
 
+  /** The soldiers among them: the number shown without the vehicles shown. */
+  shownSoldiers(): number {
+    return Math.max(0, this.shownCount() - this.vehicles.strength);
+  }
+
   /** True once every enemy group is off the screen, also the figures whose last shots are in flight. */
   private enemiesGone(): boolean {
     for (let i = 0; i < this.level.field.enemies.length; i++) if (!this.enemyView.shownGone(i)) return false;
@@ -296,6 +340,11 @@ export class LevelScene {
     });
     this.group.removeFromParent();
   }
+}
+
+/** Radius of the explosion where a shot lands, 0 for none. */
+function blastOf(shooter: Shooter): number {
+  return shooter === 'tank' || shooter === 'helicopter' ? VEHICLES[shooter].gun.blastRadius : WEAPONS[shooter].blastRadius;
 }
 
 /** A contact "−N" rises after the fight itself (CONTACT_TIME) for LOSS_EFFECT_TIME. */
