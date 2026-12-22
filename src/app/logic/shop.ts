@@ -69,7 +69,7 @@ const TEXTS: Readonly<Record<UpgradeId, ShopText>> = {
   },
   damage: {
     name: 'Schaden',
-    note: 'Zählt nur bei Kisten und Bossen.',
+    note: 'Für Kisten und Bosse, ab Stufe 3 auch gegen Schilde.',
     effect: (steps) => `+${upgradeEffects(steps).boost.damage} %`,
   },
   coinBonus: {

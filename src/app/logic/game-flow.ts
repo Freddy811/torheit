@@ -61,6 +61,8 @@ export interface GameFlow {
   /** Current level, 0-based. */
   level: number;
   readonly levelCount: number;
+  /** Set by `jumpToLevel`: victories no longer lower the saved level. */
+  jumped: boolean;
   /** Whether there is anything to continue or to reset. */
   hasProgress: boolean;
   /** Army size a level starts with, upgrades included; the caller sets it with every level it builds. */
@@ -106,6 +108,7 @@ export function createGameFlow(levelCount: number, store: ProgressStore, startAr
     phase: 'menu',
     level,
     levelCount,
+    jumped: false,
     hasProgress: next !== null || saved.coins > 0 || Object.keys(saved.upgrades).length > 0,
     startArmy,
     outcome: null,
@@ -121,6 +124,16 @@ export function createGameFlow(levelCount: number, store: ProgressStore, startAr
     shopFrom: 'menu',
     store,
   };
+}
+
+/**
+ * Opens `level` instead of the saved one (`?level=N`). Trying out an early
+ * level must not cost the progress: from here on a victory only saves its next
+ * level if that is further than what is saved.
+ */
+export function jumpToLevel(flow: GameFlow, level: number): void {
+  flow.level = Math.min(Math.max(0, level), flow.levelCount - 1);
+  flow.jumped = true;
 }
 
 /** menu / start → run: the army begins to run. */
@@ -161,7 +174,9 @@ export function endLevel(flow: GameFlow, outcome: Outcome, armyLeft: number, mul
     flow.coinsWon = levelCoins(flow.level, flow.multiplier, flow.coinBonus);
     flow.coins += flow.coinsWon;
     flow.defeats = clearDefeats(flow.defeats, flow.level);
-    flow.store.save({ level: flow.level + 1, coins: flow.coins, defeats: flow.defeats }); // past the last level: all done (createGameFlow)
+    const next = flow.level + 1; // past the last level: all done (createGameFlow)
+    const level = flow.jumped ? Math.max(next, flow.store.load().level ?? 0) : next;
+    flow.store.save({ level, coins: flow.coins, defeats: flow.defeats });
     flow.hasProgress = true;
   } else {
     flow.defeats = addDefeat(flow.defeats, flow.level);

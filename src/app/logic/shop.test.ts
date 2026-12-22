@@ -51,7 +51,7 @@ describe('shopContent', () => {
 
   it('is honest about damage and the start weapon', () => {
     const flow = shop(0);
-    expect(row(flow, 'damage').note).toMatch(/nur bei Kisten und Bossen/);
+    expect(row(flow, 'damage').note).toMatch(/Kisten und Bosse, ab Stufe 3 auch gegen Schilde/);
     expect(row(flow, 'startWeapon').note).toMatch(/ersetzt/);
   });
 

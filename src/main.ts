@@ -11,6 +11,7 @@ import {
   enterFinale,
   finishStairs,
   gameDt,
+  jumpToLevel,
   nextLevel,
   openShop,
   pause,
@@ -97,7 +98,7 @@ const levels = TEST_LEVEL ? [TEST_LEVEL] : LEVELS;
 const store = TEST_LEVEL ? memoryProgressStore() : storageProgressStore(localStorageOrNull());
 const flow = createGameFlow(levels.length, store, START_SIZE);
 const levelParam = Math.floor(Number(params.get('level')));
-if (levelParam >= 1) flow.level = Math.min(levelParam, levels.length) - 1;
+if (levelParam >= 1) jumpToLevel(flow, levelParam - 1);
 
 const runner = new Runner(container, stage, flow.level, {
   levels,
