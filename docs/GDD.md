@@ -151,7 +151,7 @@ Das sind Startwerte, jedes Level kann eigene setzen. Für Hindernisse gilt (#31)
 - Was gefährlich aussieht, trifft auch: Die gelb-schwarzen Warnstreifen zeigen, wo man berührt wird. Der Hammer schwingt sichtbar über den Brückenrand hoch, weg von der freien Seite (#32).
 - Getroffene fallen am Hindernis: in den Abgrund hinein, unter dem Hammer platt, sonst umgeworfen. Nahe einem Hindernis wird die Armee nicht gequetscht und zieht nicht nach, damit zu sehen ist, wer getroffen wird.
 - Hindernisse sind unzerstörbar. Schüsse gehen darüber hinweg auf das nächste Ziel.
-- Hubschrauber fliegen darüber und verlieren nichts.
+- Hubschrauber fliegen darüber und verlieren nichts. Ein Panzer, der berührt wird, ist ganz weg, wie ein Soldat (#29).
 - Die Armee läuft immer gleich schnell und trifft einen Hammer deshalb immer im selben Moment seines Takts. Ob er trifft, legt das Level fest, nicht der Zufall.
 
 ### Finale und Bosse
@@ -171,6 +171,23 @@ Die Armee hat immer genau eine Waffe für alle Soldaten. Fahrzeuge kommen als So
 | Soldat | 1 | Standard, trägt die aktuelle Waffe |
 | Panzer | 10 | Langsamer Schuss mit Flächenschaden, fällt erst nach 10 Gegnerkontakten |
 | Hubschrauber | 5 | Fliegt über Hindernisse, schießt auf Kisten in Reichweite |
+
+Für Fahrzeuge gilt (#29):
+
+- **Zahl:** Die Armee-Zahl ist Soldaten plus Fahrzeuge: 12 Soldaten und ein Panzer sind 22. Mit dieser Zahl rechnen auch Boss, Bonus-Treppe und Münzen.
+- **Tore:** Alle Tore rechnen mit der ganzen Zahl, ×3 macht aus 22 also 66. Was dazukommt, sind immer Soldaten. Fahrzeuge werden nie vervielfacht.
+- **Verluste:** Bei −, ÷, Nahkampf, Bossschlag und Aufprall auf eine Kiste fallen zuerst Soldaten, dann Panzer, zuletzt Hubschrauber. Ein beschädigtes Fahrzeug zählt nur noch, was es aushält (ein Panzer nach 3 Kontakten 7), schießt aber voll weiter. So bleibt jeder Kampf 1:1. Repariert wird nichts.
+- **Hindernisse:** Panzer fahren auf der Mittellinie der Armee, der erste vorn, der zweite hinten. Berührt ein Hindernis einen Panzer, ist er sofort weg.
+- **Waffen:** Fahrzeuge haben eigene Waffen, ein Waffenfund ändert sie nicht. Feuerrate und Schaden aus dem Shop gelten auch für sie. Sie laden ständig nach und schießen, sobald ein Ziel in Reichweite ist.
+- **Ziele:** Der Panzer schießt auf dasselbe Ziel wie die Soldaten, an einem Schießtor zählt sein Schuss 1. Der Hubschrauber schießt nur auf die nächste Kiste, auch über Horden hinweg, und tut im Bosskampf nichts.
+- **Höchstzahl:** Ein Level enthält höchstens 2 Panzer und 2 Hubschrauber, das Level-Format prüft das.
+
+| Fahrzeug | Schaden | Feuerrate | Reichweite | Wirkung |
+| --- | --- | --- | --- | --- |
+| Panzer | 60 | 0,5 Schüsse/s | 30 | Explosion, Radius 2: 21 Gegner pro Schuss. 30 Schaden/s auf Kiste und Boss, so viel wie 10 Maschinengewehre |
+| Hubschrauber | 5 | 3 Schüsse/s | 30 | 15 Schaden/s auf Kisten, so viel wie 5 Maschinengewehre |
+
+Ein Panzer ist damit etwa so viel wert wie 10 Soldaten, ein Hubschrauber etwas weniger als 5. Beide machen ein Level vor den ersten Toren viel leichter und nach Tor 3 kaum noch, weil die Tore jeden Vorsprung vervielfachen.
 
 ### Waffen
 
@@ -402,6 +419,7 @@ Zweiter Spielmodus mit fester Kanone und anstürmenden Gegnern. Beschrieben im e
 - **Gegnergruppen:** Große Horden mit spürbaren Verlusten auch auf dem besten Weg. Dafür halbe Feuerrate (Pistole 1 statt 2, Maschinengewehr 3 statt 6 Schüsse/s), damit ein Kampf nicht bei kleinen Unterschieden zwischen „kein Verlust“ und „alles verloren“ kippt (#98).
 - **Testen:** Desktop zuerst, nach jedem gemergten Feature kurzer Handy-Check über die Pages-URL; das 60-fps-Ziel gilt fürs Mittelklasse-Handy (#55).
 - **Bestenlisten:** Nur lokale Bestwerte im Browser (localStorage), keine Online-Bestenliste, kein Server (#56).
+- **Fahrzeuge:** Tore vervielfachen sie nicht, sonst wären es nach wenigen Toren Dutzende. Soldaten fallen zuerst, sonst wäre ein Panzer meist nach dem ersten Nahkampf weg (#29).
 - **Upgrades:** Hohe Preise, weil das Spiel nicht leichter werden soll. Schaden +10 % statt +1, weil +1 die Pistole verdoppelt und dem Raketenwerfer fast nichts bringt (#36).
 - **Shop:** Auch nach einer Niederlage und im Hauptmenü, nicht nur nach einem Sieg. Wer festhängt, braucht ein Upgrade am ehesten (#37).
 - **Fortschritt zurücksetzen:** Löscht immer den ganzen Speicherstand, auch Münzen und Upgrades (#101, #35).

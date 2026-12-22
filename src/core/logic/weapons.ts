@@ -17,6 +17,7 @@ import { FORMATION_SPACING } from './formation.ts';
 import { pickGateWay, type ShootingGateState } from './gate-pairs.ts';
 import { hitShootingGate } from './gates.ts';
 import { hitsToDestroy, hpLeft } from './hp.ts';
+import { addVehicle, soldierCount, type Gun, type VehicleKind } from './vehicles.ts';
 
 export type WeaponId = 'pistol' | 'machineGun' | 'shotgun' | 'rocket' | 'laser';
 
@@ -110,7 +111,7 @@ export const STARTING_WEAPON: WeaponId = 'pistol';
  * Hits per second of one soldier on a target `distance` ahead: the fire rate
  * times the pellets that reach it. Only the shotgun loses pellets with distance.
  */
-export function hitRate(weapon: Weapon, distance = 0): number {
+export function hitRate(weapon: Gun, distance = 0): number {
   if (weapon.pellets === 1) return weapon.fireRate;
   const share = distance <= weapon.spreadFrom ? 1 : (weapon.spreadFrom / distance) ** 2;
   return weapon.fireRate * weapon.pellets * share;
@@ -131,7 +132,7 @@ export function damagePerSecond(soldiers: number, weapon: Weapon, distance = 0):
  * figure of a big horde stands for, so a few rockets do not wipe out a horde
  * of thousands. 0 for a weapon without a blast.
  */
-export function blastEnemies(weapon: Weapon): number {
+export function blastEnemies(weapon: Gun): number {
   if (weapon.blastRadius <= 0) return 0;
   return Math.max(1, Math.round((Math.PI * weapon.blastRadius ** 2) / 2 / FORMATION_SPACING ** 2));
 }
@@ -169,12 +170,16 @@ export function createArmament(weapon: WeaponId = STARTING_WEAPON, boost: Weapon
 
 /** The weapon the army shoots with: the table's values with the boost on top. */
 export function boostedWeapon({ weapon: id, boost }: Armament): Weapon {
-  const weapon = WEAPONS[id];
-  if (boost.damage === 0 && boost.fireRate === 0) return weapon;
+  return boostedGun(WEAPONS[id], boost);
+}
+
+/** `gun` with the boost on top. */
+export function boostedGun<T extends Gun>(gun: T, boost: WeaponBoost): T {
+  if (boost.damage === 0 && boost.fireRate === 0) return gun;
   return {
-    ...weapon,
-    damage: (weapon.damage * (100 + boost.damage)) / 100,
-    fireRate: (weapon.fireRate * (100 + boost.fireRate)) / 100,
+    ...gun,
+    damage: (gun.damage * (100 + boost.damage)) / 100,
+    fireRate: (gun.fireRate * (100 + boost.fireRate)) / 100,
   };
 }
 
@@ -239,6 +244,8 @@ export interface HitEvent {
   readonly killed: number;
   /** True if these shots destroyed the target (crate burst, group wiped out, boss at 0) or raised a gate to its maximum. */
   readonly destroyed: boolean;
+  /** The vehicle that shot; missing for the soldiers. */
+  readonly by?: VehicleKind;
 }
 
 /** Order of the kinds on equal distance, times `RANK`, plus the index. */
@@ -334,14 +341,14 @@ function targetZ(field: Battlefield, target: TargetRef): number {
   }
 }
 
-/** What shooting needs to know about the army. */
-export type ShootingArmy = Pick<Army, 'count' | 'distance'> & Partial<Pick<Army, 'x'>>;
+/** What shooting needs to know about the army. Without `vehicles` all of it are soldiers. */
+export type ShootingArmy = Pick<Army, 'count' | 'distance'> & Partial<Pick<Army, 'x' | 'vehicles'>>;
 
 /**
- * Advances auto-shooting by `dt` seconds.
+ * Advances the soldiers' auto-shooting by `dt` seconds (vehicles: vehicle-shooting.ts).
  *
  * Damage per second is soldiers × damage × fire rate: each step adds
- * `count · hitRate · dt` hits to the carry (`hitRate` = fire rate, for a
+ * `soldiers · hitRate · dt` hits to the carry (`hitRate` = fire rate, for a
  * shotgun the pellets that reach the nearest target), whole hits are fired,
  * each dealing the weapon's damage. With a fixed `dt` the result is fully
  * deterministic. Shots only build up while a target is in range. The work
@@ -350,8 +357,8 @@ export type ShootingArmy = Pick<Army, 'count' | 'distance'> & Partial<Pick<Army,
  * Shots go to the selected target (see `selectTarget`). Shots beyond what
  * destroys it spill over to the next target in range in the same step; if
  * none is left they are lost. A crate that bursts applies its content right
- * away: a soldier bonus raises `army.count`, a weapon switches `armament`
- * (both count from the next step; this step's shots were already fired).
+ * away: a soldier bonus or vehicle raises `army.count`, a weapon switches
+ * `armament` (both count from the next step; this step's shots were already fired).
  *
  * The traits (see `Weapon`):
  * - Shotgun: every pellet is a hit of its own, on a crate as on a shooting
@@ -375,11 +382,12 @@ export function stepShooting(
 ): HitEvent[] {
   if (!(dt >= 0)) throw new RangeError(`dt must be non-negative, got ${dt}`);
   const weapon = boostedWeapon(armament);
-  if (army.count <= 0 || dt === 0) return [];
+  const soldiers = soldierCount(army);
+  if (soldiers <= 0 || dt === 0) return [];
   const first = selectTarget(field, army.distance, weapon.range, army.x);
   if (!first) return [];
 
-  armament.shotCarry += army.count * hitRate(weapon, targetZ(field, first) - army.distance) * dt;
+  armament.shotCarry += soldiers * hitRate(weapon, targetZ(field, first) - army.distance) * dt;
   // The epsilon keeps sums like 60 × (1/3) from losing a shot to rounding.
   let shots = Math.floor(armament.shotCarry + 1e-9);
   armament.shotCarry = Math.max(0, armament.shotCarry - shots);
@@ -425,10 +433,10 @@ function pierce(
  * blast) to `events`. Uses only as many shots as it takes to destroy the
  * target and returns that number.
  */
-function fireAt(
+export function fireAt(
   target: TargetRef,
   shots: number,
-  weapon: Weapon,
+  weapon: Gun,
   armament: Armament,
   army: ShootingArmy,
   field: Battlefield,
@@ -484,7 +492,7 @@ function blast(
   except: TargetRef,
   z: number,
   rockets: number,
-  weapon: Weapon,
+  weapon: Gun,
   armament: Armament,
   army: ShootingArmy,
   field: Battlefield,
@@ -518,6 +526,8 @@ function damageCrate(index: number, damage: number, armament: Armament, army: Sh
   field.crates[index] = result.state;
   if (result.burst) {
     army.count = result.army.count;
+    const { content } = result.state.crate;
+    if (content.kind === 'vehicle' && army.vehicles) addVehicle(army.vehicles, content.vehicle);
     if (result.army.weapon !== armament.weapon) switchWeapon(armament, result.army.weapon);
   }
   return result.burst;

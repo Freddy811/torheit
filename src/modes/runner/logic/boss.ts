@@ -25,7 +25,9 @@
 import type { Army } from '../../../core/logic/army.ts';
 import { haltTrackRun, trackLength, type TrackRun } from './track.ts';
 import { hitsToDestroy, hpLeft } from '../../../core/logic/hp.ts';
-import { boostedWeapon, hitRate, type Armament, type HitEvent, type HpTarget } from '../../../core/logic/weapons.ts';
+import { loadGun, unloadGun } from '../../../core/logic/vehicle-shooting.ts';
+import { VEHICLES, settleVehicles, soldierCount } from '../../../core/logic/vehicles.ts';
+import { boostedGun, boostedWeapon, hitRate, type Armament, type HitEvent, type HpTarget } from '../../../core/logic/weapons.ts';
 
 /**
  * How much of the army one boss strike wipes out.
@@ -184,6 +186,9 @@ export function startFinale(run: TrackRun, armament: Armament, config: BossConfi
 /**
  * Advances the fight by `dt` seconds and returns what happened, in order.
  *
+ * Tanks shoot along with their own guns; helicopters only shoot at crates
+ * (#29). Both count for what a strike takes.
+ *
  * The army shoots the boss with soldiers × `hitRate` hits per second, each
  * dealing the weapon's damage (shots carry over between steps like in
  * `stepShooting`, so the GDD formula holds exactly over time; the boss is
@@ -214,6 +219,7 @@ export function stepFinale(finale: Finale, dt: number): FinaleEvent[] {
     const segment = Math.min(left, finale.nextStrikeIn);
     const hit = fire(finale, segment);
     if (hit) events.push(hit);
+    fireTanks(finale, segment, events);
     left -= segment;
     finale.elapsed += segment;
     finale.nextStrikeIn -= segment;
@@ -221,6 +227,7 @@ export function stepFinale(finale: Finale, dt: number): FinaleEvent[] {
     if (finale.boss.hp > 0 && finale.nextStrikeIn <= 1e-9) {
       const killed = strikeLosses(finale.boss.config.strike, finale.army.count);
       finale.army.count -= killed;
+      settleVehicles(finale.army);
       finale.nextStrikeIn += finale.boss.config.strikeInterval;
       events.push({ type: 'strike', killed, remaining: finale.army.count });
     }
@@ -247,30 +254,50 @@ function checkEnd(finale: Finale): FinaleResult | null {
   return result;
 }
 
-/** The army's shots during `seconds`; shots beyond what kills the boss are lost. */
+/** The soldiers' shots during `seconds`; shots beyond what kills the boss are lost. */
 function fire(finale: Finale, seconds: number): FinaleHitEvent | null {
   const { army, armament, boss } = finale;
   const weapon = boostedWeapon(armament);
-  if (army.count <= 0 || seconds <= 0) return null;
+  const soldiers = soldierCount(army);
+  if (soldiers <= 0 || seconds <= 0) return null;
 
   // The boss is the only target: a laser has nothing to go through, a blast nothing else to reach.
   // Shotgun pellets spread over the distance to the boss.
-  armament.shotCarry += army.count * hitRate(weapon, boss.z - army.distance) * seconds;
+  armament.shotCarry += soldiers * hitRate(weapon, boss.z - army.distance) * seconds;
   // The epsilon keeps sums like 60 × (1/3) from losing a shot to rounding.
   const shots = Math.floor(armament.shotCarry + 1e-9);
   armament.shotCarry = Math.max(0, armament.shotCarry - shots);
   if (shots === 0) return null;
 
-  const used = Math.min(shots, hitsToDestroy(boss.hp, weapon.damage));
-  boss.hp = hpLeft(boss.hp, used * weapon.damage);
+  return hitBoss(boss, shots, weapon.damage);
+}
+
+/** The tanks' shots during `seconds`. */
+function fireTanks({ army, armament, boss }: Finale, seconds: number, events: FinaleEvent[]): void {
+  if (seconds <= 0) return;
+  const { vehicles } = army;
+  for (let i = 0; i < vehicles.length && boss.hp > 0; i++) {
+    const v = vehicles[i]!;
+    if (v.kind !== 'tank') continue;
+    const shots = loadGun(v, armament, seconds);
+    if (shots === 0) continue;
+    unloadGun(v, shots, shots);
+    events.push(hitBoss(boss, shots, boostedGun(VEHICLES.tank.gun, armament.boost).damage, 'tank'));
+  }
+}
+
+function hitBoss(boss: Boss, shots: number, damage: number, by?: HitEvent['by']): FinaleHitEvent {
+  const used = Math.min(shots, hitsToDestroy(boss.hp, damage));
+  boss.hp = hpLeft(boss.hp, used * damage);
   const hit: HitEvent = {
     target: { kind: 'boss' },
     z: boss.z,
     x: boss.x,
     shots: used,
-    damage: used * weapon.damage,
+    damage: used * damage,
     killed: 0,
     destroyed: boss.hp === 0,
+    ...(by ? { by } : {}),
   };
   return { type: 'hit', hit, bossHp: boss.hp };
 }

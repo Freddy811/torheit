@@ -12,21 +12,24 @@
  */
 
 import { formationFor } from './formation.ts';
+import type { Vehicle } from './vehicles.ts';
 
 export interface Army {
-  /** Soldiers alive. Non-negative integer. */
+  /** Size of the army: soldiers alive plus what the vehicles count for. Non-negative integer. */
   count: number;
   /** Forward position of the army centre. */
   distance: number;
   /** Lateral position of the army centre. */
   x: number;
+  /** Tanks and helicopters, already part of `count` (vehicles.ts). */
+  readonly vehicles: Vehicle[];
 }
 
 export function createArmy(count: number, distance = 0, x = 0): Army {
   if (!Number.isInteger(count) || count < 0) {
     throw new RangeError(`army count must be a non-negative integer, got ${count}`);
   }
-  return { count, distance, x };
+  return { count, distance, x, vehicles: [] };
 }
 
 /**

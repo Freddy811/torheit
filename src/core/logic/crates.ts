@@ -12,12 +12,14 @@
 import type { Army } from './army.ts';
 import { armyHits, type TrackRect } from './collision.ts';
 import { hpLeft } from './hp.ts';
+import { VEHICLES, type VehicleKind } from './vehicles.ts';
 import type { WeaponId } from './weapons.ts';
 
-/** What a crate releases when it bursts. MVP: machine gun or soldier bonus. */
+/** What a crate releases when it bursts. */
 export type CrateContent =
   | { readonly kind: 'weapon'; readonly weapon: WeaponId }
-  | { readonly kind: 'soldiers'; readonly amount: number };
+  | { readonly kind: 'soldiers'; readonly amount: number }
+  | { readonly kind: 'vehicle'; readonly vehicle: VehicleKind };
 
 /** A crate as placed in a track section (level data). */
 export interface Crate {
@@ -102,14 +104,22 @@ export function hitCrate(state: CrateState, damage: number, army: CrateArmy): Cr
   };
 }
 
-/** Applies a crate's content to the army. */
-export function applyCrateContent(army: CrateArmy, content: CrateContent): CrateArmy {
+/** What a crate's content adds to the army's number. */
+export function crateBonus(content: CrateContent): number {
   switch (content.kind) {
     case 'weapon':
-      return { ...army, weapon: content.weapon };
+      return 0;
     case 'soldiers':
-      return { ...army, count: army.count + content.amount };
+      return content.amount;
+    case 'vehicle':
+      return VEHICLES[content.vehicle].worth;
   }
+}
+
+/** Applies a crate's content to the army's number and weapon. The vehicle itself joins in `stepShooting` (`addVehicle`). */
+export function applyCrateContent(army: CrateArmy, content: CrateContent): CrateArmy {
+  if (content.kind === 'weapon') return { ...army, weapon: content.weapon };
+  return { ...army, count: army.count + crateBonus(content) };
 }
 
 /** Soldiers lost when bouncing off a crate with this much HP left. */
