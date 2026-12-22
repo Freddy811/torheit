@@ -11,6 +11,7 @@ import {
   enterFinale,
   finishStairs,
   gameDt,
+  jumpToLevel,
   nextLevel,
   openShop,
   pause,
@@ -61,6 +62,42 @@ describe('createGameFlow', () => {
 
   it('needs at least one level', () => {
     expect(() => createGameFlow(0, memoryProgressStore())).toThrow(RangeError);
+  });
+});
+
+describe('jumpToLevel (?level=N)', () => {
+  const winAt = (saved: number, level: number) => {
+    const store = memoryProgressStore({ level: saved, coins: 100 });
+    const flow = createGameFlow(20, store);
+    jumpToLevel(flow, level);
+    startLevel(flow);
+    enterFinale(flow);
+    endLevel(flow, 'victory', 10);
+    return { flow, store };
+  };
+
+  it('keeps the saved level after a victory in an earlier one, and still pays', () => {
+    const { flow, store } = winAt(18, 3);
+    expect(store.saved.level).toBe(18);
+    expect(store.saved.coins).toBeGreaterThan(100);
+    settle(flow);
+    nextLevel(flow);
+    expect(flow.level).toBe(4);
+    expect(createGameFlow(20, store).level).toBe(18);
+  });
+
+  it('keeps "all levels done"', () => {
+    expect(winAt(20, 3).store.saved.level).toBe(20);
+  });
+
+  it('saves a victory further on', () => {
+    expect(winAt(4, 18).store.saved.level).toBe(19);
+  });
+
+  it('stays within the levels', () => {
+    const flow = createGameFlow(3, memoryProgressStore());
+    jumpToLevel(flow, 99);
+    expect(flow.level).toBe(2);
   });
 });
 
