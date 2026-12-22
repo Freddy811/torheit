@@ -11,5 +11,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
     environment: 'node',
+    // The level tests only compute, but the CI machine takes up to three times as long as a laptop.
+    testTimeout: 60_000,
   },
 });
