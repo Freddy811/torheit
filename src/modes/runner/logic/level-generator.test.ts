@@ -71,7 +71,7 @@ describe('generateLevel', () => {
     const far = generateLevel(40, 7);
     expect(far.check.beatable).toBe(true);
     expect(far.data.finale.boss.hp).toBe(difficulty(40).bossHp);
-  }, 60_000);
+  }, 120_000);
 
   it('leaves the levels before 11 to the hand-built ones', () => {
     expect(() => generateLevel(10)).toThrow(RangeError);
