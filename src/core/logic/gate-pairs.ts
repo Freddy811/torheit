@@ -18,7 +18,6 @@
 
 import { applyGate, type Gate, type ShootingGate } from './gates.ts';
 import { swingShift, type Swing } from './swing.ts';
-import type { WeaponBoost } from './weapons.ts';
 
 export type GateSide = 'left' | 'right';
 
@@ -63,8 +62,8 @@ export interface GatePassedEvent {
   readonly gate: Gate;
   readonly before: number;
   readonly after: number;
-  /** What the gate of the army's own weapon gave it; the level adds it (#154). */
-  readonly boost?: WeaponBoost;
+  /** The stage of the army's weapon behind a weapon gate; the level adds it (#164). */
+  readonly stage?: number;
 }
 
 /** The army dropped to 0 through a gate: the level is lost. */

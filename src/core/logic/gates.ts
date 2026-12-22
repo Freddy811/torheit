@@ -28,8 +28,8 @@ export interface ShootingGate {
 
 /**
  * A weapon gate ("Waffentor", #26): changes the army's weapon instead of its
- * size. Whoever runs through it carries `weapon` from then on (see
- * `GatePassedEvent`), the number of soldiers stays the same.
+ * size. Whoever runs through it carries `weapon` from then on, or a stage
+ * higher if they had it already (`passWeaponGate`); the number of soldiers stays the same.
  */
 export interface WeaponGate {
   readonly op: 'weapon';
