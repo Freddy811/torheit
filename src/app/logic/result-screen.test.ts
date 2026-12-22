@@ -77,6 +77,16 @@ describe('resultContent', () => {
     expect(resultContent(flow)).toMatchObject({ coins: '+210', coinsLine: 'Treppe ×3 · Gesamt 1.240' });
   });
 
+  it('shows the stars of this victory, not the best ones, and none after a defeat', () => {
+    const flow = createGameFlow(10, memoryProgressStore({ level: 2, stars: { 2: 3 } }));
+    startLevel(flow);
+    endLevel(flow, 'victory', 42, 3, 2);
+    updateFlow(flow, 1, true);
+    finishStairs(flow);
+    expect(resultContent(flow)!.stars).toBe(2);
+    expect(resultContent(ended('defeat', 0))!.stars).toBeNull();
+  });
+
   it('uses the singular for one soldier', () => {
     const c = resultContent(ended('victory', 1))!;
     expect(c.army).toBe('1');

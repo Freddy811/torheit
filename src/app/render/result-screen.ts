@@ -7,6 +7,7 @@ import {
   stepContinueGate,
   type ResultContent,
 } from '../logic/result-screen.ts';
+import { MAX_STARS } from '../logic/stars.ts';
 import { tapButton } from './tap-button.ts';
 
 /**
@@ -15,13 +16,13 @@ import { tapButton } from './tap-button.ts';
  * continues once `ready` is true. The shop button (#37) keeps its tap to itself
  * and waits for `ready` too: a late steering tap must not open the shop.
  *
- * An empty slot keeps room for the stars (phase 3), so adding them later does
- * not move the rest.
+ * The stars (#49) keep their room after a defeat, so both results have the same layout.
  */
 export class ResultScreen {
   private readonly el = document.createElement('div');
   private readonly level = document.createElement('div');
   private readonly title = document.createElement('div');
+  private readonly stars = div('result-stars');
   private readonly armyCount = document.createElement('div');
   private readonly armyLabel = document.createElement('div');
   private readonly coins = document.createElement('div');
@@ -65,15 +66,15 @@ export class ResultScreen {
     this.coinsLine.className = 'result-coins-line';
     this.coins.append(won, this.coinsLine);
 
-    // Slot for a later phase: stars (1–3 by army left).
-    const stars = slot('result-stars');
+    this.stars.setAttribute('role', 'img');
+    for (let i = 0; i < MAX_STARS; i++) this.stars.append(star());
     const actions = div('result-actions');
     const shopButton = tapButton('result-shop', 'Shop', () => {
       if (this.ready) onShop();
     });
     actions.append(this.button, shopButton);
 
-    card.append(this.level, this.title, stars, army, this.quip, this.coins, actions, this.hint);
+    card.append(this.level, this.title, this.stars, army, this.quip, this.coins, actions, this.hint);
     this.el.append(card);
     parent.append(this.el);
 
@@ -105,6 +106,9 @@ export class ResultScreen {
     this.el.dataset.outcome = content.outcome;
     this.level.textContent = content.levelLine;
     this.title.textContent = content.title;
+    this.stars.classList.toggle('none', content.stars === null);
+    this.stars.setAttribute('aria-label', `${content.stars ?? 0} von ${MAX_STARS} Sternen`);
+    [...this.stars.children].forEach((el, i) => el.classList.toggle('won', i < (content.stars ?? 0)));
     this.armyCount.textContent = content.army ?? '';
     this.armyLabel.textContent = content.armyLabel;
     this.armyCount.parentElement!.hidden = content.army === null;
@@ -123,11 +127,15 @@ function div(className: string): HTMLDivElement {
   return el;
 }
 
-/** An empty, reserved place for a later feature. */
-function slot(className: string): HTMLDivElement {
-  const el = div(`result-slot ${className}`);
-  el.setAttribute('aria-hidden', 'true');
-  return el;
+/** One star; the style sheet colours it by whether it was won. */
+function star(): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', 'M12 2.2l3 6.3 6.9.9-5 4.8 1.2 6.9-6.1-3.3-6.1 3.3 1.2-6.9-5-4.8 6.9-.9z');
+  svg.append(path);
+  return svg;
 }
 
 function same(a: ResultContent | null, b: ResultContent | null): boolean {
@@ -135,6 +143,7 @@ function same(a: ResultContent | null, b: ResultContent | null): boolean {
   return (
     a.outcome === b.outcome &&
     a.levelLine === b.levelLine &&
+    a.stars === b.stars &&
     a.army === b.army &&
     a.coins === b.coins &&
     a.coinsLine === b.coinsLine &&

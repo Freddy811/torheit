@@ -5,9 +5,9 @@ import type { GameFlow, Outcome } from './game-flow.ts';
  * What the result screen (GDD "Core Loop und Level-Ablauf", step 6) shows
  * after a level, and when it may be left. Pure logic: no DOM, no Three.js.
  *
- * Victory: level number, the army left, the coins won and "Weiter". Defeat: the
- * level and "Nochmal". Both have a button to the shop (#37). Stars come later;
- * the view keeps room for them.
+ * Victory: level number, the stars (#49), the army left, the coins won and
+ * "Weiter". Defeat: the level and "Nochmal", no stars. Both have a button to the
+ * shop (#37).
  *
  * Tone (GDD "Entscheidungen"): a fair game meant seriously, with a wink. The
  * wink lives in one short line under the numbers.
@@ -24,6 +24,8 @@ export interface ResultContent {
   title: string;
   /** "Level 3 geschafft" / "Level 3" (1-based for the player). */
   levelLine: string;
+  /** Stars won with this victory, 1 to 3; null after a defeat. */
+  stars: number | null;
   /** Soldiers left after a victory, formatted; null after a defeat. */
   army: string | null;
   /** Label under the army number ("Soldat übrig" / "Soldaten übrig"). */
@@ -40,7 +42,7 @@ export interface ResultContent {
 
 /** The result screen's content, or null when the flow is not in the result phase. */
 export function resultContent(
-  flow: Pick<GameFlow, 'phase' | 'outcome' | 'level' | 'armyLeft' | 'multiplier' | 'coins' | 'coinsWon' | 'defeats'>,
+  flow: Pick<GameFlow, 'phase' | 'outcome' | 'level' | 'armyLeft' | 'multiplier' | 'coins' | 'coinsWon' | 'starsWon' | 'defeats'>,
 ): ResultContent | null {
   if (flow.phase !== 'result' || flow.outcome === null) return null;
   const level = `Level ${flow.level + 1}`;
@@ -49,6 +51,7 @@ export function resultContent(
       outcome: 'victory',
       title: 'Sieg!',
       levelLine: `${level} geschafft`,
+      stars: flow.starsWon,
       army: formatCount(flow.armyLeft),
       armyLabel: flow.armyLeft === 1 ? 'Soldat übrig' : 'Soldaten übrig',
       coins: `+${formatCount(flow.coinsWon)}`,
@@ -62,6 +65,7 @@ export function resultContent(
     outcome: 'defeat',
     title: 'Niederlage',
     levelLine: level,
+    stars: null,
     army: null,
     armyLabel: '',
     coins: null,

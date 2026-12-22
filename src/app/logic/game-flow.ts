@@ -35,7 +35,9 @@
  * Defeats are counted per level until it is won (#40): from the third on the
  * hordes get smaller there (defeat-help.ts). Leaving for the menu is no defeat.
  *
- * Progress (the level to play next, the coins, the upgrades, the defeats) goes through a small
+ * A victory also gives 1 to 3 stars (#49); the best result of each level is kept (stars.ts).
+ *
+ * Progress (the level to play next, the coins, the upgrades, the defeats, the stars) goes through a small
  * `ProgressStore` (save.ts), which puts it into localStorage.
  *
  * Pure logic: no DOM, no Three.js. Transitions that do not apply in the
@@ -46,6 +48,7 @@ import { levelCoins } from '../../core/logic/coins.ts';
 import { buyStep, upgradeEffects, type UpgradeId, type UpgradeSteps } from '../../core/logic/upgrades.ts';
 import { addDefeat, clearDefeats, type DefeatCounts } from './defeat-help.ts';
 import type { ProgressStore } from './save.ts';
+import { addStars, type StarCounts } from './stars.ts';
 
 export type Phase = 'menu' | 'confirmReset' | 'start' | 'run' | 'finale' | 'stairs' | 'paused' | 'result' | 'shop';
 export type Outcome = 'victory' | 'defeat';
@@ -83,6 +86,10 @@ export interface GameFlow {
   coinBonus: number;
   /** Defeats per level since its last victory, this one included. */
   defeats: DefeatCounts;
+  /** Best stars per level, this one included. */
+  stars: StarCounts;
+  /** Stars won in this level; set by a victory, 0 after a defeat and while the level is open. */
+  starsWon: number;
   /** Seconds the ended level has been settled on screen. */
   settled: number;
   /** Phase to return to from `paused`. */
@@ -119,6 +126,8 @@ export function createGameFlow(levelCount: number, store: ProgressStore, startAr
     upgrades: saved.upgrades,
     coinBonus: upgradeEffects(saved.upgrades).coinBonus,
     defeats: saved.defeats,
+    stars: saved.stars,
+    starsWon: 0,
     settled: 0,
     resumePhase: 'run',
     shopFrom: 'menu',
@@ -144,6 +153,7 @@ export function startLevel(flow: GameFlow): boolean {
   flow.armyLeft = flow.startArmy;
   flow.multiplier = 0;
   flow.coinsWon = 0;
+  flow.starsWon = 0;
   flow.settled = 0;
   return true;
 }
@@ -158,13 +168,13 @@ export function enterFinale(flow: GameFlow): boolean {
 /**
  * The logic decided the level (boss down, or army at 0). The phase stays
  * until the screen has caught up (`updateFlow`). A victory pays its coins and
- * saves them with the next level right away, so that a reload or leaving for the
- * menu during the last effects or on the stairs keeps both. A defeat is counted
+ * stars and saves them with the next level right away, so that a reload or leaving for
+ * the menu during the last effects or on the stairs keeps them all. A defeat is counted
  * and saved right away, too.
- * `multiplier`: the step of the bonus stairs `armyLeft` is enough for; the mode
- * knows the rule.
+ * `multiplier`: the step of the bonus stairs `armyLeft` is enough for, `stars`:
+ * what the victory is worth (1 to 3); the mode knows both rules.
  */
-export function endLevel(flow: GameFlow, outcome: Outcome, armyLeft: number, multiplier = 1): boolean {
+export function endLevel(flow: GameFlow, outcome: Outcome, armyLeft: number, multiplier = 1, stars = 1): boolean {
   if ((flow.phase !== 'run' && flow.phase !== 'finale') || flow.outcome !== null) return false;
   flow.outcome = outcome;
   flow.armyLeft = Math.max(0, armyLeft);
@@ -173,10 +183,12 @@ export function endLevel(flow: GameFlow, outcome: Outcome, armyLeft: number, mul
   if (outcome === 'victory') {
     flow.coinsWon = levelCoins(flow.level, flow.multiplier, flow.coinBonus);
     flow.coins += flow.coinsWon;
+    flow.starsWon = stars;
+    flow.stars = addStars(flow.stars, flow.level, stars);
     flow.defeats = clearDefeats(flow.defeats, flow.level);
     const next = flow.level + 1; // past the last level: all done (createGameFlow)
     const level = flow.jumped ? Math.max(next, flow.store.load().level ?? 0) : next;
-    flow.store.save({ level, coins: flow.coins, defeats: flow.defeats });
+    flow.store.save({ level, coins: flow.coins, defeats: flow.defeats, stars: flow.stars });
     flow.hasProgress = true;
   } else {
     flow.defeats = addDefeat(flow.defeats, flow.level);
@@ -251,7 +263,7 @@ export function cancelReset(flow: GameFlow): boolean {
   return true;
 }
 
-/** confirmReset → menu: deletes the whole saved progress, coins, upgrades and defeats too, back to the first level. */
+/** confirmReset → menu: deletes the whole saved progress, coins, upgrades, defeats and stars too, back to the first level. */
 export function resetProgress(flow: GameFlow): boolean {
   if (flow.phase !== 'confirmReset') return false;
   flow.store.clear();
@@ -261,6 +273,7 @@ export function resetProgress(flow: GameFlow): boolean {
   flow.upgrades = {};
   flow.coinBonus = 0;
   flow.defeats = {};
+  flow.stars = {};
   flow.phase = 'menu';
   return true;
 }
@@ -334,5 +347,6 @@ function leaveLevel(flow: GameFlow, phase: 'start' | 'menu'): void {
   flow.outcome = null;
   flow.multiplier = 0;
   flow.coinsWon = 0;
+  flow.starsWon = 0;
   flow.settled = 0;
 }
