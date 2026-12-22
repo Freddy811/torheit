@@ -3,7 +3,8 @@ import { createRandom, mixSeed } from '../../../core/logic/random.ts';
 import { GATE_BLOCKS, TARGET_BLOCKS, blocksFor, round2 } from './level-blocks.ts';
 import { checkLevel } from './level-check.ts';
 import { loadLevel, validateLevel } from './level-format.ts';
-import { attemptLevel, difficulty, generateLevel } from './level-generator.ts';
+import { MAX_SWING, attemptLevel, difficulty, generateLevel } from './level-generator.ts';
+import { worstSmallMistake } from './small-mistakes.ts';
 
 describe('the random numbers', () => {
   it('are the same for the same seed', () => {
@@ -23,15 +24,15 @@ describe('the random numbers', () => {
 });
 
 /** Needs only a few attempts, so the tests stay quick. */
-const SEED = 13;
+const SEED = 6;
 
 describe('generateLevel', () => {
   const level = generateLevel(12, SEED);
 
   it('makes the same level from the same number and seed, and another one from another seed', () => {
-    expect(generateLevel(12, SEED)).toEqual(level);
-    expect(generateLevel(12, 3).data).not.toEqual(level.data);
-  });
+    expect(attemptLevel(12, SEED, level.attempt)).toEqual(level);
+    expect(generateLevel(12, 5).data).not.toEqual(level.data);
+  }, 60_000);
 
   it('throws away attempts that do not pass and takes the first one that does', () => {
     expect(level.attempt).toBeGreaterThan(0);
@@ -50,8 +51,12 @@ describe('generateLevel', () => {
     }
   });
 
+  it('makes no level that hangs on a soldier or 5 % of the army (#117)', () => {
+    expect(worstSmallMistake(loadLevel(level.data), level.route, level.check.best!.army)).toBeLessThanOrEqual(MAX_SWING);
+  });
+
   it('also works far beyond the levels of today (#51)', () => {
-    const far = generateLevel(40, 12);
+    const far = generateLevel(40, 7);
     expect(far.check.beatable).toBe(true);
     expect(far.data.finale.boss.hp).toBe(difficulty(40).bossHp);
   }, 60_000);

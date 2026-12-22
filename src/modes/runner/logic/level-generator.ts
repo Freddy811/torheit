@@ -23,6 +23,8 @@
  */
 
 import type { GateSide } from '../../../core/logic/gate-pairs.ts';
+import { DEFEAT_HELP } from '../../../app/logic/defeat-help.ts';
+import { SHIELD_ENEMY_HP } from '../../../core/logic/enemies.ts';
 import { applyGate, hitShootingGate, type Gate } from '../../../core/logic/gates.ts';
 import { createRandom, mixSeed } from '../../../core/logic/random.ts';
 import { STARTING_WEAPON, WEAPONS, type WeaponId } from '../../../core/logic/weapons.ts';
@@ -41,6 +43,8 @@ import { DEFAULT_CRATE_WIDTH, DEFAULT_SECTION_LENGTH, DEFAULT_TRACK_WIDTH, loadL
 import { GATE_AT, LAST_LENGTH, RUN_SPEED, mul, planLevel, soldiers, type CratePlan, type GroupPlan, type SectionPlan } from './level-plan.ts';
 import { LOGIC_STEP, createLevelRun, stepLevel } from './level-run.ts';
 import { RUNNER_CONFIG } from './runner-config.ts';
+import { worstSmallMistake } from './small-mistakes.ts';
+import { withSmallerHordes } from './smaller-hordes.ts';
 
 /** Levels before this one are built by hand (levels.ts). */
 export const FIRST_GENERATED_LEVEL = 11;
@@ -51,6 +55,13 @@ const SECTION_LENGTH = 60;
 const STRIKE_FRACTION = 0.3;
 /** A player who changes sides this many seconds before a gate still has to win (a shooting gate needs the time). */
 export const LATE_LEAD = 1;
+/** A few soldiers more or less on the planned route (small-mistakes.ts) change what is left at the end by at most this share (#117). */
+export const MAX_SWING = 0.15;
+/** Waves for an army of fewer than `SMALL_ARMY` are this share of what it could shoot down: there one soldier is 5 % or more. */
+const SMALL_ARMY = 20;
+const SMALL_ARMY_PRESSURE = 0.72;
+/** Crates are easier than waves, by this factor: running into one costs soldiers on top of its content. */
+const CRATE_EASE = 0.65;
 /** All fights of the planned route together cost at most this share of its soldiers (GDD: a quarter). */
 const MAX_FALLEN = 0.23;
 /**
@@ -68,8 +79,15 @@ const SHOOT_GROWTH = 2.5;
 const MAX_GROWTH = 15;
 /** Where the army runs on its half of the bridge. */
 const LANE = 1;
+/**
+ * What the wrong gate leaves of the army behind the good one. The waves stop
+ * an army below about 0.9 of the planned one (`pressure`), so a close wrong
+ * gate alone is forgiven, two of them or a clear one are not.
+ */
+const CLOSE_RIVAL = [0.86, 0.92] as const;
+const CLEAR_RIVAL = [0.45, 0.8] as const;
 /** More attempts than this mean that the blocks or the limits do not fit together. */
-const MAX_ATTEMPTS = 400;
+const MAX_ATTEMPTS = 1500;
 
 /** How hard a level is. Everything grows slowly with the level number. */
 export interface Difficulty {
@@ -79,13 +97,17 @@ export interface Difficulty {
   readonly reserve: number;
   /** Share of the army that falls in each fight with a charge on the planned route. */
   readonly fightLoss: number;
-  /** Slow waves are this share of what the army of the planned route could shoot down in time. */
+  /**
+   * Slow waves are this share of what the army of the planned route could shoot
+   * down in time. They are what stops a wrong gate (#117): an army a little too
+   * small still shoots down all of them, one far too small is overrun.
+   */
   readonly pressure: number;
   /** How many of the 64 routes may win. */
   readonly minWins: number;
   readonly maxWins: number;
   readonly shootingGates: number;
-  /** Gate pairs where the wrong gate is nearly as good. The others are clear mistakes that usually cost the level. */
+  /** Gate pairs where the wrong gate is nearly as good, so it alone may be forgiven. The others are clear mistakes that usually cost the level. */
   readonly closeGates: number;
 }
 
@@ -101,11 +123,11 @@ export function difficulty(number: number): Difficulty {
     strikeInterval: Math.round(slope(1.5, 1.2) * 100) / 100,
     reserve: slope(2.2, 1.6),
     fightLoss: slope(0.06, 0.085),
-    pressure: slope(0.65, 0.8),
+    pressure: slope(0.86, 0.92),
     minWins: 3,
-    maxWins: number <= 13 ? 5 : number <= 17 ? 4 : 3,
+    maxWins: number <= 14 ? 4 : 3,
     shootingGates: number <= 14 ? 1 : 2,
-    closeGates: number <= 15 ? 4 : 3,
+    closeGates: 2,
   };
 }
 
@@ -139,8 +161,12 @@ export function attemptLevel(number: number, seed: number, attempt: number): Gen
   const level = loadLevel(draft.data);
   const check = checkLevel(level);
   if (!isFair(rules, draft.route, check) || !isDangerous(check, draft.data)) return null;
+  if (worstSmallMistake(level, draft.route, check.best!.army) > MAX_SWING) return null;
   const lateCheck = checkLevel(level, { switchLead: LATE_LEAD });
   if (!isFair(rules, draft.route, lateCheck)) return null;
+  // Whoever keeps losing gets smaller hordes (#40): the first step has to make a difference already.
+  const helped = { ...level, track: withSmallerHordes(level.track, DEFEAT_HELP.perDefeat) };
+  if (checkLevel(helped).wins <= check.wins) return null;
   return { ...draft, attempt, check, lateCheck };
 }
 
@@ -208,12 +234,14 @@ function draftLevel(number: number, rules: Difficulty, random: () => number): Dr
     let growth = Math.min(MAX_GROWTH, growthTo(army.count, i) * (i === last ? 1 : between(0.8, 1.3)));
     if (role === 'opening') growth = between(7, MAX_GROWTH);
     else if (role === 'shoot' && i < last) growth = between(2, 4);
-    const rival = close.has(i) ? between(0.8, 0.92) : between(0.45, 0.65);
+    const [least, most] = close.has(i) ? CLOSE_RIVAL : CLEAR_RIVAL;
+    const rival = between(least, most);
     const context = { army: army.count, growth, hits: lateHits, rival, random };
     const fitting = blocksFor(GATE_BLOCKS, number, role).flatMap(({ name, build }) => {
       const gates = build(context);
-      // Rounding must not turn the choice around.
-      return gates && through(gates.bad) < 0.97 * through(gates.good) ? [{ name, gates }] : [];
+      // Rounding must not turn the choice around or make a close one clear.
+      const share = gates && through(gates.bad) / through(gates.good);
+      return share && share >= least && share <= most ? [{ name, gates }] : [];
     });
     if (fitting.length === 0) return null;
     const { name, gates } = pick(fitting);
@@ -306,14 +334,20 @@ function fillStretch(
       const crate = (hp: number): CratePlan => ({ after: part.after, x: 1.2 * side, hp, content });
       const hp = largest(most, (n) => !play({ crate: crate(n) }).bounced);
       if (hp === 0) return null;
-      crates.push(crate(Math.max(1, Math.round(hp * rules.pressure * 0.8))));
+      crates.push(crate(Math.max(1, Math.round(hp * rules.pressure * CRATE_EASE))));
     } else if (part.kind === 'wave') {
       const group = (count: number): GroupPlan => ({ meet: part.meet + OFF_GRID, count, speed: waveSpeed, x: 0.8 * side });
       const count = largest(most, (n) => play({ group: group(n) }).lost.at(-1) === 0);
       if (count === 0) return null;
-      groups.push(group(Math.max(1, Math.round(count * rules.pressure))));
+      groups.push(group(Math.max(1, Math.round(count * (start.count < SMALL_ARMY ? SMALL_ARMY_PRESSURE : rules.pressure)))));
     } else {
-      const group = (count: number): GroupPlan => ({ meet: part.meet + OFF_GRID, count, speed: chargeSpeed, x: 0.8 * side });
+      const group = (count: number): GroupPlan => ({
+        meet: part.meet + OFF_GRID,
+        count,
+        speed: chargeSpeed,
+        x: 0.8 * side,
+        hp: SHIELD_ENEMY_HP,
+      });
       const count = largest(most, (n) => {
         const { count: left, lost } = play({ group: group(n) });
         return lost.at(-1)! <= rules.fightLoss * (left + lost.at(-1)!);
@@ -361,7 +395,7 @@ function playStretch(
           // Takes every shot that is left over, from the right side only.
           gatePair: { distance: length, left: { op: 'mul', value: 1 }, right: { op: 'shoot', value: -1e9, max: 1 } },
           crates: crates.map(({ after, x = 0, hp, content }) => ({ z: after, x, width: DEFAULT_CRATE_WIDTH, hp, content })),
-          enemies: groups.map(({ meet, count, speed, x = 0 }) => ({ z: meet * (1 + speed / RUN_SPEED), x, count, speed })),
+          enemies: groups.map(({ meet, count, speed, x = 0, hp }) => ({ z: meet * (1 + speed / RUN_SPEED), x, count, speed, ...(hp !== undefined ? { hp } : {}) })),
         },
       ],
       finale: { length: 20 },

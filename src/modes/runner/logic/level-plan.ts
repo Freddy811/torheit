@@ -6,7 +6,7 @@
  * Pure logic: no DOM, no Three.js.
  */
 
-import { groupHalfLength } from '../../../core/logic/enemies.ts';
+import { SHIELD_ENEMY_HP, groupHalfLength } from '../../../core/logic/enemies.ts';
 import { FORMATION_SPACING } from '../../../core/logic/formation.ts';
 import type { Gate } from '../../../core/logic/gates.ts';
 import { DEFAULT_FINALE_LENGTH, type CrateData, type LevelData } from './level-format.ts';
@@ -50,6 +50,8 @@ export interface GroupPlan {
   readonly count: number;
   readonly speed: number;
   readonly x?: number;
+  /** HP of each enemy. Default: one hit is enough. */
+  readonly hp?: number;
 }
 
 export interface CratePlan extends Omit<CrateData, 'at'> {
@@ -135,9 +137,7 @@ export const LAST_CHARGE_MEET = 13;
 /**
  * A horde that storms towards the army as the `slot`-th wave of a section. It
  * is under fire for a much shorter time than a slow wave, so part of it gets
- * through. The speed also sets how hard a mistake hits: the faster the horde,
- * the less its losses depend on the army's size, and the milder the fight
- * goes for an army that is a little too small.
+ * through. Without shields only for levels 1 to 3: see `shieldCharge`.
  */
 export const charge = (speed: number, slot: keyof typeof CHARGE_MEET, count: number): GroupPlan => ({
   meet: CHARGE_MEET[slot],
@@ -146,5 +146,21 @@ export const charge = (speed: number, slot: keyof typeof CHARGE_MEET, count: num
   x: slot === 2 ? 0.8 : -0.8,
 });
 
-/** The last section's charge, which the boss sends from his feet. */
-export const lastCharge = (speed: number, count: number): GroupPlan => ({ meet: LAST_CHARGE_MEET, count, speed, x: 0 });
+/**
+ * The charge from level 4 on (#117): far fewer enemies, but with shields. Most
+ * of them get through whatever the army shoots, so an army that is a little too
+ * small loses about as many soldiers as the planned one, not several times as many.
+ */
+export const shieldCharge = (speed: number, slot: keyof typeof CHARGE_MEET, count: number): GroupPlan => ({
+  ...charge(speed, slot, count),
+  hp: SHIELD_ENEMY_HP,
+});
+
+/** The last section's charge with shields, which the boss sends from his feet. */
+export const lastCharge = (speed: number, count: number): GroupPlan => ({
+  meet: LAST_CHARGE_MEET,
+  count,
+  speed,
+  x: 0,
+  hp: SHIELD_ENEMY_HP,
+});

@@ -30,9 +30,8 @@ export interface Upgrade {
 export const UPGRADE_IDS: readonly UpgradeId[] = ['startArmy', 'fireRate', 'damage', 'coinBonus', 'startWeapon'];
 
 /**
- * One soldier or 5 % fire rate more already leave about 1.5 times the army at
- * the end of a level, because the gates multiply every small lead. So these
- * two cost the most per step.
+ * One soldier or 5 % fire rate more let clearly more gate routes win, damage
+ * hardly any at first. So the first two cost the most per step.
  */
 export const UPGRADES: Readonly<Record<UpgradeId, Upgrade>> = {
   startArmy: { basePrice: 1000, maxStep: 20, perStep: 1 },

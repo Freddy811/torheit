@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SHIELD_ENEMY_HP,
   STANDARD_ENEMY_HP,
   applyHits,
   createEncounter,
@@ -142,6 +143,26 @@ describe('stepEncounter', () => {
     expect(enc.army).toBe(0);
     expect(enc.group.count).toBe(8);
     expect(isDefeated(enc.army)).toBe(true);
+  });
+
+  it('an enemy with a shield falls at the fifth hit (#117)', () => {
+    const group = createEnemyGroup({ count: 3, z: 10, speed: 0, hp: SHIELD_ENEMY_HP });
+    expect([1, 1, 1, 1, 1].map((hits) => applyHits(group, hits, 1))).toEqual([0, 0, 0, 0, 1]);
+    expect(group.count).toBe(2);
+  });
+
+  it('against shields a soldier less costs hardly more than that soldier (#117)', () => {
+    /** Soldiers left of `army` after a charge that costs 100 soldiers 10. */
+    const left = (army: number, count: number, hp: number) => {
+      const enc = createEncounter(army, createEnemyGroup({ count, z: 10, speed: 10, hp }));
+      while (!enc.resolved) stepEncounter(enc, 0.5, config);
+      return enc.army;
+    };
+    const lost = (count: number, hp: number) => left(100, count, hp) - left(90, count, hp);
+    expect(left(100, 210, STANDARD_ENEMY_HP)).toBe(90);
+    expect(left(100, 50, SHIELD_ENEMY_HP)).toBe(90);
+    expect(lost(210, STANDARD_ENEMY_HP)).toBe(30);
+    expect(lost(50, SHIELD_ENEMY_HP)).toBe(14);
   });
 
   it('does not shoot out of range', () => {

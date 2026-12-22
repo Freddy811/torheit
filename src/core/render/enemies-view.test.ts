@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { closeRanks, createEnemyGroup, groupHalfLength } from '../logic/enemies.ts';
+import { SHIELD_ENEMY_HP, STANDARD_ENEMY_HP, closeRanks, createEnemyGroup, groupHalfLength } from '../logic/enemies.ts';
 import { FORMATION_SPACING } from './army-view.ts';
 import { CONTACT_TIME, EnemiesView } from './enemies-view.ts';
 import { FallingView } from './falling-view.ts';
@@ -9,8 +9,8 @@ import type { NumberLabels } from './number-label.ts';
 const DT = 1 / 60;
 const m = new THREE.Matrix4();
 
-function setup(count: number, speed = 0) {
-  const init = { count, z: 30, speed };
+function setup(count: number, speed = 0, hp = STANDARD_ENEMY_HP) {
+  const init = { count, z: 30, speed, hp };
   const group = createEnemyGroup(init);
   const falling = new FallingView(3.25);
   let labelZ = 0;
@@ -28,13 +28,13 @@ function setup(count: number, speed = 0) {
     group,
     view,
     falling,
-    /** One frame in which the logic kills `killed`, seen after `delay` seconds. */
-    frame(killed = 0, delay = DT / 2) {
+    /** One frame in which `shots` hit and the logic kills `killed`, seen after `delay` seconds. */
+    frame(killed = 0, delay = DT / 2, shots = killed) {
       time += DT;
       group.z -= group.speed * DT;
       group.count -= killed;
       closeRanks(group, killed, FORMATION_SPACING);
-      view.hit(0, killed, delay);
+      view.hit(0, killed, delay, shots);
       labels = 0;
       view.update(DT, [group], 0, 0, time);
       falling.update(DT);
@@ -198,5 +198,50 @@ describe('EnemiesView: enemies that were hit fall (#111)', () => {
     s.view.reset();
     s.frame();
     expect([s.standing(), s.fallen()]).toEqual([50, 0]);
+  });
+});
+
+describe('EnemiesView: shields (#117)', () => {
+  /** Shields brighter than at rest. */
+  const lit = (view: EnemiesView) => {
+    const colors = view.shields!.instanceColor!;
+    let n = 0;
+    for (let i = 0; i < view.shields!.count; i++) if (colors.getX(i) > 1.01) n++;
+    return n;
+  };
+
+  it('costs nothing for hordes without', () => {
+    expect(setup(20).view.shields).toBeNull();
+  });
+
+  it('gives every figure one, where the figure is', () => {
+    const s = setup(20, 0, SHIELD_ENEMY_HP);
+    s.frame();
+    const shield = new THREE.Matrix4();
+    expect([s.view.shields!.visible, s.view.shields!.count]).toEqual([true, 20]);
+    for (let i = 0; i < 20; i++) {
+      s.view.mesh.getMatrixAt(i, m);
+      s.view.shields!.getMatrixAt(i, shield);
+      expect(shield).toEqual(m);
+    }
+    for (let i = 0; i < 60; i++) s.frame(i === 0 ? 20 : 0);
+    expect(s.view.shields!.visible).toBe(false);
+  });
+
+  it('light up when shots land that kill nobody, and calm down again', () => {
+    const s = setup(20, 0, SHIELD_ENEMY_HP);
+    s.frame();
+    s.frame(0, 0.2, 3);
+    expect(lit(s.view)).toBe(0);
+    let most = 0;
+    for (let t = 0; t < 0.25; t += DT) {
+      s.frame();
+      most = Math.max(most, lit(s.view));
+    }
+    expect(most).toBeGreaterThan(0);
+    expect(most).toBeLessThanOrEqual(3);
+    expect([s.standing(), s.fallen()]).toEqual([20, 0]);
+    for (let t = 0; t < 0.5; t += DT) s.frame();
+    expect(lit(s.view)).toBe(0);
   });
 });

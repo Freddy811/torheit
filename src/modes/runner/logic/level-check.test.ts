@@ -73,6 +73,21 @@ describe('checkLevel', () => {
     expect(check.wins).toBe(8);
   });
 
+  it('plays only the route it is asked for, with the same result', () => {
+    const level = makeLevel(1, SUMS);
+    const all = checkLevel(level);
+    for (const result of all.routes) expect(checkLevel(level, { route: result.sides }).routes).toEqual([result]);
+  });
+
+  it('can change the army behind a gate (#117)', () => {
+    const level = makeLevel(1, SUMS);
+    const army = (gate: number, change: (n: number) => number) =>
+      checkLevel(level, { route: ['left', 'left', 'left'], change: { gate, army: change } }).best!.army;
+    expect(army(0, (n) => n - 1)).toBe(27); // (10 − 1) × 3
+    expect(army(1, (n) => n - 1)).toBe(29);
+    expect(army(0, () => 0)).toBe(3); // at least one soldier
+  });
+
   it('counts every route behind a gate that takes the whole army as lost', () => {
     const check = checkLevel(makeLevel(1, [{ gates: { left: sub(5), right: add(1) } }, ...SUMS]));
     expect(check.routes).toHaveLength(16);
