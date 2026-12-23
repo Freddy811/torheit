@@ -7,7 +7,6 @@ import {
   lateralLimit,
   sectionIndexAt,
   sectionStart,
-  shieldsAhead,
   steerArmy,
   trackCrates,
   trackEnemies,
@@ -175,26 +174,5 @@ describe('events', () => {
     // left gates: +5 at 10, −3 at 30
     expect(run.army.count).toBe(6);
     expect(gates.army).toBe(run.army); // one army, no copy
-  });
-});
-
-describe('shieldsAhead (#164)', () => {
-  const section = (weapons: boolean, ...hp: number[]) => ({
-    length: 20,
-    gatePair: weapons
-      ? ({ distance: 5, left: { op: 'weapon', weapon: 'rocket' }, right: { op: 'weapon', weapon: 'laser' } } as const)
-      : ({ distance: 5, left: { op: 'add', value: 5 }, right: { op: 'mul', value: 2 } } as const),
-    enemies: hp.map((h) => ({ count: 8, z: 15, speed: 2, hp: h })),
-  });
-  const ahead = (...sections: ReturnType<typeof section>[]) => shieldsAhead({ width: 8, sections, finale: { length: 15 } });
-
-  it('names the next thick shields behind a weapon gate, also some sections later', () => {
-    expect(ahead(section(false, 1), section(true, 1, 140), section(false, 40))).toEqual([0, 140, 0]);
-    expect(ahead(section(true, 1), section(false, 1), section(false, 40, 140))).toEqual([40, 0, 0]);
-  });
-
-  it('says nothing if only thin shields or none come next', () => {
-    expect(ahead(section(true, 12), section(false, 140))).toEqual([0, 0]);
-    expect(ahead(section(true, 1))).toEqual([0]);
   });
 });

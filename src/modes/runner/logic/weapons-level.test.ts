@@ -27,18 +27,19 @@ describe('the test level for weapons', () => {
     expect(check.wins).toBe(check.routes.length);
   });
 
-  it('has every weapon that gates offer, always two to choose from', () => {
+  it('has every weapon that gates offer, always next to soldiers', () => {
     const offered = new Set<string>();
     for (const pair of trackGatePairs(WEAPONS_LEVEL.track)) {
-      if (isGliding(pair) || pair.left.op !== 'weapon' || pair.right.op !== 'weapon') continue;
-      offered.add(pair.left.weapon).add(pair.right.weapon);
-      expect(pair.left.weapon).not.toBe(pair.right.weapon);
+      if (isGliding(pair)) continue;
+      const weapons = [pair.left, pair.right].flatMap((g) => (g.op === 'weapon' ? [g.weapon] : []));
+      expect(weapons.length).toBeLessThan(2);
+      for (const weapon of weapons) offered.add(weapon);
     }
     expect(offered).toEqual(new Set(WEAPON_IDS.filter((w) => w !== 'pistol' && w !== 'mp')));
   });
 
   it('shows stages that rise and a change that starts at stage 1', () => {
-    expect(play(['left', 'left', 'left', 'left', 'left'])).toEqual(['PISTOLE', 'SCHROT', 'SCHROT 2', 'SCHROT 3', 'RAKETE', 'RAKETE 2', 'LASER']);
-    expect(play(['right', 'left', 'left', 'right', 'left'])).toEqual(['PISTOLE', 'MG', 'MG 2', 'SCHROT', 'LASER', 'LASER 2', 'LASER 3']);
+    expect(play(['left', 'left', 'right', 'left', 'right'])).toEqual(['PISTOLE', 'MG', 'MG 2', 'MG 3', 'RAKETE', 'RAKETE 2', 'RAKETE 3']);
+    expect(play(['right', 'left', 'left', 'right', 'right'])).toEqual(['PISTOLE', 'PISTOLE 2', 'PISTOLE 3', 'RAKETE']);
   });
 });

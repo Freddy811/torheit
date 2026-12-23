@@ -15,7 +15,7 @@
 
 import type { Army } from '../../../core/logic/army.ts';
 import type { Crate } from '../../../core/logic/crates.ts';
-import { shieldTier, type EnemyGroupInit } from '../../../core/logic/enemies.ts';
+import type { EnemyGroupInit } from '../../../core/logic/enemies.ts';
 import type { GateRow } from '../../../core/logic/gate-pairs.ts';
 import type { Obstacle } from '../../../core/logic/obstacles.ts';
 import { clampToTrack } from '../../../core/logic/steering.ts';
@@ -88,20 +88,6 @@ export function trackCrates(track: Track): Crate[] {
 /** All enemy groups of the track in section order. */
 export function trackEnemies(track: Track): EnemyGroupInit[] {
   return track.sections.flatMap((s) => s.enemies ?? []);
-}
-
-/**
- * HP of the shields each gate pair warns of (#164), in the order of
- * `trackGatePairs`: those of the next shield bearers behind a weapon gate, if
- * they are thick enough for the choice to hang on them. 0 for every other pair.
- */
-export function shieldsAhead(track: Track): number[] {
-  return track.sections.flatMap(({ gatePair }, i) => {
-    if (!gatePair) return [];
-    if (!('left' in gatePair) || gatePair.left.op !== 'weapon' || gatePair.right.op !== 'weapon') return [0];
-    const next = track.sections.slice(i).flatMap((s) => s.enemies ?? []).find(({ hp = 1 }) => shieldTier(hp) > 0);
-    return [next && shieldTier(next.hp!) > 1 ? next.hp! : 0];
-  });
 }
 
 /** All obstacles of the track in section order. */

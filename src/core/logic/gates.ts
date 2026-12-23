@@ -91,7 +91,7 @@ export function isGoodGate(gate: Gate): boolean {
   return gate.op === 'add' || gate.op === 'mul';
 }
 
-/** Label shown on the gate, e.g. "+20", "−15", "×3", "÷4"; a shooting gate at 0 shows "0", a weapon gate its weapon ("SCHROT"). */
+/** Label shown on the gate, e.g. "+20", "−15", "×3", "÷4"; a shooting gate at 0 shows "0", a weapon gate its weapon ("MG"). */
 export function gateLabel(gate: Gate): string {
   if (gate.op === 'weapon') return WEAPONS[gate.weapon].label;
   if (gate.op === 'shoot') {

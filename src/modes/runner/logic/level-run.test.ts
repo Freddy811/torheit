@@ -5,7 +5,7 @@ import { groupHalfLength, type EnemyGroupInit } from '../../../core/logic/enemie
 import { OBSTACLE_DEFAULTS, obstacleRect, type Obstacle } from '../../../core/logic/obstacles.ts';
 import { DEFAULT_BOSS, type BossConfig } from './boss.ts';
 import type { GatePair } from '../../../core/logic/gate-pairs.ts';
-import { addVehicle, vehicleStrength } from '../../../core/logic/vehicles.ts';
+import { addTank } from '../../../core/logic/tanks.ts';
 import { STEER_RESPONSIVENESS, stepSteering, type SteeringState } from '../../../core/logic/steering.ts';
 import { LOGIC_STEP, createLevelRun, stepLevel, type LevelRun } from './level-run.ts';
 import { finaleStart, trackLength, type Track } from './track.ts';
@@ -408,12 +408,8 @@ describe('LevelRun: obstacles (#31)', () => {
     expect(obstacleRect(obstacles[0]!, level.shown.time)).toEqual(before);
   });
 
-  it('spare helicopters, and cost the level if nobody is left', () => {
+  it('cost the level if nobody is left', () => {
     const wall: Obstacle = { kind: 'abyss', z: 20, x: 0, phase: 0, ...OBSTACLE_DEFAULTS.abyss, width: 7 };
-    const level = makeLevel(makeTrack({ obstacles: [wall] }), 20, 1e6);
-    addVehicle(level.army.vehicles, 'helicopter');
-    runUntil(level, () => level.army.distance > 40);
-    expect(level.army.count).toBe(5);
     const lost = makeLevel(makeTrack({ obstacles: [wall] }), 20, 1e6);
     runUntil(lost, () => lost.outcome !== null);
     expect(lost.outcome).toBe('defeat');
@@ -433,12 +429,12 @@ describe('LevelRun: obstacles (#31)', () => {
 
 describe('LevelRun: weapon gates (#26)', () => {
   const track = makeTrack({
-    gatePair: { distance: 10, left: { op: 'weapon', weapon: 'shotgun' }, right: { op: 'weapon', weapon: 'laser' } },
+    gatePair: { distance: 10, left: { op: 'weapon', weapon: 'rocket' }, right: { op: 'weapon', weapon: 'machineGun' } },
     crates: [{ z: 40, x: 0, width: 1.6, hp: 10_000, content: { kind: 'soldiers', amount: 1 } }],
   });
 
   it('switch the weapon on the chosen side and keep the army size', () => {
-    for (const [x, weapon] of [[-1, 'shotgun'], [1, 'laser']] as const) {
+    for (const [x, weapon] of [[-1, 'rocket'], [1, 'machineGun']] as const) {
       const level = makeLevel(track, 12);
       runUntil(level, () => level.army.distance > 10, x);
       expect(level.armament.weapon).toBe(weapon);
@@ -450,10 +446,10 @@ describe('LevelRun: weapon gates (#26)', () => {
   it('the new weapon shoots from then on', () => {
     const level = makeLevel(track, 10);
     runUntil(level, () => level.army.distance > 30, 1);
-    // Laser from the gate on: 15 beams of 5 per second.
+    // Machine gun from the gate on: 30 shots of 2 per second.
     const before = level.field.crates[0]!.hp;
     runUntil(level, () => level.army.distance > 36, 1);
-    expect(before - level.field.crates[0]!.hp).toBe(5 * 15 * 1);
+    expect(before - level.field.crates[0]!.hp).toBe(2 * 30 * 1);
   });
 });
 
@@ -488,9 +484,9 @@ describe('LevelRun: upgrades (#36)', () => {
   it('a weapon crate and a gate with the own weapon raise it, another gate starts at stage 1; the boost stays (#164)', () => {
     const boost = { damage: 20, fireRate: 5, range: 0 };
     const crates = [crate(20, { kind: 'weapon' })];
-    const fromCrate = createLevelRun(makeTrack({ crates }), 10, 'laser', DEFAULT_BOSS, CONFIG, boost);
+    const fromCrate = createLevelRun(makeTrack({ crates }), 10, 'rocket', DEFAULT_BOSS, CONFIG, boost);
     runUntil(fromCrate, () => fromCrate.field.crates[0]!.status !== 'standing');
-    expect(fromCrate.armament).toMatchObject({ weapon: 'laser', stage: 2, boost });
+    expect(fromCrate.armament).toMatchObject({ weapon: 'rocket', stage: 2, boost });
 
     const throughGate = (own: WeaponId) => {
       const mg = { op: 'weapon', weapon: 'machineGun' } as const;
@@ -505,59 +501,48 @@ describe('LevelRun: upgrades (#36)', () => {
   });
 });
 
-describe('LevelRun: vehicles (#29)', () => {
-  const tankCrate: Crate = { z: 15, x: 0, width: 1.6, hp: 5, content: { kind: 'vehicle', vehicle: 'tank' } };
+describe('LevelRun: tanks (#29, #171)', () => {
+  const tankCrate: Crate = { z: 15, x: 0, width: 1.6, hp: 5, content: { kind: 'tank' } };
 
-  it('join from a crate, count for their worth and are not multiplied by a gate', () => {
-    const track = makeTrack({ crates: [tankCrate], gatePair: { distance: 20, left: { op: 'mul', value: 3 }, right: { op: 'mul', value: 3 } } });
-    const level = makeLevel(track, 12, 1e6);
-    runUntil(level, () => level.army.vehicles.length > 0);
-    expect(level.army.count).toBe(22);
-    runUntil(level, () => level.army.distance > 21);
-    expect(level.army.count).toBe(66);
-    expect(level.army.vehicles).toHaveLength(1);
+  it('join from a crate, are no soldiers, and neither a gate nor a fight takes them', () => {
+    const track = makeTrack({ crates: [tankCrate], enemies: [{ z: 45, count: 300, speed: 0 }], gatePair: { distance: 20, left: { op: 'div', value: 2 }, right: { op: 'div', value: 2 } } });
+    const level = makeLevel(track, 200, 1e6);
+    runUntil(level, () => level.army.tanks.length > 0);
+    expect(level.army.count).toBe(200);
+    runUntil(level, () => level.contacts.length > 0);
+    expect(level.army.count).toBeLessThan(100);
+    expect(level.army.tanks).toHaveLength(1);
   });
 
-  it('a red gate takes soldiers first, then the tank bit by bit', () => {
-    const level = makeLevel(makeTrack({ gatePair: { distance: 5, left: { op: 'div', value: 3 }, right: { op: 'div', value: 3 } } }), 22, 1e6);
-    addVehicle(level.army.vehicles, 'tank');
-    runUntil(level, () => level.army.distance > 6);
-    expect(level.army.count).toBe(7);
-    expect(level.army.vehicles).toMatchObject([{ kind: 'tank', strength: 7 }]);
+  it('make a clear difference beside few soldiers and beside thousands', () => {
+    // A horde that overruns the soldiers alone.
+    for (const [soldiers, enemies] of [[50, 260], [8000, 37_000]] as const) {
+      const lost = [0, 1].map((tanks) => {
+        const level = makeLevel(makeTrack({ enemies: [{ z: 45, count: enemies, speed: 0 }] }), soldiers, 1e6);
+        for (let n = 0; n < tanks; n++) addTank(level.army.tanks);
+        runUntil(level, () => level.army.distance > 50);
+        return soldiers - level.army.count;
+      });
+      expect(lost[0]).toBe(soldiers);
+      expect(lost[1]).toBeLessThan(0.5 * soldiers);
+    }
   });
 
-  it('a tank falls after exactly 10 enemies', () => {
-    const fight = (enemies: number) => {
-      const level = makeLevel(makeTrack({ enemies: [{ z: 3, count: enemies, speed: 0 }] }), 15, 1e6);
-      addVehicle(level.army.vehicles, 'tank');
-      addVehicle(level.army.vehicles, 'helicopter');
-      for (const v of level.army.vehicles) v.loaded = -1e6; // only the contact counts
-      runUntil(level, () => level.contacts.length > 0);
-      return { count: level.army.count, kinds: level.army.vehicles.map((v) => v.kind) };
-    };
-    expect(fight(9)).toEqual({ count: 6, kinds: ['tank', 'helicopter'] });
-    expect(fight(10)).toEqual({ count: 5, kinds: ['helicopter'] });
-    expect(fight(12)).toEqual({ count: 3, kinds: ['helicopter'] });
-  });
-
-  it('gives the same result at any frame rate, and the vehicles never count for more than the army', () => {
+  it('gives the same result at any frame rate', () => {
     const track = makeTrack({ crates: [tankCrate], enemies: [{ z: 40, count: 90, speed: 3 }, { z: 58, count: 60, speed: 3 }] });
     const results = [1 / 30, 1 / 60, 1 / 144].map((dt) => {
       const level = makeLevel(track, 40, 400);
-      for (let i = 0; i < 20000 && level.outcome === null; i++) {
-        stepLevel(level, dt, 0);
-        if (vehicleStrength(level.army.vehicles) > level.army.count) throw new Error('vehicles count for more than the army');
-      }
-      return { outcome: level.outcome, count: level.army.count, vehicles: level.army.vehicles };
+      for (let i = 0; i < 20000 && level.outcome === null; i++) stepLevel(level, dt, 0);
+      return { outcome: level.outcome, count: level.army.count, tanks: level.army.tanks };
     });
     expect(results[0]!.outcome).toBe('victory');
     expect(results[1]).toEqual(results[0]);
     expect(results[2]).toEqual(results[0]);
   });
 
-  it('tells the shots of a tank from those of the soldiers', () => {
+  it('tells the shells of a tank from the shots of the soldiers', () => {
     const level = makeLevel(makeTrack({ enemies: [{ z: 32, count: 900, speed: 0 }] }), 50, 1e6);
-    addVehicle(level.army.vehicles, 'tank');
+    addTank(level.army.tanks);
     const by = new Set<string | undefined>();
     runUntil(level, () => {
       for (const h of level.hits) by.add(h.by);

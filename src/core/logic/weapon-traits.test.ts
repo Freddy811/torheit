@@ -10,9 +10,6 @@ import {
   WEAPON_IDS,
   blastEnemies,
   createArmament,
-  damagePerSecond,
-  groupLine,
-  hitRate,
   isWeaponId,
   stepShooting,
   type Battlefield,
@@ -53,55 +50,20 @@ const shootingPair = (distance: number, value = -100, max = 100): GatePair => ({
 });
 
 describe('the weapon table', () => {
-  it('has all six weapons of the GDD, each keyed by its id', () => {
-    expect(WEAPON_IDS).toEqual(['pistol', 'mp', 'shotgun', 'machineGun', 'rocket', 'laser']);
+  it('has all weapons of the GDD, each keyed by its id', () => {
+    expect(WEAPON_IDS).toEqual(['pistol', 'mp', 'machineGun', 'rocket']);
     for (const id of WEAPON_IDS) {
       expect(WEAPONS[id].id).toBe(id);
       expect(WEAPONS[id].label).toMatch(/^[A-Z]+$/);
     }
-    expect(isWeaponId('laser')).toBe(true);
+    expect(isWeaponId('rocket')).toBe(true);
     expect(isWeaponId('bazooka')).toBe(false);
     expect(isWeaponId(undefined)).toBe(false);
   });
 
-  it('keeps the GDD damage: 3 per pellet with 5 pellets, 20 per rocket, 5 per beam', () => {
-    expect(WEAPONS.shotgun).toMatchObject({ damage: 3, pellets: 5 });
+  it('keeps the GDD damage: 20 per rocket, 2 per shot of the machine gun', () => {
     expect(WEAPONS.rocket.damage).toBe(20);
-    expect(WEAPONS.laser.damage).toBe(5);
-  });
-});
-
-describe('shotgun: spread', () => {
-  it('up close every pellet hits an enemy of its own', () => {
-    const f = field([], [{ z: 105, count: 50, speed: 0 }]);
-    expect(kills(shoot('shotgun', 1, f))).toBe(5);
-    expect(f.enemies[0]!.count).toBe(45);
-  });
-
-  it('further away the pellets spread and fewer hit', () => {
-    expect(hitRate(WEAPONS.shotgun, 11.5)).toBe(5);
-    expect(hitRate(WEAPONS.shotgun, 23)).toBeCloseTo(5 / 4);
-    const f = field([], [{ z: 123, count: 50, speed: 0 }]);
-    expect(kills(shoot('shotgun', 8, f))).toBe(10);
-  });
-
-  it('has a short range', () => {
-    expect(WEAPONS.shotgun.range).toBeLessThan(WEAPONS.pistol.range);
-    const f = field([], [{ z: ARMY_AT + WEAPONS.shotgun.range + 1, count: 50, speed: 0 }]);
-    expect(shoot('shotgun', 10, f)).toEqual([]);
-  });
-
-  it('deals 3 per pellet: 15 per volley on a crate up close', () => {
-    const f = field([crate(106, 100)]);
-    shoot('shotgun', 2, f);
-    expect(f.crates[0]!.hp).toBe(100 - 2 * 15);
-  });
-
-  it('raises a shooting gate by 1 for every pellet that hits', () => {
-    const f = field([], [], [shootingPair(106)]);
-    const events = shoot('shotgun', 3, f, 1);
-    expect(events.reduce((sum, e) => sum + e.shots, 0)).toBe(15);
-    expect(f.gates![0]!.gate.value).toBe(-100 + 15);
+    expect(WEAPONS.machineGun.damage).toBe(2);
   });
 });
 
@@ -146,67 +108,20 @@ describe('rocket launcher: area damage', () => {
   });
 });
 
-describe('laser: piercing', () => {
-  it('goes through several enemies of a long horde', () => {
-    expect(groupLine(1)).toBe(1);
-    expect(groupLine(300)).toBeGreaterThan(WEAPONS.laser.pierce);
-    const f = field([], [{ z: 120, count: 300, speed: 0 }]);
-    expect(kills(shoot('laser', 1, f))).toBe(WEAPONS.laser.pierce);
+describe('weapons against each other, per soldier (#171)', () => {
+  /** Kills per second of one soldier in a standing group at medium distance. */
+  const killRate = (weapon: WeaponId, hp = 1) => kills(shoot(weapon, 10, field([], [{ z: ARMY_AT + 20, count: 1000, speed: 0, hp }]), 0, 4)) / 40;
+
+  it('the machine gun beats what the player starts with, the rocket launcher beats the machine gun', () => {
+    for (const hp of [2, 20]) {
+      expect(killRate('machineGun', hp)).toBeGreaterThan(1.5 * killRate('mp', hp));
+      expect(killRate('mp', hp)).toBeGreaterThan(killRate('pistol', hp));
+      expect(killRate('rocket', hp)).toBeGreaterThan(1.5 * killRate('machineGun', hp));
+    }
   });
 
-  it('kills fewer in a short group and goes on to the target behind it', () => {
-    const f = field([crate(108, 10)], [{ z: 105, count: 1, speed: 0 }]);
-    const events = shoot('laser', 1, f);
-    expect(f.enemies[0]!.count).toBe(0);
-    expect(f.crates[0]!.hp).toBe(10 - 5);
-    expect(events.map((e) => e.target.kind)).toEqual(['enemy', 'crate']);
-  });
-
-  it('raises a shooting gate by 1 per beam and hits what is behind it', () => {
-    const f = field([crate(115, 20)], [], [shootingPair(110)]);
-    shoot('laser', 2, f, 1);
-    expect(f.gates![0]!.gate.value).toBe(-100 + 3);
-    expect(f.crates[0]!.hp).toBe(20 - 3 * 5);
-  });
-
-  it('stops after its pierce: targets further back stay untouched', () => {
-    const crates = [crate(104, 50), crate(105, 50), crate(106, 50), crate(107, 50), crate(108, 50)];
-    const f = field(crates);
-    shoot('laser', 1, f);
-    expect(f.crates.map((c) => c.hp)).toEqual([45, 45, 45, 45, 50]);
-  });
-
-  it('deals 7.5 damage per second on a single target, far less than the rocket launcher', () => {
-    expect(damagePerSecond(1, WEAPONS.laser)).toBe(7.5);
-  });
-});
-
-describe('each weapon from the gates beats its rival in its own field, per soldier (#164)', () => {
-  /** Kills per second of one soldier in a standing group of `count` at `distance`. */
-  const killRate = (weapon: WeaponId, count: number, distance: number, hp = 1) =>
-    kills(shoot(weapon, 10, field([], [{ z: ARMY_AT + distance, count, speed: 0, hp }]), 0, 4)) / 40;
-
-  it('shotgun or machine gun: groups that are near, or everything further away and shooting gates', () => {
-    expect(killRate('shotgun', 300, 10)).toBeGreaterThan(1.5 * killRate('machineGun', 300, 10));
-    expect(killRate('machineGun', 300, 20)).toBeGreaterThan(1.2 * killRate('shotgun', 300, 20));
-    const gateHits = (weapon: WeaponId) => {
-      const f = field([], [], [shootingPair(120, -1000, 1000)]);
-      shoot(weapon, 10, f, 1);
-      return f.gates![0]!.gate.value + 1000;
-    };
-    expect(gateHits('machineGun')).toBeGreaterThan(1.2 * gateHits('shotgun'));
-  });
-
-  it('rocket launcher or laser: thick shields, crates and the boss, or long hordes', () => {
-    expect(killRate('laser', 1000, 20)).toBeGreaterThan(killRate('rocket', 1000, 20));
-    expect(killRate('rocket', 1000, 20, 20)).toBeGreaterThan(2 * killRate('laser', 1000, 20, 20));
-    // The army stops 20 before the boss.
-    expect(damagePerSecond(1, WEAPONS.rocket, 20)).toBeGreaterThan(2 * damagePerSecond(1, WEAPONS.laser, 20));
-  });
-
-  it('rocket launcher and laser at stage 1 are at least as good against hordes as the machine gun at its last stage', () => {
-    const last = 3 * (1 + (STAGE_BONUS.fireRate / 100) * (MAX_STAGE - 1));
-    for (const weapon of ['rocket', 'laser'] as const) expect(killRate(weapon, 1000, 20), weapon).toBeGreaterThanOrEqual(last);
+  it('the rocket launcher at stage 1 is at least as good against hordes as the machine gun at its last stage', () => {
+    expect(killRate('rocket')).toBeGreaterThanOrEqual(3 * (1 + (STAGE_BONUS.fireRate / 100) * (MAX_STAGE - 1)));
   });
 });
 
@@ -219,10 +134,10 @@ describe('weapons from crates and gates', () => {
   });
 
   it('a weapon gate keeps the army size, is never red and shows its weapon', () => {
-    const gate = { op: 'weapon', weapon: 'shotgun' } as const;
+    const gate = { op: 'weapon', weapon: 'rocket' } as const;
     expect(applyGate(37, gate)).toBe(37);
     expect(isGoodGate(gate)).toBe(true);
-    expect(gateLabel(gate)).toBe('SCHROT');
+    expect(gateLabel(gate)).toBe('RAKETE');
     expect(gateLabel({ op: 'weapon', weapon: 'machineGun' })).toBe('MG');
   });
 });

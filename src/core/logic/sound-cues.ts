@@ -11,8 +11,7 @@
 
 import { isGoodGate, type Gate } from './gates.ts';
 import type { SoundId } from './sound-synth.ts';
-import type { VehicleKind } from './vehicles.ts';
-import { WEAPONS, isWeaponId, type HitEvent, type WeaponId } from './weapons.ts';
+import type { HitEvent, WeaponId } from './weapons.ts';
 
 export interface SoundCue {
   readonly sound: SoundId;
@@ -31,13 +30,10 @@ export const VOLUME: Readonly<Record<SoundId, number>> = {
   weapon: 0.35,
   pistol: 0.3,
   mp: 0.22,
-  shotgun: 0.4,
   machineGun: 0.22,
   rocket: 0.35,
   explosion: 0.28,
-  laser: 0.2,
   tank: 0.5,
-  helicopter: 0.22,
   crate: 0.5,
   loss: 0.5,
   bossStrike: 0.7,
@@ -46,19 +42,16 @@ export const VOLUME: Readonly<Record<SoundId, number>> = {
   defeat: 0.45,
 };
 
-/** Who shoots: the soldiers with a weapon, or a vehicle with its own gun. */
-export type Shooter = WeaponId | VehicleKind;
+/** Who shoots: the soldiers with a weapon, or a tank. */
+export type Shooter = WeaponId | 'tank';
 
 /** At most this many shots per second are heard. */
 const SHOTS: Readonly<Record<Shooter, number>> = {
   pistol: 8,
   mp: 14,
-  shotgun: 5,
   machineGun: 14,
   rocket: 4,
-  laser: 7,
   tank: 4,
-  helicopter: 6,
 };
 
 /** Sounds playing at the same time; shots leave room for everything else. */
@@ -115,12 +108,9 @@ export interface ShotSounds {
 const perShooter = (): Record<Shooter, number> => ({
   pistol: 0,
   mp: 0,
-  shotgun: 0,
   machineGun: 0,
   rocket: 0,
-  laser: 0,
   tank: 0,
-  helicopter: 0,
 });
 
 export function createShotSounds(): ShotSounds {
@@ -132,17 +122,10 @@ export function resetShotSounds(sounds: ShotSounds): void {
   Object.assign(sounds.unheard, perShooter());
 }
 
-/** Shots behind the hits of `e`: a shotgun and a laser report several hits per shot. */
-function shotsOf(e: HitEvent, shooter: Shooter): number {
-  if (!isWeaponId(shooter)) return e.shots;
-  const { pellets, pierce } = WEAPONS[shooter];
-  return e.shots / (pellets * pierce);
-}
-
 /**
  * Adds what is heard of a frame's shots to `out`. `weapon`: the one the
  * soldiers are seen shooting with. `flightTime`: how long a shot is seen on
- * its way over a distance; a rocket explodes that much later. `random` in
+ * its way over a distance; a rocket or shell explodes that much later. `random` in
  * [0, 1) keeps the shots from sounding like a machine.
  */
 export function shotCues(
@@ -158,7 +141,7 @@ export function shotCues(
   for (const key in sounds.wait) sounds.wait[key as Shooter] -= dt;
   for (const e of hits) {
     const shooter = e.by ?? weapon;
-    sounds.unheard[shooter] += shotsOf(e, shooter);
+    sounds.unheard[shooter] += e.shots;
     if (sounds.wait[shooter] > 0) continue;
     // 0 for a single shot, 1 for some 30 at once.
     const dense = Math.min(1, Math.log10(Math.max(1, sounds.unheard[shooter])) / 1.5);
@@ -166,6 +149,6 @@ export function shotCues(
     sounds.wait[shooter] = (0.9 + 0.2 * random()) / SHOTS[shooter];
     const semitones = 3 * random() - 1.5 - 2 * dense;
     out.push({ sound: shooter, gain: (0.75 + 0.25 * dense) * (0.85 + 0.15 * random()), semitones });
-    if (shooter === 'rocket') out.push({ sound: 'explosion', semitones, delay: flightTime(shooter, e.z - armyDistance) });
+    if (shooter === 'rocket' || shooter === 'tank') out.push({ sound: 'explosion', semitones, delay: flightTime(shooter, e.z - armyDistance) });
   }
 }

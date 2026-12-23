@@ -52,7 +52,7 @@ describe('shopContent', () => {
   it('is honest about damage and the submachine gun', () => {
     const flow = shop(0);
     expect(row(flow, 'damage').note).toMatch(/Kisten und Bosse, ab Stufe 3 auch gegen Schilde/);
-    expect(row(flow, 'mp').note).toMatch(/bis zum ersten Waffentor/);
+    expect(row(flow, 'mp').note).toMatch(/bis du eine andere Waffe nimmst/);
   });
 
   it('tells how many coins are missing', () => {

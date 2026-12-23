@@ -4,9 +4,9 @@ import { hammerLift } from '../../../core/logic/obstacles.ts';
 import { createRandom, mixSeed } from '../../../core/logic/random.ts';
 import { GATE_BLOCKS, GLIDE_BLOCKS, TARGET_BLOCKS, armsFor, blocksFor, featuresFor, obstaclesFor, round2 } from './level-blocks.ts';
 import { checkLevel } from './level-check.ts';
-import { DEFAULT_FINALE_LENGTH, loadLevel, validateLevel } from './level-format.ts';
+import { loadLevel, validateLevel } from './level-format.ts';
 import { MAX_SWING, attemptLevel, difficulty, generateLevel, shieldHp, winChance } from './level-generator.ts';
-import { WEAPON_IDS, damagePerSecond, stagedWeapon, type WeaponId } from '../../../core/logic/weapons.ts';
+import { WEAPON_IDS, stagedWeapon, type WeaponId } from '../../../core/logic/weapons.ts';
 import { RUN_SPEED } from './runner-config.ts';
 import { worstSmallMistake } from './small-mistakes.ts';
 import { finaleStart, trackGatePairs, trackObstacles } from './track.ts';
@@ -29,14 +29,14 @@ describe('the random numbers', () => {
 });
 
 /** Needs only a few attempts, so the tests stay quick. */
-const SEED = 13;
+const SEED = 17;
 
 describe('generateLevel', () => {
   const level = generateLevel(13, SEED);
 
   it('makes the same level from the same number and seed, and another one from another seed', () => {
     expect(attemptLevel(13, SEED, level.attempt)).toEqual(level);
-    expect(generateLevel(13, 19).data).not.toEqual(level.data);
+    expect(generateLevel(13, 32).data).not.toEqual(level.data);
   }, 60_000);
 
   it('throws away attempts that do not pass and takes the first one that does', () => {
@@ -58,7 +58,7 @@ describe('generateLevel', () => {
 
   it('places the obstacles of the level, the hammer so that it strikes as the army is below it (#135)', () => {
     // If the generator changes: `npm run levels -- 12 12 --seed 12 --dry`.
-    const obstacles = trackObstacles(loadLevel(attemptLevel(12, 12, 2755)!.data).track);
+    const obstacles = trackObstacles(loadLevel(attemptLevel(12, 12, 211)!.data).track);
     expect(obstacles.map((o) => o.kind)).toEqual(['hammer', 'hammer']);
     for (const o of obstacles) {
       expect(hammerLift(o, o.z / RUN_SPEED + 0.01)).toBe(0);
@@ -71,8 +71,8 @@ describe('generateLevel', () => {
   });
 
   describe('far beyond the levels of today (#51)', () => {
-    // The first attempt that passes with this seed. If the generator changes: `npm run levels -- 40 40 --seed 3 --dry`.
-    const far = attemptLevel(40, 3, 1838)!;
+    // The first attempt that passes with this seed. If the generator changes: `npm run levels -- 40 40 --dry`.
+    const far = attemptLevel(40, 40, 587)!;
 
     it('makes a valid level with everything that level 40 has (#146)', () => {
       expect(far).not.toBeNull();
@@ -84,15 +84,14 @@ describe('generateLevel', () => {
       expect(rows.filter(isGliding)).toHaveLength(features.catches + features.dodges);
       const crates = track.sections.flatMap((s) => (s.crates ?? []).map((c) => c.content));
       expect(crates).toEqual(expect.arrayContaining([...features.crates, { kind: 'weapon' }]));
-      const weaponGates = rows.filter((row) => !isGliding(row) && row.left.op === 'weapon' && row.right.op === 'weapon');
+      const weaponGates = rows.filter((row) => !isGliding(row) && [row.left.op, row.right.op].includes('weapon'));
       expect(weaponGates).toHaveLength(armsFor(40).gates.length);
     });
 
     it('has a + on the planned route at the last gate, which shrinks every earlier lead or lag (#146)', () => {
       const last = trackGatePairs(loadLevel(far.data).track).at(-1)!;
       if (isGliding(last)) throw new Error('the last gate glides');
-      const [good, bad] = far.route.at(-1) === 'left' ? [last.left, last.right] : [last.right, last.left];
-      expect([good.op, bad.op]).toEqual(['add', 'mul']);
+      expect((far.route.at(-1) === 'left' ? last.left : last.right).op).toBe('add');
     });
 
     it('lets the boss fall halfway between two strikes, after four of them (#146)', () => {
@@ -135,8 +134,8 @@ describe('the difficulty', () => {
       expect(b.strikeInterval).toBeLessThanOrEqual(a.strikeInterval);
       expect(b.fightLoss).toBeGreaterThanOrEqual(a.fightLoss);
       expect(b.pressure).toBeGreaterThanOrEqual(a.pressure);
-      // A seventh gate doubles the routes.
-      expect(b.maxWins / 2 ** b.sections).toBeLessThanOrEqual(a.maxWins / 2 ** a.sections);
+      // Levels with a gate more have twice the routes.
+      expect(b.maxWins / 2 ** b.sections).toBeLessThan(0.08);
       expect(b.obstacles).toBeGreaterThanOrEqual(a.obstacles);
     }
   });
@@ -181,31 +180,28 @@ describe('the blocks', () => {
     }
   });
 
-  it('offer shotgun or machine gun from 7 on, a weapon crate from 11 on, rocket launcher or laser from 15 on (#164)', () => {
-    for (let n = 7; n <= 20; n++) {
+  it('offer the machine gun from 7 on, a weapon crate from 11 on, the rocket launcher from 15 on, each next to soldiers (#171)', () => {
+    for (let n = 7; n < 60; n++) {
       const { gates, crates } = armsFor(n);
-      expect(gates.map(({ good, bad }) => [good, bad].sort()), `level ${n}`).toEqual([['machineGun', 'shotgun'], ...(n < 15 ? [] : [['laser', 'rocket']])]);
+      expect(new Set(gates.map((g) => g.weapon)), `level ${n}`).toEqual(new Set(n < 15 ? ['machineGun'] : ['machineGun', 'rocket']));
+      expect(gates[0]!.weapon).toBe('machineGun');
       expect(crates).toBe(n < 11 ? 0 : 1);
-      // Only where the player can see what is coming, the wrong weapon may cost the level.
-      expect(gates.map((g) => g.forgiven !== null)).toEqual(n < 15 ? [true] : [true, false]);
+      // The boss gets HP for the weapon carried, so whoever starts with the MP must not run into him with it.
+      expect(gates.some((g) => g.take)).toBe(true);
     }
   });
 
-  it('plan the last weapon gate for what hurts the boss about as much with either weapon, from 21 on (#146)', () => {
-    for (let n = 21; n < 60; n++) {
-      const { gates, stacked } = armsFor(n);
-      // A laser gets to stage 3 there, or else the boss would be too weak for rockets.
-      if (gates.at(-1)!.good === 'laser') expect(stacked && gates.at(-2)!.good === 'laser', `level ${n}`).toBe(true);
+  it('make the weapon the right choice at some gates and the soldiers at others (#171)', () => {
+    const takes = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => armsFor(from + i).gates.map((g) => g.take)).flat();
+    for (const [from, to] of [[7, 10], [11, 14], [15, 20], [21, 30]] as const) {
+      expect(takes(from, to)).toContain(true);
+      expect(takes(from, to)).toContain(false);
     }
-    const perSecond = (weapon: WeaponId, stage: number) => damagePerSecond(1, stagedWeapon(weapon, stage), DEFAULT_FINALE_LENGTH);
-    expect(perSecond('laser', 3) / perSecond('rocket', 1)).toBeGreaterThan(0.9);
-    expect(perSecond('laser', 1) / perSecond('rocket', 1)).toBeLessThan(0.5);
   });
 
   it('make the shields as thick as the weapon needs (#164)', () => {
     const hp = (weapon: WeaponId, stage = 1) => shieldHp(stagedWeapon(weapon, stage), 28);
-    expect(hp('rocket')).toBeGreaterThan(hp('laser'));
-    expect(hp('laser')).toBeGreaterThan(hp('machineGun'));
+    expect(hp('rocket')).toBeGreaterThan(hp('machineGun'));
     for (const weapon of WEAPON_IDS) expect(hp(weapon, 2), weapon).toBeGreaterThanOrEqual(hp(weapon));
   });
 
@@ -221,15 +217,15 @@ describe('the blocks', () => {
       return [f.catches + f.dodges > 0 && 'glide', ...f.crates.map((c) => c.kind), armsFor(number).gates.length > 2 && 'weapon gate'].filter(Boolean);
     };
     expect(featuresFor(20)).toBeNull();
-    expect([21, 22, 23, 24].map((n) => [...new Set(kinds(n))])).toEqual([['glide'], ['boost'], ['vehicle'], ['weapon gate']]);
-    // A gliding gate or a third weapon gate, never both: there would be no room to grow.
+    expect([21, 22, 23, 24].map((n) => [...new Set(kinds(n))])).toEqual([['glide'], ['boost'], ['tank'], ['weapon gate']]);
+    // A gliding gate, a third weapon gate or neither, never both: there would be no room to grow.
     for (let n = 25; n < 60; n++) {
-      expect(kinds(n), `level ${n}`).toEqual(expect.arrayContaining(['vehicle', 'boost']));
-      expect(kinds(n).filter((kind) => kind === 'glide' || kind === 'weapon gate'), `level ${n}`).toHaveLength(1);
+      expect(kinds(n), `level ${n}`).toEqual(expect.arrayContaining(['tank', 'boost']));
+      expect(kinds(n).filter((kind) => kind === 'glide' || kind === 'weapon gate'), `level ${n}`).toHaveLength([1, 0, 1, 0, 1, 1][(n - 25) % 6]!);
     }
     const mixed = Array.from({ length: 6 }, (_, i) => featuresFor(25 + i)!);
-    const contents = mixed.flatMap((f) => f.crates.map((c) => (c.kind === 'vehicle' ? c.vehicle : c.kind === 'boost' ? c.boost : c.kind)));
-    expect(new Set(contents)).toEqual(new Set(['tank', 'helicopter', 'fireRate', 'damage', 'range']));
+    const contents = mixed.flatMap((f) => f.crates.map((c) => (c.kind === 'boost' ? c.boost : c.kind)));
+    expect(new Set(contents)).toEqual(new Set(['tank', 'fireRate', 'damage', 'range']));
   });
 
   it('give gliding gates that are worth hitting or missing (#146)', () => {

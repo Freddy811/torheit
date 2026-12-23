@@ -6,7 +6,8 @@ import { currentGate, glideX, isGliding } from '../../../core/logic/gate-pairs.t
 import type { Gate } from '../../../core/logic/gates.ts';
 import { MAX_FALL_TIME } from '../../../core/logic/falling.ts';
 import { OBSTACLE_DEFAULTS, type Obstacle } from '../../../core/logic/obstacles.ts';
-import { VEHICLES, addVehicle } from '../../../core/logic/vehicles.ts';
+import { addTank } from '../../../core/logic/tanks.ts';
+import { shellBlast } from '../../../core/render/shots-view.ts';
 import type { WeaponId } from '../../../core/logic/weapons.ts';
 import { DEFAULT_BOSS } from '../logic/boss.ts';
 import { GATES_LEVEL } from '../logic/gates-level.ts';
@@ -139,19 +140,6 @@ describe('LevelScene: upgrades from crates (#27)', () => {
 describe('LevelScene: shots of the other weapons (#28)', () => {
   const crate: Crate = { z: 20, x: 0, width: 1.6, hp: 1000, content: { kind: 'soldiers', amount: 5 } };
 
-  it('shows one laser beam per shot, through the crate into the horde behind it', () => {
-    const { level, scene, step } = setup(crate, 1, 'laser', [{ z: 26, count: 40, speed: 0 }]);
-    let f = 0;
-    while (level.hits.length === 0 && f++ < 300) step();
-    expect(level.hits).toHaveLength(2);
-    const { mesh } = scene.shots.beams;
-    expect(mesh.count).toBe(2 + 4); // glow and core of one beam, a flash per hit
-    const beam = new THREE.Matrix4();
-    mesh.getMatrixAt(0, beam);
-    const length = new THREE.Vector3().setFromMatrixScale(beam).z;
-    expect(length).toBeGreaterThan(26 - level.army.distance - 2);
-  });
-
   it('lets one rocket and its blast do for targets side by side', () => {
     const { level, scene, step } = setup(crate, 1, 'rocket', [{ z: 20.5, count: 3, speed: 0 }]);
     let f = 0;
@@ -172,62 +160,50 @@ describe('LevelScene: shots of the other weapons (#28)', () => {
   });
 });
 
-describe('LevelScene: vehicles (#30)', () => {
-  const tankCrate: Crate = { z: 30, x: 0, width: 1.6, hp: 20, content: { kind: 'vehicle', vehicle: 'tank' } };
+describe('LevelScene: tanks (#30, #171)', () => {
+  const tankCrate: Crate = { z: 30, x: 0, width: 1.6, hp: 20, content: { kind: 'tank' } };
 
-  it('shows the tank and its 10 only once the crate has visibly burst; the soldiers stay the same', () => {
+  it('shows the tank only once the crate has visibly burst; the soldiers stay the same', () => {
     const { level, scene, step } = setup(tankCrate, 40);
     let checked = false;
     for (let f = 0; f < 600 && !scene.crateView.shownGone(0); f++) {
       step();
       if (level.field.crates[0]!.status !== 'burst' || scene.crateView.shownGone(0)) continue;
-      expect(level.army.count).toBe(50);
-      expect(scene.shownCount()).toBe(40);
-      expect(scene.vehicles.count('tank')).toBe(0);
+      expect(level.army.tanks).toHaveLength(1);
+      expect(scene.tanks.count).toBe(0);
       checked = true;
     }
     expect(checked).toBe(true);
-    expect(scene.vehicles.count('tank')).toBe(1);
-    expect(scene.shownCount()).toBe(50);
-    expect(scene.shownSoldiers()).toBe(40);
+    expect(scene.tanks.count).toBe(1);
+    expect(scene.shownCount()).toBe(40);
   });
 
   it('shows its symbol and name on the crate instead of a number', () => {
     const { step } = setup(tankCrate, 1);
     step();
     expect(shownLabels).toContain('PANZER');
-    expect(shownLabels).not.toContain('+10');
   });
 
-  it('counts down with the shell, which explodes at its real radius', () => {
-    const { level, scene, step } = setup({ ...tankCrate, hp: 1000 }, 10);
-    addVehicle(level.army.vehicles, 'tank'); // all of the 10
-    let f = 0;
-    while (level.hits.length === 0 && f++ < 600) step();
-    expect(level.hits[0]!.by).toBe('tank');
-    expect(scene.shots.shells.active).toBe(1);
-    expect(scene.shots.tracers.active).toBe(0);
-    expect(scene.crateView.shownHp(0)).toBe(1000);
-    let largest = 0;
-    const m = new THREE.Matrix4();
-    for (let k = 0; k < 120; k++) {
-      step();
-      if (scene.shots.explosions.mesh.count === 0) continue;
-      scene.shots.explosions.mesh.getMatrixAt(0, m);
-      largest = Math.max(largest, m.getMaxScaleOnAxis());
-    }
-    expect(largest).toBeGreaterThan(0.95 * VEHICLES.tank.gun.blastRadius);
-    expect(largest).toBeLessThanOrEqual(VEHICLES.tank.gun.blastRadius);
-    expect(scene.crateView.shownHp(0)).toBeLessThanOrEqual(940);
-  });
-
-  it('shows both guns of a helicopter', () => {
-    const { level, scene, step } = setup({ ...tankCrate, hp: 1000 }, 5);
-    addVehicle(level.army.vehicles, 'helicopter');
-    let f = 0;
-    while (level.hits.length === 0 && f++ < 600) step();
-    expect(level.hits[0]!.by).toBe('helicopter');
-    expect(scene.shots.tracers.active).toBe(2);
+  it('counts down with the shell, whose blast is bigger the bigger the army is', () => {
+    const largest = [10, 3000].map((soldiers) => {
+      const { level, scene, step } = setup({ ...tankCrate, hp: 1e6 }, soldiers);
+      addTank(level.army.tanks);
+      let f = 0;
+      while (!level.hits.some((h) => h.by === 'tank') && f++ < 600) step();
+      expect(scene.shots.shells.active).toBe(1);
+      let size = 0;
+      const m = new THREE.Matrix4();
+      for (let k = 0; k < 120; k++) {
+        step();
+        if (scene.shots.explosions.mesh.count === 0) continue;
+        scene.shots.explosions.mesh.getMatrixAt(0, m);
+        size = Math.max(size, m.getMaxScaleOnAxis());
+      }
+      expect(size).toBeGreaterThan(0.95 * shellBlast(soldiers));
+      expect(size).toBeLessThanOrEqual(shellBlast(soldiers));
+      return size;
+    });
+    expect(largest[1]).toBeGreaterThan(1.3 * largest[0]!);
   });
 });
 

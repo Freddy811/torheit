@@ -75,7 +75,7 @@ export function buyStep(coins: number, steps: UpgradeSteps, id: UpgradeId): { co
   return { coins: coins - price, upgrades: { ...steps, [id]: upgradeStep(steps, id) + 1 } };
 }
 
-/** What the start weapons cost that the shop sold before #164: shotgun, machine gun, rocket launcher, laser, one after the other. */
+/** What the four start weapons cost that the shop sold before #164, one after the other. */
 const OLD_START_WEAPON_PRICES = [2000, 4000, 8000, 16000];
 
 /**

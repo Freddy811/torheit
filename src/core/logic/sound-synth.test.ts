@@ -12,6 +12,6 @@ describe('renderSound', () => {
   });
 
   it('gives the same samples every time', () => {
-    expect(renderSound('shotgun')).toEqual(renderSound('shotgun'));
+    expect(renderSound('machineGun')).toEqual(renderSound('machineGun'));
   });
 });

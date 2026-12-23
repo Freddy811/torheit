@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 /** Helpers for effects and icons that are drawn as instances of one merged low-poly geometry. */
 
 /**
- * `renderOrder` of explosions and beams, and of the number labels after them:
+ * `renderOrder` of explosions, and of the number labels after them:
  * both come after everything solid, and an effect never covers a number (#28).
  */
 export const EFFECT_ORDER = 1;

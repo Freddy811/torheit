@@ -60,7 +60,7 @@ describe('gateCues', () => {
     expect(gateCues(mul(3)).map((c) => c.sound)).toEqual(['pling', 'pling', 'pling']);
     expect(gateCues({ op: 'sub', value: 5 })).toEqual([{ sound: 'badGate' }]);
     expect(gateCues({ op: 'div', value: 2 })).toEqual([{ sound: 'badGate' }]);
-    expect(gateCues({ op: 'weapon', weapon: 'laser' })).toEqual([{ sound: 'weapon' }]);
+    expect(gateCues({ op: 'weapon', weapon: 'rocket' })).toEqual([{ sound: 'weapon' }]);
   });
 
   it('goes by the value a shooting gate was shot to', () => {
@@ -77,9 +77,7 @@ describe('shotCues', () => {
 
   it.each([
     ['pistol', 8],
-    ['shotgun', 5],
     ['machineGun', 14],
-    ['laser', 7],
   ] as const)('is heard at most about %s: %i times a second, however many soldiers fire', (weapon, most) => {
     for (const shots of [1, 15, 300]) {
       const sounds = createShotSounds();
@@ -98,17 +96,13 @@ describe('shotCues', () => {
     expect(many!.semitones).toBeLessThan(one!.semitones!);
   });
 
-  it('counts the pellets of a shotgun as one shot', () => {
-    expect(frame(createShotSounds(), [hit(5)], 'shotgun')).toEqual(frame(createShotSounds(), [hit(1)], 'shotgun'));
-  });
-
   it('lets a rocket explode when it lands', () => {
     expect(frame(createShotSounds(), [hit(1)], 'rocket')).toMatchObject([{ sound: 'rocket' }, { sound: 'explosion', delay: 1 }]);
   });
 
-  it('hears vehicles next to the soldiers', () => {
-    const cues = frame(createShotSounds(), [hit(1), hit(1, 'tank'), hit(1, 'helicopter')]);
-    expect(cues.map((c) => c.sound)).toEqual(['machineGun', 'tank', 'helicopter']);
+  it('hears a tank next to the soldiers, and its shell when it lands', () => {
+    const cues = frame(createShotSounds(), [hit(1), hit(1, 'tank')]);
+    expect(cues.map((c) => c.sound)).toEqual(['machineGun', 'tank', 'explosion']);
   });
 
   it('starts afresh after a reset', () => {

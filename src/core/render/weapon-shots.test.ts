@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { MAX_FIGURES } from '../logic/formation.ts';
 import { WEAPONS, WEAPON_IDS, type WeaponId } from '../logic/weapons.ts';
-import { BEAM_TIME, Beams, MAX_FLASHES } from './beams.ts';
 import { EXPLOSION_POOL_SIZE, EXPLOSION_TIME, Explosions, explosionSize } from './explosions.ts';
 import { ROCKET_POOL_SIZE, SHOT_POOL_SIZE, ShotsView, meetingDistance, shotFlightTime, visibleShotRate } from './shots-view.ts';
 
@@ -39,12 +38,11 @@ describe('every weapon', () => {
       expect(tracers, weapon).toBeLessThan(SHOT_POOL_SIZE);
       expect(rockets, weapon).toBeLessThan(ROCKET_POOL_SIZE);
       expect(explosions, weapon).toBeLessThan(EXPLOSION_POOL_SIZE);
-      expect(view.beams.mesh.count, weapon).toBeLessThan(view.beams.mesh.instanceMatrix.count);
     }
   });
 
   it('uses only its own pools: at most two draw calls', () => {
-    const drawn: Record<WeaponId, number> = { pistol: 1, mp: 1, machineGun: 1, shotgun: 1, rocket: 2, laser: 1 };
+    const drawn: Record<WeaponId, number> = { pistol: 1, mp: 1, machineGun: 1, rocket: 2 };
     for (const weapon of WEAPON_IDS) {
       const view = new ShotsView();
       const used = new Set<THREE.Object3D>();
@@ -68,40 +66,6 @@ describe('every weapon', () => {
       view.update(DT, weapon, 100, 0, 0);
       for (const m of view.group.children) expect((m as THREE.InstancedMesh).count, weapon).toBe(0);
     }
-  });
-});
-
-describe('shotgun', () => {
-  const { pellets } = WEAPONS.shotgun;
-
-  it('fires a fan of pellets that opens with the distance', () => {
-    const width = (distance: number): number => {
-      const view = new ShotsView();
-      view.fire(1, 0, -distance, 0);
-      view.update(0, 'shotgun', 1, 0, 0);
-      expect(view.tracers.active).toBe(pellets);
-      view.update(shotFlightTime('shotgun', distance) * 0.99, 'shotgun', 1, 0, 0);
-      const xs = Array.from({ length: pellets }, (_, i) => instance(view.tracers.mesh, i).x);
-      return Math.max(...xs) - Math.min(...xs);
-    };
-    expect(width(8)).toBeGreaterThan(1);
-    expect(width(24)).toBeGreaterThan(2 * width(8));
-    expect(width(24)).toBeLessThan(7); // not beyond the bridge
-  });
-
-  it('shows one fan for the hits of all its pellets', () => {
-    const view = new ShotsView();
-    let fans = 0;
-    let before = 0;
-    for (let hit = 0; hit < 3 * pellets; hit++) {
-      view.fire(1, 0, -6, 1);
-      for (let f = 0; f < 12; f++) {
-        view.update(DT, 'shotgun', 1, 0, 0);
-        if (view.tracers.active > before) fans++;
-        before = view.tracers.active;
-      }
-    }
-    expect(fans).toBe(3);
   });
 });
 
@@ -169,39 +133,5 @@ describe('explosion', () => {
     const xs = Array.from({ length: EXPLOSION_POOL_SIZE }, (_, i) => instance(explosions.mesh, i).x);
     expect(xs).toContain(EXPLOSION_POOL_SIZE);
     expect(xs).not.toContain(0);
-  });
-});
-
-describe('laser', () => {
-  it('lands at once and reaches from the army through every hit to its end', () => {
-    expect(shotFlightTime('laser', 30)).toBe(0);
-    const view = new ShotsView();
-    [-10, -14, -14.5].forEach((z, i) => view.pierce(z, i === 0));
-    view.fire(1, 0, -20, 0);
-    view.update(DT, 'laser', 1, 0, 0);
-    expect(view.beams.mesh.count).toBe(2 + 3); // glow, core, flashes
-    const beam = instance(view.beams.mesh, 0);
-    expect(beam.sz).toBeCloseTo(20, 1);
-    expect(beam.z).toBeCloseTo(-10);
-    expect([1, 2, 3].map((i) => instance(view.beams.mesh, i).z)).toEqual([-10, -14, -14.5]);
-  });
-
-  it('moves along with the army while it fades', () => {
-    const beams = new Beams();
-    beams.add(0.5, 0.6, 0, 0.5, -20, new Float32Array(MAX_FLASHES), 0);
-    const start = () => {
-      const { z, sz } = instance(beams.mesh, 0);
-      return z + sz / 2;
-    };
-    beams.update(DT, 0, 0);
-    expect(start()).toBeCloseTo(0);
-    const { sx } = instance(beams.mesh, 0);
-    beams.update(DT, 0, -1);
-    expect(start()).toBeCloseTo(-1);
-    beams.update(DT, 0, -2);
-    expect(instance(beams.mesh, 0).sx).toBeLessThan(sx);
-    for (let t = 0; t < BEAM_TIME; t += DT) beams.update(DT, 0, -2);
-    beams.update(DT, 0, -2);
-    expect(beams.mesh.count).toBe(0);
   });
 });

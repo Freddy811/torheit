@@ -23,7 +23,7 @@
  *         left: { op: 'add', value: 20 },   // op: add | sub | mul | div, value: integer > 0
  *         right: { op: 'mul', value: 3 },
  *         // or a shooting gate: { op: 'shoot', value: -10, max: 25 }, value: start < 0, max > 0
- *         // or a weapon gate: { op: 'weapon', weapon: 'shotgun' }, weapon: one of WEAPON_IDS
+ *         // or a weapon gate: { op: 'weapon', weapon: 'machineGun' }, weapon: one of WEAPON_IDS
  *         splitX: 0,                 // optional divider between the gates
  *         // or, instead of left and right, a single gliding gate:
  *         // gate: { op: 'mul', value: 3 },  // any of the gates above
@@ -35,7 +35,7 @@
  *       crates: [                    // optional; 0 ≤ at < length
  *         { at: 45, x: 0, hp: 30, content: { kind: 'weapon' } }, // the army's weapon rises one stage
  *         { at: 50, hp: 200, width: 1.6, content: { kind: 'soldiers', amount: 10 } },
- *         { at: 55, hp: 90, content: { kind: 'vehicle', vehicle: 'tank' } }, // or 'helicopter'; at most 2 of each per level
+ *         { at: 55, hp: 90, content: { kind: 'tank' } }, // at most 2 per level
  *         { at: 58, hp: 60, content: { kind: 'boost', boost: 'fireRate' } }, // or 'damage', 'range'; at most 2 of each per level
  *       ],
  *       enemies: [                   // optional; at ≥ 0, may lie beyond the section
@@ -96,7 +96,7 @@ import {
 import { MAX_FIGURES, formationFor } from '../../../core/logic/formation.ts';
 import { DODGE_SECONDS, DODGE_SLACK, RUNNER_CONFIG } from './runner-config.ts';
 import type { Track, TrackSection } from './track.ts';
-import { MAX_PER_KIND, VEHICLE_KINDS, isVehicleKind } from '../../../core/logic/vehicles.ts';
+import { MAX_TANKS } from '../../../core/logic/tanks.ts';
 import { BOOST_KINDS, WEAPON_IDS, isBoostKind, isWeaponId } from '../../../core/logic/weapons.ts';
 
 export const MIN_SECTIONS = 3;
@@ -393,12 +393,10 @@ export function validateLevel(data: unknown): string[] {
       if (c.weapon !== undefined) fail(`${path}.weapon`, 'left out (the crate raises the weapon the army has)', c.weapon);
     } else if (c.kind === 'soldiers') {
       integer(`${path}.amount`, c.amount, 1);
-    } else if (c.kind === 'vehicle') {
-      if (!isVehicleKind(c.vehicle)) fail(`${path}.vehicle`, `one of ${VEHICLE_KINDS.join(', ')}`, c.vehicle);
     } else if (c.kind === 'boost') {
       if (!isBoostKind(c.boost)) fail(`${path}.boost`, `one of ${BOOST_KINDS.join(', ')}`, c.boost);
-    } else {
-      fail(`${path}.kind`, '"weapon", "soldiers", "vehicle" or "boost"', c.kind);
+    } else if (c.kind !== 'tank') {
+      fail(`${path}.kind`, '"weapon", "soldiers", "tank" or "boost"', c.kind);
     }
   }
 
@@ -480,16 +478,13 @@ function validateObstacles(sections: readonly SectionData[], halfWidth: number, 
 const MAX_BOOSTS_PER_KIND = 2;
 
 /**
- * An army has room for `MAX_PER_KIND` vehicles of a kind, so a level gives no
- * more. In play upgrades add up without a limit, so the level keeps them few
+ * An army has room for `MAX_TANKS` tanks, so a level gives no more. In play upgrades add up without a limit, so the level keeps them few
  * (#27). For sections that are valid otherwise.
  */
 function validateCrateCounts(sections: readonly SectionData[], problems: string[]): void {
   const contents = sections.flatMap((s) => (s.crates ?? []).map((c) => c.content));
-  for (const kind of VEHICLE_KINDS) {
-    const n = contents.filter((c) => c.kind === 'vehicle' && c.vehicle === kind).length;
-    if (n > MAX_PER_KIND) problems.push(`a level has at most ${MAX_PER_KIND} crates with a ${kind}, got ${n}`);
-  }
+  const tanks = contents.filter((c) => c.kind === 'tank').length;
+  if (tanks > MAX_TANKS) problems.push(`a level has at most ${MAX_TANKS} crates with a tank, got ${tanks}`);
   for (const kind of BOOST_KINDS) {
     const n = contents.filter((c) => c.kind === 'boost' && c.boost === kind).length;
     if (n > MAX_BOOSTS_PER_KIND) problems.push(`a level has at most ${MAX_BOOSTS_PER_KIND} crates with ${kind}, got ${n}`);

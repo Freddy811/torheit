@@ -15,9 +15,9 @@ describe('the test level for upgrades from crates', () => {
   it.each([-1.2, 1.2])('gives every upgrade twice, and they outlast the change of weapons (x = %d)', (x) => {
     const level = createLevelRun(BOOSTS_LEVEL.track, BOOSTS_LEVEL.startArmy, 'pistol', BOOSTS_LEVEL.boss, RUNNER_CONFIG);
     while (level.outcome === null) stepLevel(level, 1 / 60, x);
-    expect(level.armament).toMatchObject({ weapon: x < 0 ? 'shotgun' : 'pistol', stage: 2 });
+    expect(level.armament).toMatchObject({ weapon: x < 0 ? 'machineGun' : 'pistol', stage: 2 });
     for (const kind of BOOST_KINDS) expect(level.armament.boost[kind], kind).toBe(2 * CRATE_BOOSTS[kind]);
-    expect(level.army.vehicles).toHaveLength(1);
+    expect(level.army.tanks).toHaveLength(1);
   });
 
   it('is not one of the levels, and none before 21 has such a crate (#146)', () => {

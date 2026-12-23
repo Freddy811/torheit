@@ -4,7 +4,7 @@ Torheit ist das Spiel, das die Fake-Ads versprechen: Du führst eine wachsende S
 
 Das vollständige Konzept steht im [Game Design Document](docs/GDD.md).
 
-**Status:** Phase 1 ist fertig: 10 Level mit Rechen-Toren, Waffenkisten, Gegnerhorden und Boss. Phase 2 (Spieltiefe) läuft: Dazu kommen Waffentore, Level 11–20 mit Schießtoren und Hindernissen, Level 21–30 mit Wandertoren, Fahrzeugen und Upgrade-Kisten und ein Generator, der die Level ab 7 baut.
+**Status:** Phase 1 ist fertig: 10 Level mit Rechen-Toren, Waffenkisten, Gegnerhorden und Boss. Phase 2 (Spieltiefe) läuft: Dazu kommen Waffentore, Level 11–20 mit Schießtoren und Hindernissen, Level 21–30 mit Wandertoren, Panzern und Upgrade-Kisten und ein Generator, der die Level ab 7 baut.
 
 ## Spielen
 
@@ -12,7 +12,7 @@ Die aktuelle Version von `main` läuft auf GitHub Pages: <https://freddy811.gith
 
 Steuerung: Maus oder Finger ziehen, alternativ A/D oder Pfeiltasten. Tippen (oder Enter) startet ein Level und geht nach dem Ergebnis weiter; P oder Esc pausiert. Ins Hauptmenü geht es aus der Pause, vom Ergebnis und aus dem Shop. Den Ton schaltet der Lautsprecher oben rechts im Hauptmenü und in der Pause aus und an. Im Shop (nach jedem Level und im Hauptmenü) gibt es für Münzen dauerhafte Upgrades. Jedes geschaffte Level gibt 1 bis 3 Sterne, je nachdem, wie viele Soldaten übrig sind. Unter „Level“ im Hauptmenü lassen sich geschaffte Level wiederholen, um Sterne nachzuholen; Münzen gibt es dabei nur für ein besseres Ergebnis als bisher. Level, Münzen, Upgrades und Sterne werden im Browser gespeichert und lassen sich im Hauptmenü zurücksetzen. Nach Level 30 beginnt das Spiel wieder bei Level 1.
 
-Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Start-Armee, `?mg` Start mit Maschinengewehr, `?weapon=laser` Start mit dieser Waffe (`pistol`, `mp`, `shotgun`, `machineGun`, `rocket`, `laser`), `?level=2` direkt dieses Level (ein Sieg bringt Münzen, setzt den gespeicherten Level-Stand aber nie zurück), `?gates` Testlevel mit Schießtoren, `?obstacles` Testlevel mit Hindernissen, `?weapons` Testlevel mit allen Waffen, `?moving` Testlevel mit Wandertoren, `?vehicles` Testlevel mit Panzern und Hubschraubern, `?boosts` Testlevel mit Upgrades aus Kisten, `?stumble` etwa alle zwei Sekunden stolpert ein Soldat (sonst nur alle 8–15 Sekunden), `?stress` Leistungsmessung.
+Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Start-Armee, `?mg` Start mit Maschinengewehr, `?weapon=rocket` Start mit dieser Waffe (`pistol`, `mp`, `machineGun`, `rocket`), `?level=2` direkt dieses Level (ein Sieg bringt Münzen, setzt den gespeicherten Level-Stand aber nie zurück), `?gates` Testlevel mit Schießtoren, `?obstacles` Testlevel mit Hindernissen, `?weapons` Testlevel mit allen Waffen, `?moving` Testlevel mit Wandertoren, `?tanks` Testlevel mit Panzern, `?boosts` Testlevel mit Upgrades aus Kisten, `?stumble` etwa alle zwei Sekunden stolpert ein Soldat (sonst nur alle 8–15 Sekunden), `?stress` Leistungsmessung.
 
 `?gates` spielt statt der echten Level ein kurzes Testlevel mit Schießtoren, etwa 25 Sekunden lang: <https://freddy811.github.io/torheit/?gates>. Wer erst kurz vor dem ersten Tor die Seite wechselt, verliert, weil dann kein Tor genug Treffer hat. Der Spielstand bleibt unberührt. Der Hinweis „Draufschießen!“, den es sonst nur beim allerersten Schießtor gibt, erscheint hier nach jedem Neuladen.
 
@@ -37,11 +37,11 @@ Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Star
 
 | Abschnitt | Linkes Tor | Rechtes Tor | Danach |
 | --- | --- | --- | --- |
-| 1 | Schrotflinte | Maschinengewehr | eine Horde stürmt heran: Die Schrotflinte trifft aus der Nähe mit jeder Kugel |
+| 1 | Maschinengewehr | ×3 | eine Horde stürmt heran |
 | 2 | ×2 | +60 | eine Waffenkiste: Die eigene Waffe steigt auf Stufe 2 |
-| 3 | Schrotflinte | Maschinengewehr | Die eigene Waffe steigt auf Stufe 3, die andere beginnt bei Stufe 1. Das Tor zeigt es vorher an |
-| 4 | Raketenwerfer | Laser | eine zähe Kiste (+40), eine Waffenkiste und eine lange Horde: Der Laser geht durch die Kisten hindurch in die Horde |
-| 5 | Laser | Raketenwerfer | Boss: Mit dem Raketenwerfer fällt er schneller |
+| 3 | +120 | Maschinengewehr | Wer es schon trägt, kommt auf Stufe 3. Das Tor zeigt es vorher an |
+| 4 | Raketenwerfer | ×2 | eine zähe Kiste (+40), eine Waffenkiste und eine lange Horde |
+| 5 | +200 | Raketenwerfer | Boss: Mit dem Raketenwerfer fällt er schneller |
 
 `?moving` spielt ein Testlevel mit sechs Wandertoren, etwa 35 Sekunden lang: <https://freddy811.github.io/torheit/?moving>. Es gibt keine Gegner vor dem Boss, und jeder Weg gewinnt. Der Spielstand bleibt unberührt.
 
@@ -54,22 +54,22 @@ Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Star
 | 5 | groß | ÷2: verfehlen | links, gleitet noch nach außen |
 | 6 | groß | ×2: treffen | links, hat gerade gewendet |
 
-`?vehicles` spielt ein Testlevel mit Panzern und Hubschraubern aus Kisten, etwa 40 Sekunden lang: <https://freddy811.github.io/torheit/?vehicles>. Jeder Weg gewinnt. Der Spielstand bleibt unberührt.
+`?tanks` spielt ein Testlevel mit Panzern aus Kisten, etwa 40 Sekunden lang: <https://freddy811.github.io/torheit/?tanks>. Jeder Weg gewinnt. Der Spielstand bleibt unberührt.
 
 | Abschnitt | Armee | Was kommt | Worauf achten |
 | --- | --- | --- | --- |
-| 1 | klein (12) | Kisten mit Panzer und Hubschrauber, dann ×2 oder +27 | Dazu kommen nur Soldaten, die Fahrzeuge bleiben einzeln |
-| 2 | klein | −32 auf beiden Seiten, dahinter eine Horde | Erst fallen die Soldaten, dann ist der Panzer beschädigt: dunkler, seine Zahl sinkt unter 10 |
-| 3 | klein | Kisten mit dem zweiten Panzer und dem zweiten Hubschrauber, dann +500 oder ×20 | Zwei Panzer hintereinander, einer beschädigt |
-| 4 | groß | Abgrund rechts, dann Sägeblatt links | Wer hineinläuft, verliert den Panzer ganz, die Hubschrauber fliegen darüber |
-| 5 | groß | +50 oder −20, eine zähe Kiste (+100), eine lange Horde, dann der Boss | Granaten explodieren mit Radius 2, Hubschrauber schießen nur auf die Kiste |
+| 1 | klein (12) | Kiste mit Panzer, dann ×2 oder +27 | Der Panzer zählt nicht zur Armee-Zahl |
+| 2 | klein | −15 oder −20, dahinter eine Horde | Fast alle Soldaten fallen, der Panzer bleibt und hilft bei der Horde |
+| 3 | klein | Kiste mit dem zweiten Panzer, dann +500 oder +400 | Zwei Panzer hintereinander |
+| 4 | groß | +50, eine lange Horde, dann ein Abgrund rechts | Die Explosionen sind jetzt viel größer. Wer in den Abgrund läuft, verliert die Panzer |
+| 5 | groß | +50 oder −20, eine zähe Kiste (+100), eine lange Horde, dann der Boss | Die Granaten sind auch bei der großen Armee deutlich zu spüren |
 
-`?boosts` spielt ein Testlevel mit Upgrades aus Kisten, etwa 35 Sekunden lang: <https://freddy811.github.io/torheit/?boosts>. Jedes Upgrade kommt zweimal vor: gelb Feuerrate +15 %, orange Schaden +25 %, türkis Reichweite +20 %. Jeder Weg gewinnt. Mit `?boosts&weapon=laser` beginnt es mit dem Laser. Der Spielstand bleibt unberührt.
+`?boosts` spielt ein Testlevel mit Upgrades aus Kisten, etwa 35 Sekunden lang: <https://freddy811.github.io/torheit/?boosts>. Jedes Upgrade kommt zweimal vor: gelb Feuerrate +15 %, orange Schaden +25 %, türkis Reichweite +20 %. Jeder Weg gewinnt. Mit `?boosts&weapon=rocket` beginnt es mit dem Raketenwerfer. Der Spielstand bleibt unberührt.
 
 | Abschnitt | Kisten | Tore | Worauf achten |
 | --- | --- | --- | --- |
 | 1 | Feuerrate links, dann Schaden rechts | danach +30 oder ×2 | Farbe und Symbol sind früh zu erkennen, der Text steigt über der Armee auf |
-| 2 | Reichweite, dahinter Stürmer mit Schilden | davor Schrotflinte oder ×3 | Die Upgrades gelten auch mit der Schrotflinte |
+| 2 | Reichweite, dahinter Stürmer mit Schilden | davor Maschinengewehr oder ×3 | Die Upgrades gelten auch mit dem Maschinengewehr |
 | 3 | Panzer, dann Reichweite | danach Schießtor oder +60 | Auch der Panzer schießt weiter. Das Schießtor zählt früher hoch |
 | 4 | Feuerrate links und Schaden rechts, dicht hintereinander, dahinter eine lange Horde | davor +50 | Zwei Upgrades kurz nacheinander |
 | 5 | Waffenstufe | davor ×2 oder +150 | Alle Upgrades bleiben, der Boss fällt schnell |
@@ -88,7 +88,7 @@ Voraussetzung: Node.js 22 oder neuer (die CI nutzt die Version aus `.nvmrc`).
 | `npm run preview` | Den Build lokal ansehen |
 | `npm test` | Unit-Tests (Vitest) einmal ausführen; `npm run test:watch` im Watch-Modus |
 | `npm run typecheck` | TypeScript prüfen |
-| `npm run levels` | Level 7–30 und den Maßstab der Bonus-Treppe neu erzeugen (siehe unten), dauert auf der Hälfte der Prozessorkerne lange (Level 21–30 allein gut 10 Minuten auf einem Mac). `npm run levels -- 15 17` erzeugt nur Level 15–17 neu |
+| `npm run levels` | Level 7–30 und den Maßstab der Bonus-Treppe neu erzeugen (siehe unten), dauert auf der Hälfte der Prozessorkerne etwa 5 Minuten auf einem Mac. `npm run levels -- 15 17` erzeugt nur Level 15–17 neu |
 
 ### Aufbau von `src/`
 
