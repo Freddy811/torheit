@@ -36,7 +36,7 @@ function setup(count: number, speed = 0, hp = STANDARD_ENEMY_HP) {
       closeRanks(group, killed, FORMATION_SPACING);
       view.hit(0, killed, delay, shots);
       labels = 0;
-      view.update(DT, [group], 0, 0, time);
+      view.update(DT, [group], 0, time);
       falling.update(DT);
     },
     standing: () => view.mesh.count,
@@ -155,7 +155,7 @@ describe('EnemiesView: enemies that were hit fall (#111)', () => {
       const before = s.falling.figures.active;
       s.view.hit(0, 1, 0);
       s.group.count--;
-      s.view.update(DT, [s.group], 0, 0, f * DT);
+      s.view.update(DT, [s.group], 0, f * DT);
       fallen += s.falling.figures.active - before;
     }
     expect(fallen).toBe(50);

@@ -46,6 +46,8 @@ const FONT_PX = 100;
 const OUTLINE_PX = 16;
 const FILL = '#ffffff';
 const OUTLINE = '#1b2233';
+/** Default tint: numbers are white. */
+const WHITE = new THREE.Color('#ffffff');
 /** Letters overlap by part of their outline, which keeps numbers compact. */
 const KERNING = -0.04;
 
@@ -215,10 +217,13 @@ const vertexShader = /* glsl */ `
   attribute vec4 glyphUv;   // u0, v0, du, dv
   attribute float labelHeight;
   attribute float labelFront;
+  attribute vec3 labelTint;
   varying vec2 vUv;
+  varying vec3 vTint;
   #include <fog_pars_vertex>
   void main() {
     vUv = glyphUv.xy + uv * glyphUv.zw;
+    vTint = labelTint;
     // Billboard: offset the corner in view space so the label faces the camera.
     vec4 mvPosition = modelViewMatrix * vec4(labelCenter, 1.0);
     vec2 corner = (glyphRect.xy + position.xy * glyphRect.zw) * labelHeight;
@@ -239,11 +244,12 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   uniform sampler2D map;
   varying vec2 vUv;
+  varying vec3 vTint;
   #include <fog_pars_fragment>
   void main() {
     vec4 texel = texture2D(map, vUv);
     if (texel.a < 0.02) discard;
-    gl_FragColor = texel;
+    gl_FragColor = vec4(texel.rgb * vTint, texel.a);
     #include <colorspace_fragment>
     #include <fog_fragment>
   }
@@ -258,6 +264,7 @@ export class NumberLabels {
   private readonly uv: THREE.InstancedBufferAttribute;
   private readonly height: THREE.InstancedBufferAttribute;
   private readonly front: THREE.InstancedBufferAttribute;
+  private readonly tint: THREE.InstancedBufferAttribute;
   private count = 0;
   /** Labels of this frame, 3 numbers each: end of its glyphs, line height, width per line height. */
   private readonly sizes: Float32Array;
@@ -281,12 +288,14 @@ export class NumberLabels {
     this.uv = dynamic(4);
     this.height = dynamic(1);
     this.front = dynamic(1);
+    this.tint = dynamic(3);
     this.sizes = new Float32Array(maxGlyphs * 3);
     geometry.setAttribute('labelCenter', this.center);
     geometry.setAttribute('glyphRect', this.rect);
     geometry.setAttribute('glyphUv', this.uv);
     geometry.setAttribute('labelHeight', this.height);
     geometry.setAttribute('labelFront', this.front);
+    geometry.setAttribute('labelTint', this.tint);
     geometry.instanceCount = 0;
 
     const material = new THREE.ShaderMaterial({
@@ -320,10 +329,11 @@ export class NumberLabels {
    * loses. `maxWidth` (world units) makes the label smaller if it would be
    * wider, also counting `digits`. A label on an upright panel across the track
    * passes `front`: it is then hidden by others, and hides them, as if it stood
-   * upright this far before `z`, but looks the same. Characters beyond
+   * upright this far before `z`, but looks the same. `tint` colours the white of
+   * the characters, the outline stays dark. Characters beyond
    * `maxGlyphs` for this frame are dropped.
    */
-  add(text: string, x: number, y: number, z: number, height: number, digits = 0, maxWidth = Infinity, front = 0): void {
+  add(text: string, x: number, y: number, z: number, height: number, digits = 0, maxWidth = Infinity, front = 0, tint: THREE.Color = WHITE): void {
     const { glyphs, spaceWidth, digitWidth } = this.atlas;
     const first = this.count;
     let total = 0;
@@ -339,6 +349,7 @@ export class NumberLabels {
         this.rect.setXYZW(i, cursor, -0.5, glyph.width, 1);
         this.uv.setXYZW(i, ...glyph.uv);
         this.front.setX(i, front);
+        this.tint.setXYZ(i, tint.r, tint.g, tint.b);
       }
       cursor += (glyph?.width ?? spaceWidth) + KERNING;
     }
@@ -376,6 +387,7 @@ export class NumberLabels {
       [this.uv, 4],
       [this.height, 1],
       [this.front, 1],
+      [this.tint, 3],
     ] as const) {
       attr.clearUpdateRanges();
       attr.addUpdateRange(0, n * size);

@@ -169,14 +169,15 @@ describe('GatesView: shooting gates', () => {
     expect(s.bar()[0]!.x1).toBeCloseTo(mark);
   });
 
-  it('shows the value that counted from the moment the army passes, also with shots in flight', () => {
+  it('has the value that counted from the moment the army passes, also with shots in flight, and leaves showing it to the army (#41)', () => {
     const s = setup();
     s.frame(5, 1, 19.9);
     expect(s.label()).toBe('−3');
     s.pass();
     expect(s.run.army.count).toBe(12);
     s.frame(0, 0, 20);
-    expect(s.label()).toBe('+2');
+    expect(s.view.shownGate(0, 'left')).toMatchObject({ value: 2 });
+    expect(s.label()).toBe('+5'); // only the other gate's number is left
     expect(s.panel()).toBe('blue');
     expect(isGoodGate(s.view.shownGate(0, 'left'))).toBe(true);
   });
@@ -281,7 +282,7 @@ describe('GatesView: depth of the numbers (#132)', () => {
     const deepest = Math.max(...boxes(view.group.children[1] as THREE.InstancedMesh).map((b) => b.depth));
     view.handle(updateGatePairs([PAIR], run, 19.9, 20, -1), DT);
     view.update(DT, 20, 0.2);
-    expect(fronts).toHaveLength(5); // two numbers and a crosshair, then the numbers of the sinking pair
+    expect(fronts).toHaveLength(4); // two numbers and a crosshair, then the number of the gate not taken
     for (const [text, front] of fronts) expect(front, text).toBeGreaterThan(deepest / 2);
   });
 });
@@ -363,6 +364,13 @@ describe('GatesView: gliding gates (#25)', () => {
       expect(rail).toHaveLength(1);
       expect([rail[0]!.x0, rail[0]!.x1]).toEqual([expect.closeTo(-1.5), expect.closeTo(2.5)]);
     }
+  });
+
+  it('knows where the posts of a gate are', () => {
+    expect(viewOf(row()).view.posts(0, 'through', 1.5)).toEqual([expect.closeTo(glideX(row(), 1.5) - 1.75), expect.closeTo(glideX(row(), 1.5) + 1.75)]);
+    const pairs = new GatesView([{ ...PAIR, splitX: 0.5 }], [], 7, labels);
+    expect(pairs.posts(0, 'left', 0)).toEqual([-3.5, 0.5]);
+    expect(pairs.posts(0, 'right', 0)).toEqual([0.5, 3.5]);
   });
 
   it('is marked with arrows, a shooting gate with the crosshair between them', () => {

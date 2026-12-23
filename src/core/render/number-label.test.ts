@@ -68,6 +68,16 @@ describe('number labels fit the picture', () => {
     }
   });
 
+  it('tints only labels that ask for it (#41)', () => {
+    const labels = new NumberLabels();
+    labels.begin();
+    labels.add('7', 0, 0, -20, 1, 0, Infinity, 0, new THREE.Color(0.25, 0.5, 0.75));
+    labels.add('7', 0, 0, -20, 1);
+    labels.end(camera);
+    const attr = labels.mesh.geometry.getAttribute('labelTint');
+    expect([0, 1].map((i) => [attr.getX(i), attr.getY(i), attr.getZ(i)])).toEqual([[0.25, 0.5, 0.75], [1, 1, 1]]);
+  });
+
   it('draws every symbol twice as wide as high (#28)', () => {
     for (const icon of Object.values(ICONS)) {
       const { height, width } = shown(icon, 40, 1);
