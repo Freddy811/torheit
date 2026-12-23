@@ -148,6 +148,27 @@ describe('start weapons bought before #164', () => {
   });
 });
 
+describe('steps above 10 bought before #183', () => {
+  const old = '{"version":1,"level":29,"coins":500,"upgrades":{"startArmy":12,"fireRate":11,"damage":10,"startWeapon":2}}';
+  const now = { coins: 500 + 13790 + 17920 + 13790 + 4000, upgrades: { startArmy: 10, fireRate: 10, damage: 10, mp: 1 } };
+
+  it('are paid back once, together with the old start weapons, whatever is saved first', () => {
+    for (const save of [
+      (s: ProgressStore) => s.saveHintSeen('b'),
+      (s: ProgressStore) => s.saveSoundOn(false),
+      (s: ProgressStore) => s.save({ coins: s.load().coins }),
+      (s: ProgressStore) => s.save({ coins: s.load().coins, upgrades: s.load().upgrades }),
+    ]) {
+      const storage = fakeStorage({ k: old });
+      expect(storageProgressStore(storage, 'k').load()).toMatchObject(now);
+      save(storageProgressStore(storage, 'k'));
+      save(storageProgressStore(storage, 'k'));
+      expect(storageProgressStore(storage, 'k').load()).toMatchObject(now);
+      expect(JSON.parse(storage.data['k']!)).toMatchObject(now);
+    }
+  });
+});
+
 describe('saves from before there was a version', () => {
   it('keep level and hints and begin without coins', () => {
     const storage = fakeStorage({ k: '{"level":7,"hints":["a"]}' });

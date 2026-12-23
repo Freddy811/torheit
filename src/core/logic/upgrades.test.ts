@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { UPGRADES, UPGRADE_IDS, buyStep, canBuy, exchangeStartWeapon, upgradeEffects, upgradePrice, upgradeStep } from './upgrades.ts';
+import { UPGRADES, UPGRADE_IDS, buyStep, canBuy, exchangeStartWeapon, refundExtraSteps, upgradeEffects, upgradePrice, upgradeStep } from './upgrades.ts';
 import { NO_BOOST, STARTING_WEAPON } from './weapons.ts';
 
 describe('the upgrade table', () => {
   it('has the five upgrades of the GDD with their maximum', () => {
     expect(UPGRADE_IDS.map((id) => [id, UPGRADES[id].maxStep])).toEqual([
-      ['startArmy', 20],
-      ['fireRate', 20],
+      ['startArmy', 10],
+      ['fireRate', 10],
       ['damage', 10],
       ['coinBonus', 10],
       ['mp', 1],
@@ -74,8 +74,8 @@ describe('upgradeEffects', () => {
 
   it('ignores unknown ids and counts a step above the maximum as the maximum', () => {
     expect(upgradeEffects({ skins: 3 })).toEqual(upgradeEffects({}));
-    const most = { startArmy: 20, fireRate: 20, damage: 10, coinBonus: 10, mp: 1 };
-    expect(upgradeEffects({ startArmy: 1e9, fireRate: 21, damage: 11, coinBonus: 500, mp: 5 })).toEqual(upgradeEffects(most));
+    const most = { startArmy: 10, fireRate: 10, damage: 10, coinBonus: 10, mp: 1 };
+    expect(upgradeEffects({ startArmy: 1e9, fireRate: 11, damage: 11, coinBonus: 500, mp: 5 })).toEqual(upgradeEffects(most));
     expect(upgradeStep({ damage: -1 }, 'damage')).toBe(0);
     expect(upgradeStep({ damage: NaN }, 'damage')).toBe(0);
   });
@@ -101,5 +101,25 @@ describe('exchangeStartWeapon (#164)', () => {
   it('counts a step above the old maximum as the maximum, and pays in full for one bought on top of the submachine gun', () => {
     expect(exchangeStartWeapon(0, { startWeapon: 99 })).toEqual({ coins: 28000, upgrades: { mp: 1 } });
     expect(exchangeStartWeapon(0, { startWeapon: 1, mp: 1 })).toEqual({ coins: 2000, upgrades: { mp: 1 } });
+  });
+});
+
+describe('refundExtraSteps (#183)', () => {
+  it('pays back exactly what the steps above 10 cost', () => {
+    expect(refundExtraSteps(5, { startArmy: 11 })).toEqual({ coins: 5 + 13790, upgrades: { startArmy: 10 } });
+    expect(refundExtraSteps(0, { fireRate: 12, damage: 3 })).toEqual({ coins: 13790 + 17920, upgrades: { fireRate: 10, damage: 3 } });
+    // All 20 steps cost 630,170 coins, the first ten 42,620.
+    expect(refundExtraSteps(0, { startArmy: 20, fireRate: 20 })).toEqual({ coins: 2 * (630170 - 42620), upgrades: { startArmy: 10, fireRate: 10 } });
+  });
+
+  it('happens once', () => {
+    const once = refundExtraSteps(0, { startArmy: 15, fireRate: 11 });
+    expect(refundExtraSteps(once.coins, once.upgrades)).toEqual(once);
+  });
+
+  it('leaves everything else alone and never pays for more than the 20 steps there were', () => {
+    const steps = { startArmy: 10, fireRate: 4, damage: 99, skins: 30 };
+    expect(refundExtraSteps(7, steps)).toEqual({ coins: 7, upgrades: steps });
+    expect(refundExtraSteps(0, { startArmy: 1e9 })).toEqual(refundExtraSteps(0, { startArmy: 20 }));
   });
 });

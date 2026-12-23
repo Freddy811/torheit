@@ -21,11 +21,12 @@
  *   save; which ones count and up to what step, upgrades.ts decides.
  * - The start weapons of a save from before #164 are exchanged for the submachine
  *   gun and coins when read. The next save writes both together, so it happens once.
+ * - The same goes for steps above the maximum of 10 that #183 brought: they are paid back.
  *
  * Pure logic: no DOM, no Three.js.
  */
 
-import { exchangeStartWeapon, type UpgradeSteps } from '../../core/logic/upgrades.ts';
+import { exchangeStartWeapon, refundExtraSteps, type UpgradeSteps } from '../../core/logic/upgrades.ts';
 import type { DefeatCounts } from './defeat-help.ts';
 import type { MultiplierCounts } from './paid-multiplier.ts';
 import { MAX_STARS, type StarCounts } from './stars.ts';
@@ -107,9 +108,10 @@ function readStars(value: unknown, level: number | null): StarCounts {
 function parse(raw: Json): SaveData {
   const saved = raw.version === undefined && raw.level === 0 ? LEVELS_BEFORE_39 : raw.level;
   const level = isCount(saved) && saved > 0 ? saved : null;
+  const exchanged = exchangeStartWeapon(isCount(raw.coins) ? raw.coins : 0, counts(raw.upgrades));
   return {
     level,
-    ...exchangeStartWeapon(isCount(raw.coins) ? raw.coins : 0, counts(raw.upgrades)),
+    ...refundExtraSteps(exchanged.coins, exchanged.upgrades),
     defeats: counts(raw.defeats),
     stars: readStars(raw.stars, level),
     multipliers: counts(raw.multipliers),
