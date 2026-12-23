@@ -9,6 +9,7 @@ import { OBSTACLE_DEFAULTS, type Obstacle } from '../../../core/logic/obstacles.
 import { addTank } from '../../../core/logic/tanks.ts';
 import { shellBlast } from '../../../core/render/shots-view.ts';
 import type { WeaponId } from '../../../core/logic/weapons.ts';
+import { RESULT_DELAY } from '../../../app/logic/game-flow.ts';
 import { DEFAULT_BOSS } from '../logic/boss.ts';
 import { GATES_LEVEL } from '../logic/gates-level.ts';
 import { createLevelRun, stepLevel } from '../logic/level-run.ts';
@@ -20,7 +21,8 @@ import { ARMY_MAX_HALF_WIDTH, FORMATION_SPACING } from '../../../core/render/arm
 import { WEAPON_ICONS } from '../../../core/render/weapon-icons.ts';
 import type { NumberLabels } from '../../../core/render/number-label.ts';
 import { CONTACT_TIME } from '../../../core/render/enemies-view.ts';
-import { LevelScene } from './level-scene.ts';
+import { SLOW_BACK, SLOW_HOLD, SLOW_SPEED, createSlowMotion, startSlowMotion, stepSlowMotion } from '../../../core/logic/slow-motion.ts';
+import { JOLT_BOSS, JOLT_CRATE, JOLT_OBSTACLE, LevelScene } from './level-scene.ts';
 
 const DT = 1 / 60;
 /** The views only add labels; no canvas needed. */
@@ -560,5 +562,98 @@ describe('LevelScene: archers (#45)', () => {
     expect(scene.shownCount()).toBe(96);
     step();
     expect(shownLabels).toContain('−4');
+  });
+});
+
+describe('LevelScene: what shakes the camera (#42)', () => {
+  /** Every jolt until the level is over, with the frame it came in. */
+  const jolts = ({ level, scene, step }: Pick<ReturnType<typeof setup>, 'level' | 'scene' | 'step'>, frames = 1500) => {
+    const seen: { frame: number; jolt: number }[] = [];
+    for (let frame = 0; frame < frames && level.outcome === null; frame++) {
+      step();
+      const jolt = scene.takeJolt();
+      if (jolt > 0) seen.push({ frame, jolt });
+    }
+    return seen;
+  };
+
+  it('the fists of the boss hitting the bridge, once per strike', () => {
+    const run = setup(null, 200, 'pistol', [], 1e6);
+    let strikes = 0;
+    const step = () => {
+      run.step();
+      strikes += run.level.strikes.length;
+    };
+    const seen = jolts({ ...run, step }, 1300);
+    expect(strikes).toBeGreaterThan(2);
+    expect(Math.abs(seen.length - strikes)).toBeLessThanOrEqual(1); // the last one may still be coming down
+    expect(seen.every((j) => j.jolt === JOLT_BOSS)).toBe(true);
+  });
+
+  it('running into a crate, but not shooting it', () => {
+    expect(jolts(setup({ z: 30, x: 0, width: 1.6, hp: 500, content: { kind: 'weapon' } }, 80), 500).map((j) => j.jolt)).toEqual([JOLT_CRATE]);
+    expect(jolts(setup({ z: 30, x: 0, width: 1.6, hp: 60, content: { kind: 'weapon' } }, 80), 500)).toEqual([]);
+  });
+
+  it('no rocket and no shell, however many explode', () => {
+    const run = setup(null, 100, 'rocket', [{ z: 40, count: 60, speed: 2 }]);
+    addTank(run.level.army.tanks);
+    expect(jolts(run, 500)).toEqual([]);
+  });
+
+  it('an obstacle, once however long it takes soldiers', () => {
+    const abyss: Obstacle = { ...OBSTACLE_DEFAULTS.abyss, kind: 'abyss', x: 0, z: 30, phase: 0 };
+    const track: Track = { width: 7, sections: [{ length: 60, obstacles: [abyss] }], finale: { length: 20 } };
+    const level = createLevelRun(track, 200, 'pistol', DEFAULT_BOSS, CONFIG);
+    const scene = new LevelScene(level, labels);
+    let hits = 0;
+    const step = () => {
+      stepLevel(level, DT, 0);
+      hits += level.obstacleHits.length;
+      scene.handle(0);
+      scene.update(DT, 0);
+    };
+    expect(jolts({ level, scene, step }, 500).map((j) => j.jolt)).toEqual([JOLT_OBSTACLE]);
+    expect(hits).toBeGreaterThan(3);
+  });
+});
+
+describe('Slow motion and the level (#42)', () => {
+  /** Plays level 12 to its end; `slowAt`: from which second of the boss fight on, with a pause in the middle. */
+  const play = (slowAt: number | null) => {
+    const data = LEVELS[11]!;
+    const level = createLevelRun(data.track, 400, 'rocket', data.boss, CONFIG);
+    const slow = createSlowMotion();
+    let frames = 0;
+    let paused = 0;
+    while (level.outcome === null && frames++ < 20_000) {
+      if (slowAt !== null && (level.fight?.elapsed ?? 0) >= slowAt) startSlowMotion(slow);
+      const pause = slow.since !== null && paused < 30;
+      if (pause) paused++;
+      stepLevel(level, stepSlowMotion(slow, pause ? 0 : DT), 0);
+    }
+    return { frames, outcome: level.outcome, army: level.army.count, steps: level.steps, elapsed: level.fight?.elapsed, hp: level.boss.hp };
+  };
+
+  it('ends the same with and without it, only later', () => {
+    const { frames, ...plain } = play(null);
+    expect(plain.outcome).not.toBeNull();
+    expect(plain.elapsed).toBeGreaterThan(1);
+    for (const at of [0, 0.5, 1]) {
+      const { frames: slowFrames, ...slowed } = play(at);
+      expect(slowed).toEqual(plain);
+      expect(slowFrames).toBeGreaterThan(frames + 30);
+    }
+  });
+
+  it('begins only once everything is decided, and is over before the result', () => {
+    const { level, scene, step } = setup(null, 50, 'machineGun', [], 300);
+    while (!scene.bossView.shownGone) step();
+    expect(level.outcome).toBe('victory');
+    const { count } = level.army;
+    for (let i = 0; i < 120; i++) step();
+    expect(level.army.count).toBe(count);
+    const played = SLOW_SPEED * SLOW_HOLD + ((1 + SLOW_SPEED) / 2) * SLOW_BACK;
+    expect(played).toBeLessThan(RESULT_DELAY);
   });
 });

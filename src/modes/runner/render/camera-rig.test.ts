@@ -226,3 +226,43 @@ describe('the bonus stairs (#34)', () => {
     expect(camera.position.z).toBeCloseTo(BASE_BACK * rig.zoom);
   });
 });
+
+describe('a shake (#42)', () => {
+  /** Where a point beside the army is seen in every frame, in pixels of a 402 × 874 picture. */
+  const seen = (count: number, strength: number, realDt = 1 / 60) => {
+    const camera = new THREE.PerspectiveCamera(50, 402 / 874, 0.1, 200);
+    const rig = new CameraRig(camera, null, FORMATION_SPACING, count);
+    const point = new THREE.Vector3();
+    const turned = new THREE.Quaternion();
+    const places: THREE.Vector2[] = [];
+    rig.update(0, count, 0, -100);
+    turned.copy(camera.quaternion);
+    for (let f = 0; f < 60; f++) {
+      if (f === 1) rig.shake(strength);
+      rig.update(realDt, count, 0, -100, realDt);
+      expect(camera.quaternion.angleTo(turned)).toBeLessThan(1e-6);
+      camera.updateMatrixWorld();
+      point.set(0, 1.7 * rig.zoom, -100).project(camera);
+      places.push(new THREE.Vector2(point.x * 201, point.y * 437));
+    }
+    return places;
+  };
+
+  it.each([1, 6000])('moves the army number by a few pixels, whatever the size of the army (%i), and is over soon', (count) => {
+    const places = seen(count, 1);
+    const off = places.map((p) => p.distanceTo(places[0]!));
+    expect(Math.max(...off)).toBeGreaterThan(4);
+    expect(Math.max(...off)).toBeLessThan(14);
+    expect(Math.max(...off.slice(25))).toBeLessThan(1e-6);
+  });
+
+  it('is forgotten on a level change', () => {
+    const camera = new THREE.PerspectiveCamera(50, 9 / 16, 0.1, 200);
+    const rig = new CameraRig(camera, null, FORMATION_SPACING, 1);
+    rig.shake(1);
+    rig.cancelSweep();
+    rig.update(1 / 60, 1, 0, 0);
+    expect(camera.position.x).toBe(0);
+    expect(camera.position.y).toBeCloseTo(BASE_HEIGHT * rig.zoom);
+  });
+});

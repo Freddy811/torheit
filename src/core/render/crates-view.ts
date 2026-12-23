@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { type Crate, type CrateContent, type CrateState } from '../logic/crates.ts';
 import { CRATE_BOOSTS, STARTING_WEAPON, isWeaponId, type BoostKind, type CarriedWeapon } from '../logic/weapons.ts';
 import { ImpactDelay } from './impact-delay.ts';
-import { colored, merge } from './instances.ts';
+import { CONTENT_ORDER, colored, merge } from './instances.ts';
 import type { NumberLabels } from './number-label.ts';
+import { Splinters } from './splinters.ts';
 import { createTankIcon } from './tank-model.ts';
 import { ICONS, createIconModel, type IconId } from './weapon-icons.ts';
 
@@ -26,13 +27,6 @@ import { ICONS, createIconModel, type IconId } from './weapon-icons.ts';
  *
  * Coordinates: the logic runs along +distance, the scene towards −z.
  */
-
-/** Fixed pool of splinter pieces for the burst and bounce effects. */
-export const SPLINTER_POOL_SIZE = 64;
-const SPLINTERS_BURST = 14;
-const SPLINTERS_BOUNCE = 6;
-const SPLINTER_LIFE = 0.75;
-const GRAVITY = 18;
 
 /** Seconds the bounce animation lasts. */
 const BOUNCE_TIME = 0.5;
@@ -115,7 +109,7 @@ export class CratesView {
   /** Only those that crates of this level can show. A weapon that is not shown costs no draw call. */
   private readonly models: { readonly id: IconId; readonly mesh: THREE.InstancedMesh; shown: number }[] = [];
   private readonly soldiers: THREE.InstancedMesh;
-  private readonly splinters: THREE.InstancedMesh;
+  private readonly splinters = new Splinters();
 
   /** Damage dealt by the logic but not yet landed, per crate index. */
   private readonly impacts = new ImpactDelay();
@@ -127,17 +121,7 @@ export class CratesView {
   /** HP number shown per crate (logic HP + damage still in flight). */
   private readonly shownHpValue: Float64Array;
 
-  // Splinter pool, packed into [0, splinterCount).
-  private readonly sp = new Float32Array(SPLINTER_POOL_SIZE * 3);
-  private readonly sv = new Float32Array(SPLINTER_POOL_SIZE * 3);
-  private readonly sr = new Float32Array(SPLINTER_POOL_SIZE * 3);
-  private readonly ss = new Float32Array(SPLINTER_POOL_SIZE);
-  private readonly sl = new Float32Array(SPLINTER_POOL_SIZE);
-  private splinterCount = 0;
-  private seed = 7;
-
   private readonly dummy = new THREE.Object3D();
-  private readonly color = new THREE.Color();
   private readonly onLand = (key: number): void => {
     this.punch[key] = 1;
   };
@@ -165,10 +149,9 @@ export class CratesView {
     }
     this.soldiers = instanced(createSoldierGeometry(), material, crates.filter((c) => c.content.kind === 'soldiers').length);
 
-    const splinterMaterial = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true });
-    this.splinters = instanced(new THREE.BoxGeometry(1, 1, 1), splinterMaterial, SPLINTER_POOL_SIZE);
+    for (const mesh of [...this.models.map((g) => g.mesh), this.soldiers]) mesh.renderOrder = CONTENT_ORDER;
 
-    this.group.add(this.bodies, this.painted, ...this.models.map((g) => g.mesh), this.soldiers, this.splinters);
+    this.group.add(this.bodies, this.painted, ...this.models.map((g) => g.mesh), this.soldiers, this.splinters.mesh);
     this.reset();
   }
 
@@ -223,11 +206,11 @@ export class CratesView {
           this.impacts.drop(i);
           this.shown[i] = BOUNCED;
           this.since[i] = 0;
-          this.burstSplinters(crate, SPLINTERS_BOUNCE, 0.6);
+          this.burstSplinters(crate, false);
         } else if (state.status === 'burst' && !this.impacts.inFlight(i)) {
           this.shown[i] = BURST;
           this.since[i] = 0;
-          this.burstSplinters(crate, SPLINTERS_BURST, 1);
+          this.burstSplinters(crate, true);
         }
       } else {
         this.since[i]! += dt;
@@ -285,7 +268,7 @@ export class CratesView {
     if (painted > 0) this.painted.instanceColor!.needsUpdate = true;
     for (const g of this.models) this.finish(g.mesh, g.shown);
     this.finish(this.soldiers, soldiers);
-    this.updateSplinters(dt);
+    this.splinters.update(dt);
   }
 
   /** Back to the start of a run: every crate standing, no effects. */
@@ -295,9 +278,7 @@ export class CratesView {
     this.since.fill(0);
     this.punch.fill(0);
     this.crates.forEach((c, i) => (this.shownHpValue[i] = c.hp));
-    this.splinterCount = 0;
-    this.splinters.count = 0;
-    this.splinters.visible = false;
+    this.splinters.clear();
   }
 
   private finish(mesh: THREE.InstancedMesh, count: number): void {
@@ -306,78 +287,8 @@ export class CratesView {
     if (count > 0) mesh.instanceMatrix.needsUpdate = true;
   }
 
-  private burstSplinters(crate: Crate, count: number, power: number): void {
-    const w = crate.width;
-    const paint = crate.content.kind === 'boost' ? PAINT[crate.content.boost] : null;
-    for (let k = 0; k < count && this.splinterCount < SPLINTER_POOL_SIZE; k++) {
-      const i = this.splinterCount++;
-      this.splinters.setColorAt(i, paint ?? (i % 3 === 0 ? WOOD_DARK : WOOD));
-      const a = this.random() * Math.PI * 2;
-      const out = (2 + this.random() * 3) * power;
-      this.sp[i * 3] = crate.x + Math.cos(a) * w * 0.3;
-      this.sp[i * 3 + 1] = w * (0.3 + this.random() * 0.5);
-      this.sp[i * 3 + 2] = -crate.z + Math.sin(a) * w * 0.3;
-      this.sv[i * 3] = Math.cos(a) * out;
-      this.sv[i * 3 + 1] = (4 + this.random() * 4) * power;
-      this.sv[i * 3 + 2] = Math.sin(a) * out;
-      this.sr[i * 3] = this.random() * 6;
-      this.sr[i * 3 + 1] = this.random() * 6;
-      this.sr[i * 3 + 2] = this.random() * 6;
-      this.ss[i] = w * (0.12 + this.random() * 0.14);
-      this.sl[i] = SPLINTER_LIFE * (0.7 + this.random() * 0.3);
-    }
-  }
-
-  private updateSplinters(dt: number): void {
-    let i = 0;
-    while (i < this.splinterCount) {
-      this.sl[i]! -= dt;
-      if (this.sl[i]! <= 0) {
-        this.removeSplinter(i);
-        continue;
-      }
-      this.sv[i * 3 + 1]! -= GRAVITY * dt;
-      for (let c = 0; c < 3; c++) this.sp[i * 3 + c]! += this.sv[i * 3 + c]! * dt;
-      if (this.sp[i * 3 + 1]! < 0.05) {
-        this.sp[i * 3 + 1] = 0.05; // lie on the bridge
-        this.sv[i * 3] = this.sv[i * 3]! * 0.6;
-        this.sv[i * 3 + 1] = 0;
-        this.sv[i * 3 + 2] = this.sv[i * 3 + 2]! * 0.6;
-      }
-      const life = Math.min(1, this.sl[i]! / 0.25); // shrink away at the end
-      this.dummy.position.set(this.sp[i * 3]!, this.sp[i * 3 + 1]!, this.sp[i * 3 + 2]!);
-      this.dummy.rotation.set(this.sr[i * 3]! * this.sl[i]!, this.sr[i * 3 + 1]! * this.sl[i]!, this.sr[i * 3 + 2]!);
-      const s = this.ss[i]! * life;
-      this.dummy.scale.set(s * 1.8, s * 0.5, s);
-      this.dummy.updateMatrix();
-      this.splinters.setMatrixAt(i, this.dummy.matrix);
-      i++;
-    }
-    this.finish(this.splinters, this.splinterCount);
-    if (this.splinterCount > 0) this.splinters.instanceColor!.needsUpdate = true;
-  }
-
-  /** Swaps the last splinter into slot `i`. */
-  private removeSplinter(i: number): void {
-    const last = --this.splinterCount;
-    if (i === last) return;
-    for (let c = 0; c < 3; c++) {
-      this.sp[i * 3 + c] = this.sp[last * 3 + c]!;
-      this.sv[i * 3 + c] = this.sv[last * 3 + c]!;
-      this.sr[i * 3 + c] = this.sr[last * 3 + c]!;
-    }
-    this.splinters.getColorAt(last, this.color);
-    this.splinters.setColorAt(i, this.color);
-    this.ss[i] = this.ss[last]!;
-    this.sl[i] = this.sl[last]!;
-  }
-
-  /** Small deterministic PRNG (mulberry32-style), allocation-free. */
-  private random(): number {
-    this.seed = (this.seed + 0x6d2b79f5) | 0;
-    let t = this.seed;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  private burstSplinters({ x, z, width, content }: Crate, burst: boolean): void {
+    const paint = content.kind === 'boost' ? PAINT[content.boost] : null;
+    this.splinters.burst(x, -z, width, paint ?? WOOD, paint ?? WOOD_DARK, burst);
   }
 }

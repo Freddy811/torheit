@@ -122,6 +122,7 @@ const flow = createGameFlow(levels.length, store, START_SIZE);
 const levelParam = Math.floor(Number(params.get('level')));
 if (levelParam >= 1) jumpToLevel(flow, levelParam - 1);
 
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const runner = new Runner(container, stage, flow.level, {
   levels,
   startArmy: params.has('army') ? START_SIZE : null, // ?army=N overrides the level's start army
@@ -129,6 +130,7 @@ const runner = new Runner(container, stage, flow.level, {
   upgrades: () => flow.upgrades,
   hordeCut: () => helpPercent(flow),
   stumblePause: params.has('stumble') ? STUMBLE_PAUSE_OFTEN : STUMBLE_PAUSE,
+  mayShake: () => !reducedMotion.matches,
   play: (cue) => sounds.play(cue),
 });
 flow.startArmy = runner.level.army.count;
@@ -243,11 +245,9 @@ let lastPhase = flow.phase;
 function frame(now: number): void {
   const rawDt = frameDt(now, last, Infinity);
   last = now;
-  const dt = gameDt(flow, rawDt, MAX_DT);
-
   const t0 = performance.now();
   const running = flow.phase === 'run' || flow.phase === 'finale';
-  runner.step(dt, running);
+  const dt = runner.step(gameDt(flow, rawDt, MAX_DT), running); // less in slow motion (#42)
   const t1 = performance.now();
   if (running) {
     const { enteredFinale, outcome, army } = runner.level;
@@ -263,6 +263,7 @@ function frame(now: number): void {
   runner.draw(dt);
 
   sounds.prepare();
+  sounds.advance(dt);
   syncAudio();
   const cue = phaseCue(lastPhase, flow);
   if (cue) sounds.play(cue);

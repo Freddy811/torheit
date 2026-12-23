@@ -8,6 +8,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
  * both come after everything solid, and an effect never covers a number (#28).
  */
 export const EFFECT_ORDER = 1;
+/** What was in a crate is drawn between them: the splinters around it never cover it (#42). */
+export const CONTENT_ORDER = 1.5;
 export const LABEL_ORDER = 2;
 
 /** Range for `uploadFirst`, one per attribute and reused every frame. */

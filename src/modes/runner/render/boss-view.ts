@@ -81,6 +81,7 @@ function createBossGeometry(): THREE.BufferGeometry {
  *   `nextStrikeIn`), slams its fists onto the bridge and a shock wave runs
  *   along the bridge to the army. The soldiers it killed are shown until the
  *   wave reaches them (`armyStrikePending`); `takeArrival` reports the moment.
+ *   `takeSlam` reports the fists hitting the bridge.
  * - Defeat: once the last shot has landed (`shownGone`) the boss topples
  *   backwards and stays down.
  *
@@ -114,6 +115,7 @@ export class BossView {
   private waveKilled = 0;
   private waveReach = 0;
   private arrived = 0;
+  private slammed = false;
   private readonly onLand = (): void => {
     this.punch = 1;
   };
@@ -164,6 +166,13 @@ export class BossView {
     const n = this.arrived;
     this.arrived = 0;
     return n;
+  }
+
+  /** True if the fists hit the bridge this frame; resets. */
+  takeSlam(): boolean {
+    const slammed = this.slammed;
+    this.slammed = false;
+    return slammed;
   }
 
   /** HP shown (logic HP plus damage still in flight). */
@@ -234,6 +243,7 @@ export class BossView {
         return;
       }
       this.waveRadius = WAVE_START;
+      this.slammed = true;
     } else {
       this.waveRadius += WAVE_SPEED * dt;
     }
