@@ -1,38 +1,29 @@
 import * as THREE from 'three';
-import type { VehicleKind } from '../logic/vehicles.ts';
 import type { BoostKind, WeaponId } from '../logic/weapons.ts';
 import { colored, merge } from './instances.ts';
 
 /**
- * The weapons, vehicles and upgrades as symbols (#28, #30, #27): flat silhouettes for gates and crates, drawn
+ * The weapons, the tank and the upgrades as symbols (#28, #30, #27): flat silhouettes for gates and crates, drawn
  * into the glyph atlas of the number labels, and low-poly models that float
- * above the crates (vehicles: vehicle-models.ts).
+ * above the crates (tank: tank-model.ts).
  */
 
 /** One character per weapon, from the private use area. `NumberLabels` draws it like any other, twice as wide as high. */
 export const WEAPON_ICONS: Readonly<Record<WeaponId, string>> = {
   pistol: '\ue001',
-  machineGun: '\ue002',
-  shotgun: '\ue003',
+  mp: '\ue002',
+  machineGun: '\ue003',
   rocket: '\ue004',
-  laser: '\ue005',
-  mp: '\ue00b',
 };
 
-/** The same for the vehicles. */
-export const VEHICLE_ICONS: Readonly<Record<VehicleKind, string>> = { tank: '\ue006', helicopter: '\ue007' };
-
 /** The same for the upgrades from crates: double arrow, explosion, crosshair. */
-export const BOOST_ICONS: Readonly<Record<BoostKind, string>> = { fireRate: '\ue008', damage: '\ue009', range: '\ue00a' };
+export const BOOST_ICONS: Readonly<Record<BoostKind, string>> = { fireRate: '\ue006', damage: '\ue007', range: '\ue008' };
 
 /** What rises above the army with the percentage. */
 export const BOOST_LABELS: Readonly<Record<BoostKind, string>> = { fireRate: 'FEUERRATE', damage: 'SCHADEN', range: 'REICHWEITE' };
 
-/** Names on the crates, short enough for their front. */
-export const VEHICLE_LABELS: Readonly<Record<VehicleKind, string>> = { tank: 'PANZER', helicopter: 'HELI' };
-
-export type IconId = WeaponId | VehicleKind | BoostKind;
-export const ICONS: Readonly<Record<IconId, string>> = { ...WEAPON_ICONS, ...VEHICLE_ICONS, ...BOOST_ICONS };
+export type IconId = WeaponId | 'tank' | BoostKind;
+export const ICONS: Readonly<Record<IconId, string>> = { ...WEAPON_ICONS, tank: '\ue005', ...BOOST_ICONS };
 
 /** Corners x0, y0, x1, y1 …; x from 0 to 2, y from 0 (top) to 1. */
 type Polygon = readonly number[];
@@ -57,7 +48,7 @@ function ring(outer: number, inner: number): number[][] {
   return [0, 1, 2, 3].map((q) => [...arc((q * Math.PI) / 2, outer), ...arc((q * Math.PI) / 2, inner).reverse()].flat());
 }
 
-/** The weapons and vehicles point to the right. Few, thick shapes: on a phone a gate far away is only some 40 px wide. */
+/** The weapons and the tank point to the right. Few, thick shapes: on a phone a gate far away is only some 40 px wide. */
 const SHAPES: Readonly<Record<IconId, readonly Polygon[]>> = {
   // A slide over a short, slanted grip.
   pistol: [
@@ -76,13 +67,6 @@ const SHAPES: Readonly<Record<IconId, readonly Polygon[]>> = {
     [0.54, 0.56, 0.72, 0.56, 0.64, 0.84, 0.46, 0.84],
     [0.8, 0.16, 1.02, 0.16, 1.02, 0.3, 0.8, 0.3],
   ],
-  // Bent stock, two long barrels one above the other, a fat pump.
-  shotgun: [
-    [0.12, 0.56, 0.56, 0.28, 0.8, 0.28, 0.8, 0.52, 0.62, 0.54, 0.22, 0.84, 0.12, 0.84],
-    [0.8, 0.27, 1.88, 0.27, 1.88, 0.37, 0.8, 0.37],
-    [0.8, 0.42, 1.88, 0.42, 1.88, 0.52, 0.8, 0.52],
-    [1.08, 0.52, 1.5, 0.52, 1.5, 0.68, 1.08, 0.68],
-  ],
   // The rocket itself: nose, body, fins and flame.
   rocket: [
     [0.62, 0.34, 1.36, 0.34, 1.62, 0.4, 1.82, 0.5, 1.62, 0.6, 1.36, 0.66, 0.62, 0.66],
@@ -90,26 +74,11 @@ const SHAPES: Readonly<Record<IconId, readonly Polygon[]>> = {
     [0.62, 0.66, 0.52, 0.9, 0.72, 0.9, 0.98, 0.66],
     [0.5, 0.38, 0.12, 0.5, 0.5, 0.62],
   ],
-  // A stubby ray gun, its beam and the flash where it hits.
-  laser: [
-    [0.14, 0.26, 0.74, 0.26, 0.92, 0.38, 0.92, 0.5, 0.74, 0.6, 0.46, 0.6, 0.4, 0.88, 0.14, 0.88, 0.22, 0.6, 0.14, 0.6],
-    [1.02, 0.39, 1.5, 0.39, 1.5, 0.49, 1.02, 0.49],
-    [1.62, 0.08, 1.69, 0.33, 1.92, 0.44, 1.69, 0.55, 1.62, 0.8, 1.55, 0.55, 1.32, 0.44, 1.55, 0.33],
-  ],
   // Tracks, turret and a long barrel.
   tank: [
     [0.1, 0.64, 0.3, 0.52, 1.6, 0.52, 1.82, 0.64, 1.66, 0.88, 0.26, 0.88],
     [0.46, 0.52, 0.56, 0.22, 1.08, 0.22, 1.2, 0.52],
     [1.08, 0.29, 1.92, 0.29, 1.92, 0.41, 1.08, 0.41],
-  ],
-  // Rotor and mast over a round cabin with a long tail, skids below.
-  helicopter: [
-    [0.92, 0.36, 1.38, 0.36, 1.74, 0.58, 1.6, 0.76, 0.96, 0.76, 0.78, 0.58],
-    [0.95, 0.4, 0.2, 0.42, 0.2, 0.52, 0.85, 0.62],
-    [0.1, 0.24, 0.26, 0.24, 0.34, 0.5, 0.2, 0.54],
-    [1.1, 0.16, 1.24, 0.16, 1.24, 0.4, 1.1, 0.4],
-    [0.46, 0.08, 1.88, 0.08, 1.88, 0.19, 0.46, 0.19],
-    [0.84, 0.84, 1.66, 0.84, 1.66, 0.93, 0.84, 0.93],
   ],
   // Points up, so its turning model never points back.
   fireRate: [
@@ -160,10 +129,7 @@ export function drawIcon(
 const DARK = new THREE.Color('#2b2f38');
 const ORANGE = new THREE.Color('#ff7a1a');
 const YELLOW = new THREE.Color('#ffd23c');
-const WOOD = new THREE.Color('#a5562a');
 const OLIVE = new THREE.Color('#5f7a4a');
-const WHITE = new THREE.Color('#f2f4f8');
-const GREEN = new THREE.Color('#12e05a');
 const TURQUOISE = new THREE.Color('#12c4b4');
 
 const box = (color: THREE.Color, w: number, h: number, d: number, x: number, y: number, tilt = 0) =>
@@ -193,26 +159,11 @@ const MODELS: Readonly<Record<WeaponId | BoostKind, () => THREE.BufferGeometry[]
     box(DARK, 0.09, 0.22, 0.1, -0.12, -0.18, -0.3), // grip
     box(ORANGE, 0.12, 0.26, 0.1, 0.08, -0.2), // magazine
   ],
-  shotgun: () => [
-    box(WOOD, 0.42, 0.18, 0.13, -0.42, -0.07, 0.35), // stock
-    box(DARK, 0.26, 0.2, 0.16, -0.12, 0.02),
-    rod(DARK, 0.06, 0.72, 0.36, 0.08),
-    rod(DARK, 0.06, 0.72, 0.36, -0.03),
-    box(WOOD, 0.26, 0.14, 0.2, 0.28, -0.08), // pump
-  ],
   rocket: () => [
     rod(OLIVE, 0.14, 0.85, -0.12, 0),
     rod(ORANGE, 0.17, 0.28, 0.44, 0, 0.01), // the rocket's nose
     rod(DARK, 0.2, 0.12, -0.55, 0, 0.14),
     box(DARK, 0.09, 0.24, 0.1, -0.02, -0.24),
-  ],
-  laser: () => [
-    box(WHITE, 0.5, 0.24, 0.2, -0.2, 0.02),
-    box(WHITE, 0.13, 0.28, 0.13, -0.3, -0.2, -0.25),
-    rod(GREEN, 0.07, 0.42, 0.24, 0.02),
-    rod(WHITE, 0.13, 0.05, 0.16, 0.02),
-    rod(WHITE, 0.11, 0.05, 0.3, 0.02),
-    colored(new THREE.IcosahedronGeometry(0.11, 0).translate(0.5, 0.02, 0), GREEN),
   ],
   fireRate: () =>
     [-0.2, 0.16].flatMap((y) => [

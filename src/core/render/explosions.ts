@@ -26,7 +26,7 @@ function createExplosionGeometry(): THREE.BufferGeometry {
 }
 
 /**
- * The blasts of rockets and shells, as big as the real blast radius. A fixed pool in one
+ * The blasts of rockets, as big as the real blast radius, and of shells. A fixed pool in one
  * draw call (none while nothing explodes), nothing allocated per frame.
  */
 export class Explosions {

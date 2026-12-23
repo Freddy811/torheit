@@ -4,13 +4,13 @@ import { CRATE_BOOSTS, STARTING_WEAPON, isWeaponId, type BoostKind, type Carried
 import { ImpactDelay } from './impact-delay.ts';
 import { colored, merge } from './instances.ts';
 import type { NumberLabels } from './number-label.ts';
-import { createVehicleIcon } from './vehicle-models.ts';
-import { ICONS, VEHICLE_LABELS, createIconModel, type IconId } from './weapon-icons.ts';
+import { createTankIcon } from './tank-model.ts';
+import { ICONS, createIconModel, type IconId } from './weapon-icons.ts';
 
 /**
  * Weapon crates (GDD "Mechaniken > Waffenkisten", "Look & Feel"): a low-poly
  * wooden crate with its HP number above it and its content floating on top
- * (a model of the weapon or vehicle, with its symbol and name on the crate's
+ * (a model of the weapon or tank, with its symbol and name on the crate's
  * front, or a blue soldier with "+N"). A crate with an upgrade (#27) is painted in
  * the colour of its kind, with symbol and "+15 %" on the front.
  *
@@ -20,10 +20,10 @@ import { ICONS, VEHICLE_LABELS, createIconModel, type IconId } from './weapon-ic
  * into a crate with HP left shows at once: the crate tips over and "−N"
  * rises for the soldiers lost.
  *
- * Draw calls: crate bodies, the models of each weapon and vehicle, soldier icons and
+ * Draw calls: crate bodies, the models of each weapon and the tank, soldier icons and
  * splinters are one InstancedMesh each, the painted crates another (a mesh with nothing to show is hidden);
  * the numbers go into the shared `NumberLabels` batch. At most 4 plus the
- * different weapons, vehicles and upgrades in crates in sight, however many crates.
+ * different weapons, tanks and upgrades in crates in sight, however many crates.
  *
  * Coordinates: the logic runs along +distance, the scene towards −z.
  */
@@ -100,13 +100,13 @@ function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, cap
 function modelOf(content: CrateContent, carried: CarriedWeapon): IconId | null {
   if (content.kind === 'soldiers') return null;
   if (content.kind === 'boost') return content.boost;
-  return content.kind === 'weapon' ? carried.weapon : content.vehicle;
+  return content.kind === 'weapon' ? carried.weapon : 'tank';
 }
 
 /** What the front of a crate says below the symbol. */
 function frontText(content: Exclude<CrateContent, { kind: 'soldiers' }>): string {
   if (content.kind === 'boost') return `+${CRATE_BOOSTS[content.boost]} %`;
-  return content.kind === 'weapon' ? 'STUFE +1' : VEHICLE_LABELS[content.vehicle];
+  return content.kind === 'weapon' ? 'STUFE +1' : 'PANZER';
 }
 
 export class CratesView {
@@ -165,7 +165,7 @@ export class CratesView {
     for (const id of Object.keys(ICONS) as IconId[]) {
       const n = crates.filter(({ content }) => (content.kind === 'weapon' ? isWeaponId(id) : modelOf(content, carried) === id)).length;
       if (n === 0) continue;
-      const geometry = id === 'tank' || id === 'helicopter' ? createVehicleIcon(id) : createIconModel(id);
+      const geometry = id === 'tank' ? createTankIcon() : createIconModel(id);
       this.models.push({ id, mesh: instanced(geometry, material, n), shown: 0 });
     }
     this.soldiers = instanced(createSoldierGeometry(), material, crates.filter((c) => c.content.kind === 'soldiers').length);

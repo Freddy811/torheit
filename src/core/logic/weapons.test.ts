@@ -23,7 +23,6 @@ import {
   stagedWeapon,
   WEAPONS,
   createArmament,
-  hitRate,
   damagePerSecond,
   selectTarget,
   shotsToWipeOut,
@@ -240,11 +239,11 @@ describe('weapon switch', () => {
   });
 
   it('a weapon gate raises the own weapon, any other one starts at stage 1', () => {
-    const armament = createArmament('laser');
-    expect(passWeaponGate(armament, 'laser')).toBe(2);
-    expect(carriedLabel(armament)).toBe('LASER 2');
-    expect(passWeaponGate(armament, 'shotgun')).toBe(1);
-    expect(armament).toMatchObject({ weapon: 'shotgun', stage: 1 });
+    const armament = createArmament('rocket');
+    expect(passWeaponGate(armament, 'rocket')).toBe(2);
+    expect(carriedLabel(armament)).toBe('RAKETE 2');
+    expect(passWeaponGate(armament, 'machineGun')).toBe(1);
+    expect(armament).toMatchObject({ weapon: 'machineGun', stage: 1 });
     for (let i = 0; i < 5; i++) raiseStage(armament);
     expect(armament.stage).toBe(MAX_STAGE);
   });
@@ -395,17 +394,17 @@ describe('upgrades from crates (#27)', () => {
   });
 
   it('stack without a limit, also with those from the shop', () => {
-    const armament = createArmament('laser', { damage: 40, fireRate: 10, range: 0 });
+    const armament = createArmament('rocket', { damage: 40, fireRate: 10, range: 0 });
     collect(armament, upgrade('fireRate'), upgrade('fireRate'), upgrade('fireRate'), upgrade('damage'), upgrade('range'), upgrade('range'));
     expect(armament.boost).toEqual({ damage: 65, fireRate: 55, range: 40 });
   });
 
   it('leave the size of the army and its weapon alone', () => {
     const army = { count: 10, distance: 100 };
-    const armament = createArmament('shotgun');
+    const armament = createArmament('machineGun');
     stepShooting(armament, army, field([upgrade('damage')]), 1);
     expect(army.count).toBe(10);
-    expect(armament.weapon).toBe('shotgun');
+    expect(armament.weapon).toBe('machineGun');
   });
 
   it('range: targets further away can be hit', () => {
@@ -413,12 +412,6 @@ describe('upgrades from crates (#27)', () => {
     const army = { count: 10, distance: 100 };
     expect(stepShooting(createArmament(), army, far(), 1)).toEqual([]);
     expect(stepShooting(createArmament('pistol', { ...NO_BOOST, range: 20 }), army, far(), 1)).toMatchObject([{ shots: 10 }]);
-  });
-
-  it('range: the shotgun also spreads later', () => {
-    const shotgun = boostedWeapon(createArmament('shotgun', { ...NO_BOOST, range: 20 }));
-    expect(hitRate(shotgun, 13.8)).toBe(5);
-    expect(hitRate(WEAPONS.shotgun, 13.8)).toBeLessThan(4);
   });
 
   it('damage: one crate saves a pistol a hit on a shield', () => {

@@ -46,6 +46,9 @@ export function somethingHappened(level: LevelRun): boolean {
 }
 
 export interface Replay {
+  readonly outcome: LevelRun['outcome'];
+  /** Soldiers left at the end. */
+  readonly army: number;
   /** The most seconds in a row in which nothing happened. */
   readonly longestGap: number;
   /** Soldiers lost to obstacles, though the player dodges them. */
@@ -68,5 +71,5 @@ export function replay(data: Level, route: readonly GateWay[]): Replay {
     for (const h of level.obstacleHits) obstacleLosses += h.lost;
     if (somethingHappened(level)) gap = 0;
   }
-  return { longestGap, obstacleLosses };
+  return { outcome: level.outcome, army: level.army.count, longestGap, obstacleLosses };
 }

@@ -132,12 +132,6 @@ const RECIPES = {
     const tone = glide(720, 150, 0.018);
     return (t) => high(hiss()) * decay(t, 0.013) + 0.8 * sine(tone(t)) * decay(t, 0.025);
   }),
-  shotgun: recipe(0.3, () => {
-    const hiss = noise(12);
-    const low = lowpass(2600);
-    const tone = glide(260, 60, 0.03);
-    return (t) => low(hiss()) * 1.4 * (decay(t, 0.05) + 0.35 * decay(t - 0.018, 0.07)) + 0.9 * sine(tone(t)) * decay(t, 0.06);
-  }),
   mp: recipe(0.06, () => {
     const hiss = noise(23);
     const band = bandpass(2400, 1.2);
@@ -156,28 +150,18 @@ const RECIPES = {
     const tone = glide(140, 420, 0.2);
     return (t) => low(hiss()) * 1.6 * Math.min(1, t / 0.03) * decay(t, 0.12) + 0.25 * saw(tone(t)) * decay(t, 0.08);
   }),
-  /** A rocket lands. */
+  /** A rocket or shell lands. */
   explosion: recipe(0.65, () => {
     const hiss = noise(15);
     const low = lowpass(700);
     const tone = glide(130, 38, 0.07);
     return (t) => low(hiss()) * 2.2 * decay(t, 0.13) + sine(tone(t)) * decay(t, 0.18);
   }),
-  laser: recipe(0.2, () => {
-    const tone = glide(2100, 380, 0.045);
-    return (t) => (sine(tone(t)) + 0.3 * sine(2.01 * tone(t))) * decay(t, 0.055);
-  }),
   tank: recipe(0.5, () => {
     const hiss = noise(16);
     const low = lowpass(500);
     const tone = glide(170, 45, 0.05);
     return (t) => sine(tone(t)) * decay(t, 0.14) + low(hiss()) * 2.4 * decay(t, 0.07);
-  }),
-  /** Two shots, one from each gun. */
-  helicopter: recipe(0.12, () => {
-    const hiss = noise(17);
-    const band = bandpass(2600, 2);
-    return (t) => band(hiss()) * (decay(t, 0.008) + 0.8 * decay(t - 0.045, 0.008));
   }),
   crate: recipe(0.42, () => {
     const hiss = noise(18);

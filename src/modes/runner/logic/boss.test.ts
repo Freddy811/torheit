@@ -11,7 +11,7 @@ import {
   type Finale,
   type FinaleEvent,
 } from './boss.ts';
-import { addVehicle, type VehicleKind } from '../../../core/logic/vehicles.ts';
+import { addTank } from '../../../core/logic/tanks.ts';
 import { createTrackRun, finaleStart, trackLength, updateTrackRun, type Track } from './track.ts';
 import { WEAPONS, createArmament, damagePerSecond, type WeaponId } from '../../../core/logic/weapons.ts';
 
@@ -250,34 +250,23 @@ describe('startFinale on a track run', () => {
   });
 });
 
-describe('vehicles in the boss fight (#29)', () => {
-  const withVehicles = (count: number, config: Partial<BossConfig>, ...kinds: VehicleKind[]) => {
+describe('tanks in the boss fight (#29, #171)', () => {
+  const withTanks = (count: number, tanks: number, config: Partial<BossConfig>) => {
     const f = finale(count, config);
-    for (const kind of kinds) addVehicle(f.army.vehicles, kind);
+    for (let n = 0; n < tanks; n++) addTank(f.army.tanks);
     return f;
   };
 
-  it('a tank does 30 damage per second, a helicopter none, soldiers theirs', () => {
-    const f = withVehicles(35, { hp: 1e6, strike: NO_STRIKE }, 'tank', 'helicopter');
+  it('do as much damage as a quarter of the soldiers each', () => {
+    const f = withTanks(80, 2, { hp: 1e6, strike: NO_STRIKE });
     runToEnd(f, DT, 10);
-    // 20 pistols and the tank.
-    expect(1e6 - f.boss.hp).toBeCloseTo(10 * (20 + 30), -2);
+    expect(1e6 - f.boss.hp).toBeCloseTo(10 * (80 + 2 * 20), -2);
   });
 
-  it('strikes count the vehicles and take soldiers first', () => {
-    const strike = { kind: 'fraction', fraction: 0.5 } as const;
-    const f = withVehicles(24, { hp: 1e6, strikeInterval: 1, strike }, 'tank', 'helicopter');
-    const left = () => ({ count: f.army.count, vehicles: f.army.vehicles.map((v) => v.strength) });
+  it('are not hit by strikes, but nobody wins without a soldier', () => {
+    const f = withTanks(24, 1, { hp: 1e6, strikeInterval: 1, strike: { kind: 'fixed', amount: 12 } });
     stepFinale(f, 1);
-    expect(left()).toEqual({ count: 12, vehicles: [7, 5] });
-    stepFinale(f, 1);
-    expect(left()).toEqual({ count: 6, vehicles: [1, 5] });
-    stepFinale(f, 1);
-    expect(left()).toEqual({ count: 3, vehicles: [3] });
-  });
-
-  it('a tank alone can win', () => {
-    const f = withVehicles(10, { hp: 90, strike: NO_STRIKE }, 'tank');
-    expect(ofType(runToEnd(f), 'victory')).toMatchObject([{ survivors: 10 }]);
+    expect([f.army.count, f.army.tanks.length]).toEqual([12, 1]);
+    expect(ofType(runToEnd(f), 'defeat')).toHaveLength(1);
   });
 });

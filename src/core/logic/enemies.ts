@@ -25,14 +25,10 @@ export const STANDARD_ENEMY_HP = 1;
  */
 export const SHIELD_ENEMY_HP = 5;
 
-/**
- * How thick a shield looks (#164): 0 without one, 1 for a plain one, 2 for one
- * that takes a laser several beams, 3 for one that asks for rockets. The player
- * sees it before choosing a weapon.
- */
-export function shieldTier(hp: number): 0 | 1 | 2 | 3 {
+/** How thick a shield looks (#164): 0 without one, 1 for a plain one, 2 for one that asks for rockets. */
+export function shieldTier(hp: number): 0 | 1 | 2 {
   if (hp <= STANDARD_ENEMY_HP) return 0;
-  return hp < 25 ? 1 : hp < 100 ? 2 : 3;
+  return hp < 50 ? 1 : 2;
 }
 
 /**

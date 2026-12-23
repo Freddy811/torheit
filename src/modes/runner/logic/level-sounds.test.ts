@@ -9,7 +9,7 @@ import { createLevelSounds, levelCues } from './level-sounds.ts';
 import { LEVELS } from './levels.ts';
 import { OBSTACLES_LEVEL } from './obstacles-level.ts';
 import { RUNNER_CONFIG } from './runner-config.ts';
-import { VEHICLES_LEVEL } from './vehicles-level.ts';
+import { TANKS_LEVEL } from './tanks-level.ts';
 import { WEAPONS_LEVEL } from './weapons-level.ts';
 
 const FLIGHT = 0.5;
@@ -67,14 +67,13 @@ describe('levelCues', () => {
     for (let i = 1; i < losses.length; i++) expect(losses[i]!.at - losses[i - 1]!.at).toBeGreaterThan(0.14);
   });
 
-  it('hears tanks and helicopters', () => {
-    const { of } = play(VEHICLES_LEVEL, -1.2);
+  it('hears tanks', () => {
+    const { of } = play(TANKS_LEVEL, -1.2);
     expect(of('tank').length).toBeGreaterThan(0);
-    expect(of('helicopter').length).toBeGreaterThan(0);
   });
 
   it('never plays more than a handful of sounds a second on average', () => {
-    for (const data of [LEVELS[0]!, LEVELS[9]!, WEAPONS_LEVEL, VEHICLES_LEVEL]) {
+    for (const data of [LEVELS[0]!, LEVELS[9]!, WEAPONS_LEVEL, TANKS_LEVEL]) {
       const { cues, seen } = play(data, 1.2, 'machineGun');
       expect(cues.length / seen.seconds).toBeLessThan(20);
     }

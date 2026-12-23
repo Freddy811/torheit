@@ -81,7 +81,7 @@ const TEXTS: Readonly<Record<UpgradeId, ShopText>> = {
   },
   mp: {
     name: 'Aufrüstung',
-    note: 'Schießt dreimal so schnell. Gilt bis zum ersten Waffentor.',
+    note: 'Schießt dreimal so schnell. Gilt, bis du eine andere Waffe nimmst.',
     effect: (steps) => WEAPONS[upgradeEffects(steps).startWeapon].name,
   },
 };

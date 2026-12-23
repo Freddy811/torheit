@@ -382,15 +382,21 @@ export function describeLevels(from: number, to: number): void {
     });
 
     each(HAND_BUILT, LEVELS.length, (level, i) => {
-      it(`${level.name}: at a weapon gate the choice counts, but between shotgun and machine gun the wrong one still wins (#164)`, () => {
+      it(`${level.name}: a weapon gate stands next to one that makes the army bigger, and the choice counts (#171)`, () => {
         const best = bestRoute(i);
-        const choices = trackGatePairs(level.track).flatMap((pair, g) => (!isGliding(pair) && pair.left.op === 'weapon' && pair.right.op === 'weapon' ? [g] : []));
-        expect(choices).toHaveLength(armsFor(i + 1).gates.length);
-        for (const g of choices) {
-          const other = resultsOf(i).find((r) => r.sides.every((side, k) => (side === best.sides[k]) === (k !== g)))!;
-          if (g === choices[0]) expect(other.outcome).toBe('victory');
-          expect(other.outcome === 'victory' ? other.army : 0, `gate ${g + 1}`).toBeLessThan(0.9 * best.army);
-        }
+        const planned = armsFor(i + 1).gates;
+        const choices = trackGatePairs(level.track).flatMap((pair, g) => {
+          if (isGliding(pair) || (pair.left.op !== 'weapon' && pair.right.op !== 'weapon')) return [];
+          return [{ g, chosen: best.sides[g] === 1 ? pair.right : pair.left, other: best.sides[g] === 1 ? pair.left : pair.right }];
+        });
+        expect(choices.map(({ chosen }) => chosen.op === 'weapon')).toEqual(planned.map(({ take }) => take));
+        choices.forEach(({ g, chosen, other }, n) => {
+          const [weapon, soldiers] = chosen.op === 'weapon' ? [chosen, other] : [other, chosen];
+          expect(weapon).toMatchObject({ op: 'weapon', weapon: planned[n]!.weapon });
+          expect(['add', 'mul']).toContain(soldiers.op);
+          const wrong = resultsOf(i).find((r) => r.sides.every((side, k) => (side === best.sides[k]) === (k !== g)))!;
+          expect(wrong.outcome === 'victory' ? wrong.army : 0, `gate ${g + 1}`).toBeLessThan(0.9 * best.army);
+        });
       });
     });
 

@@ -2,10 +2,8 @@ import * as THREE from 'three';
 import { createEdgeSqueeze, createSqueezeShape, squeezeShape, type EdgeSqueeze } from '../logic/edge-squeeze.ts';
 import { MAX_FIGURES, visibleFigures } from '../logic/formation.ts';
 import type { Shooter } from '../logic/sound-cues.ts';
-import { VEHICLES } from '../logic/vehicles.ts';
-import { WEAPONS, hitRate, type WeaponId } from '../logic/weapons.ts';
+import { WEAPONS, type WeaponId } from '../logic/weapons.ts';
 import { ARMY_FORMATION } from './army-view.ts';
-import { Beams, MAX_FLASHES } from './beams.ts';
 import { Explosions } from './explosions.ts';
 import { colored, merge } from './instances.ts';
 import { Projectiles } from './projectiles.ts';
@@ -31,9 +29,8 @@ interface TracerStyle {
 /**
  * Pistol: fat, slower yellow bolts, loosely spaced. Submachine gun: the same
  * yellow, but smaller, faster and three times as many. Machine gun: a dense
- * stream of thin, fast orange streaks. Shotgun: a fan of short pellets per
- * shot. Rocket: few, slow rockets (a model of their own) that explode. Laser:
- * no flight at all, a beam that stands for a moment (see `Beams`).
+ * stream of thin, fast orange streaks. Rocket: few, slow rockets (a model of
+ * their own) that explode.
  *
  * The peaks leave room for twice the fire rate (upgrades, #36): a lone soldier
  * still shows every shot, and a big army never shows more than its peak.
@@ -42,30 +39,25 @@ const STYLES: Readonly<Record<WeaponId, TracerStyle>> = {
   pistol: { peakPerSecond: 170, thickness: 0.15, length: 0.6, speed: 36, color: new THREE.Color('#ffe14d') },
   mp: { peakPerSecond: 420, thickness: 0.09, length: 0.6, speed: 46, color: new THREE.Color('#ffe14d') },
   machineGun: { peakPerSecond: 600, thickness: 0.07, length: 1.1, speed: 55, color: new THREE.Color('#ff7a1a') },
-  shotgun: { peakPerSecond: 70, thickness: 0.15, length: 0.26, speed: 40, color: new THREE.Color('#e8410c') },
   rocket: { peakPerSecond: 62, thickness: 1, length: 1, speed: 30, color: new THREE.Color('#ffffff') },
-  laser: { peakPerSecond: 92, thickness: 1, length: 1, speed: Infinity, color: new THREE.Color('#ffffff') },
 };
 
-/**
- * Tank: a fat, glowing shell (a model of its own), slower than anything else,
- * that explodes wider than a rocket. Helicopter: long, bright blue streaks
- * from both of its guns, a colour no weapon has.
- */
+/** Tank: a fat, glowing shell (a model of its own), slower than anything else. */
 const SHELL_SPEED = 26;
-const STREAK = { thickness: 0.13, length: 1.5, speed: 48, color: new THREE.Color('#1ec8ff') };
-/** Tanks fire at most every quarter of a second even with all upgrades; far more than are ever in flight. */
+/** Far more than are ever in flight. */
 export const SHELL_POOL_SIZE = 16;
+/** Radius of its explosion: far wider than a rocket's, and more so the more soldiers the shell is worth. */
+const SHELL_BLAST = 1.6;
+const SHELL_BLAST_GROWTH = 0.5;
+const SHELL_BLAST_MAX = 3.4;
 
-function speedOf(shooter: Shooter): number {
-  if (shooter === 'tank') return SHELL_SPEED;
-  return shooter === 'helicopter' ? STREAK.speed : STYLES[shooter].speed;
+export function shellBlast(soldiers: number): number {
+  return Math.min(SHELL_BLAST_MAX, SHELL_BLAST + SHELL_BLAST_GROWTH * Math.log10(Math.max(1, soldiers)));
 }
 
-/** Half the width of a shotgun's fan per unit of distance: at 24 it is almost as wide as the bridge. */
-const FAN = 0.1;
-/** Pellets of one shot start up to this far one behind the other. */
-const FAN_DEPTH = 0.7;
+function speedOf(shooter: Shooter): number {
+  return shooter === 'tank' ? SHELL_SPEED : STYLES[shooter].speed;
+}
 
 /**
  * Fixed pool size: the machine gun's peak stream over the full range (about
@@ -77,7 +69,7 @@ export const ROCKET_POOL_SIZE = 64;
 /** Below 1 so that small armies already look busy; a lone soldier still shows every single shot. */
 const RATE_GROWTH = 0.6;
 
-/** Upper limit of visible shots per second for an army of `armyCount` soldiers (a shotgun shot is a whole fan). */
+/** Upper limit of visible shots per second for an army of `armyCount` soldiers. */
 export function visibleShotRate(weapon: WeaponId, armyCount: number): number {
   return STYLES[weapon].peakPerSecond * Math.pow(visibleFigures(armyCount) / MAX_FIGURES, RATE_GROWTH);
 }
@@ -103,12 +95,6 @@ export function shotFlightTime(shooter: Shooter, distance: number): number {
  */
 export function meetingDistance(shooter: Shooter, distance: number, closing: number): number {
   return distance / (1 + closing / speedOf(shooter));
-}
-
-/** Hits the logic reports for one shot of `weapon` at `distance`: several for a shotgun, else 1. */
-function hitsPerShot(weapon: WeaponId, distance: number): number {
-  const w = WEAPONS[weapon];
-  return w.pellets === 1 ? 1 : Math.max(1, hitRate(w, distance) / w.fireRate);
 }
 
 /** Dark green rocket with an orange nose and fins, a flame and a trail of smoke; the nose at the origin, flying along +z. */
@@ -149,11 +135,9 @@ const AIM_BY_SIDE = 0.7;
 
 /**
  * Visible shots from the army to its target, all from fixed pools; nothing
- * is allocated per frame. One draw call for the tracers of pistol, machine
- * gun and shotgun or for the laser beams, two for rockets and explosions;
- * a pool with nothing to show costs none. Vehicles (`shell`, `streaks`) add one
- * for the shells of tanks; their explosions and the helicopters' streaks share
- * the others.
+ * is allocated per frame. One draw call for the tracers, two for rockets and
+ * explosions, one for the shells of tanks, whose explosions share the others';
+ * a pool with nothing to show costs none.
  *
  * Coordinates are scene coordinates (the army runs towards −z).
  */
@@ -167,9 +151,9 @@ export class ShotsView {
   );
   readonly shells = new Projectiles(createShellGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true }), SHELL_POOL_SIZE);
   readonly explosions = new Explosions();
-  readonly beams = new Beams();
   private readonly explode = (x: number, z: number): void => this.explosions.add(x, z, WEAPONS.rocket.blastRadius);
-  private readonly explodeShell = (x: number, z: number): void => this.explosions.add(x, z, VEHICLES.tank.gun.blastRadius);
+  private readonly explodeShell = (x: number, z: number): void => this.explosions.add(x, z, this.shellRadius);
+  private shellRadius = SHELL_BLAST;
 
   /** Targets reported since the last `update`, packed into [0, targets). Scene coordinates. */
   private readonly targetX = new Float32Array(MAX_TARGETS);
@@ -179,12 +163,6 @@ export class ShotsView {
   private readonly targetShots = new Float32Array(MAX_TARGETS);
   private readonly targetFinal = new Uint8Array(MAX_TARGETS);
   private targets = 0;
-  /** Hits that belong to shotgun shots already shown. */
-  private covered = 0;
-  /** Where the next beams hit (scene z), see `pierce`. */
-  private readonly pierceZ = new Float32Array(MAX_FLASHES);
-  private pierceCount = 0;
-
   /** Shots that may be shown now; refills at the visible rate. */
   private budget = 1;
   private seed = 1;
@@ -193,7 +171,7 @@ export class ShotsView {
   private readonly offset = { x: 0, z: 0 };
 
   constructor() {
-    this.group.add(this.tracers.mesh, this.rockets.mesh, this.shells.mesh, this.explosions.mesh, this.beams.mesh);
+    this.group.add(this.tracers.mesh, this.rockets.mesh, this.shells.mesh, this.explosions.mesh);
   }
 
   /**
@@ -207,9 +185,7 @@ export class ShotsView {
    * Every tracer lands `shotFlightTime(weapon, distance from army centre)`
    * after it was spawned, whichever figure it came from. So the tracers land
    * together with the numbers of their `HitEvent`, and none is still under way
-   * when the views show the target bursting. A laser beam lands at once.
-   *
-   * `shots` counts hits as the `HitEvent` does: the pellets of a shotgun.
+   * when the views show the target bursting.
    */
   fire(shots: number, targetX: number, targetZ: number, spread: number, final = false): void {
     // Shots left over from the last frame go along to the current target.
@@ -226,27 +202,9 @@ export class ShotsView {
     this.targetFinal[i] = final ? 1 : 0;
   }
 
-  /**
-   * Laser: a hit of this step's beams at scene position `z`, each enemy of a
-   * horde one of its own. Call before `fire`, which gets the end of the beams.
-   * `first` marks the first hit of a step.
-   */
-  pierce(z: number, first: boolean): void {
-    if (first) this.pierceCount = 0;
-    if (this.pierceCount < MAX_FLASHES) this.pierceZ[this.pierceCount++] = z;
-  }
-
   /** A tank's shell from its muzzle (scene coordinates) to (tx, tz), where it explodes after `flightTime`. */
   shell(from: Readonly<THREE.Vector3Like>, tx: number, tz: number, flightTime: number): void {
     this.shells.spawn(from.x, from.y, from.z, tx, tz, flightTime);
-  }
-
-  /** One shot of a helicopter from both guns, `guns` to each side of `from`. */
-  streaks(from: Readonly<THREE.Vector3Like>, guns: number, tx: number, tz: number, flightTime: number): void {
-    const { thickness, length, color } = STREAK;
-    for (let side = -1; side <= 1; side += 2) {
-      this.tracers.spawn(from.x + side * guns, from.y, from.z, tx + side * guns * 0.5, tz, flightTime, thickness, length, color);
-    }
   }
 
   /**
@@ -262,21 +220,19 @@ export class ShotsView {
     this.spawnReported(weapon, armyCount, armyX, armyZ);
     this.tracers.update(dt);
     this.rockets.update(dt, this.explode);
+    this.shellRadius = shellBlast(armyCount);
     this.shells.update(dt, this.explodeShell);
     this.explosions.update(dt);
-    this.beams.update(dt, armyX, armyZ);
   }
 
   /** Removes every shot, e.g. on a restart. */
   clear(): void {
     this.targets = 0;
-    this.covered = 0;
     this.budget = 1;
     this.tracers.clear();
     this.rockets.clear();
     this.shells.clear();
     this.explosions.clear();
-    this.beams.clear();
   }
 
   /** Spawns tracers for the targets reported since the last frame. */
@@ -291,20 +247,14 @@ export class ShotsView {
       const z = this.targetZ[k]!;
       const distance = Math.hypot(x - armyX, z - armyZ);
       const flightTime = shotFlightTime(weapon, distance);
-      const perShot = hitsPerShot(weapon, distance);
-      const paid = Math.min(this.covered, this.targetShots[k]!);
-      let shots = this.targetShots[k]! - paid;
-      this.covered -= paid;
+      let shots = this.targetShots[k]!;
       const final = this.targetFinal[k] === 1;
       if (final) {
         this.launch(weapon, armyX, armyZ, shiftX, muzzleY, 0, x, z, flightTime);
-        shots -= perShot;
-        this.covered = 0;
+        shots--;
       }
       while (shots >= 1 && this.budget >= 1) {
-        // The first pellet that hits shows the whole fan, the others are then covered.
-        if (shots < perShot) this.covered = perShot - shots;
-        shots = Math.max(0, shots - perShot);
+        shots--;
         this.budget -= 1;
         ARMY_FORMATION.offset(Math.floor(this.random() * figures), armyCount, this.offset);
         const side = halfWidth > 0 ? (this.offset.x / halfWidth) * 0.5 : 0; // −0.5 … 0.5
@@ -333,27 +283,12 @@ export class ShotsView {
   private launch(weapon: WeaponId, armyX: number, armyZ: number, ox: number, y: number, oz: number, tx: number, tz: number, flightTime: number): void {
     const x = armyX + ox;
     const z = armyZ + oz;
-    const { thickness, length, color } = STYLES[weapon];
-    switch (weapon) {
-      case 'laser':
-        this.beams.add(ox, y, oz, tx, tz, this.pierceZ, this.pierceCount);
-        break;
-      case 'rocket':
-        this.rockets.spawn(x, y, z, tx, tz, flightTime);
-        break;
-      case 'shotgun': {
-        const { pellets } = WEAPONS.shotgun;
-        const fan = FAN * Math.abs(tz - armyZ);
-        for (let p = 0; p < pellets; p++) {
-          const side = (2 * p) / (pellets - 1) - 1 + (this.random() - 0.5) * 0.3;
-          const back = this.random() * FAN_DEPTH;
-          this.tracers.spawn(x, y, z + back, tx + side * fan, tz, flightTime, thickness, length, color);
-        }
-        break;
-      }
-      default:
-        this.tracers.spawn(x, y, z, tx, tz, flightTime, thickness, length, color);
+    if (weapon === 'rocket') {
+      this.rockets.spawn(x, y, z, tx, tz, flightTime);
+      return;
     }
+    const { thickness, length, color } = STYLES[weapon];
+    this.tracers.spawn(x, y, z, tx, tz, flightTime, thickness, length, color);
   }
 
   /** Small deterministic PRNG (mulberry32-style), allocation-free. */

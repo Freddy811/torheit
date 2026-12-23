@@ -31,7 +31,7 @@ import { StairsView } from './render/stairs-view.ts';
 
 /** The beaten boss is gone after 1/n of the way to the bonus stairs. */
 const BOSS_SHRINK = 5;
-/** The army's number comes this far towards the camera, so its helicopters never hide it. */
+/** With tanks, the army's number comes this far towards the camera, so they never hide it. */
 const NUMBER_FRONT = 3;
 /** The same for the weapon's name below it, which would else be hidden by the first rows. */
 const TAG_FRONT = 1;
@@ -186,15 +186,13 @@ export class Runner {
     labels.begin(); // crates, enemies and the finale target add their numbers
     scene.update(dt, time, camera.zoom, squeeze);
     ground?.update(labels);
-    if (climb) scene.vehicles.climb(climb.count, this.stairs);
-    const soldiers = climb ? Math.max(0, climb.count - scene.vehicles.strength) : scene.shownSoldiers();
-    army.update(soldiers, armyX, armyZ, time, dt, squeeze, this.trail, edge, scene.falling, scene.armyObstacles, ground);
-    scene.vehicles.update(dt, time, army, armyX, armyZ, labels, camera.zoom, this.stage.camera.position.x, ground);
+    army.update(shownCount, armyX, armyZ, time, dt, squeeze, this.trail, edge, scene.falling, scene.armyObstacles, ground);
+    scene.tanks.update(dt, army, armyX, armyZ, ground);
     ground?.updateStaying(time);
     scene.falling.update(dt); // both sides have reported who fell
     // On the stairs the army takes up less room, so its number comes down to it.
     const labelY = ground ? ground.heightAt(armyZ) + (1.7 - 0.6 * ground.fit) * camera.zoom : 1.7 * camera.zoom;
-    const front = scene.vehicles.strength > 0 ? NUMBER_FRONT : 0;
+    const front = scene.tanks.count > 0 ? NUMBER_FRONT : 0;
     if (shownCount > 0) labels.add(String(shownCount), armyX + army.shiftX, labelY, armyZ, 0.9 * camera.zoom, 0, Infinity, front);
     // The weapon and its stage, small below the number (#164).
     if (shownCount > 0 && !climb) labels.add(carriedLabel(scene.carried), armyX + army.shiftX, labelY - 0.62 * camera.zoom, armyZ, 0.4 * camera.zoom, 0, Infinity, front || TAG_FRONT);

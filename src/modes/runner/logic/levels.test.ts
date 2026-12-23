@@ -35,8 +35,8 @@ describe('all levels together', () => {
         expect(ops(i).has('weapon'), level.name).toBe(true);
         expect(crates.some((c) => c.content.kind === 'weapon'), level.name).toBe(i >= 10);
       }
-      // From 11 on: shooting gates in every level, and none before.
-      expect(ops(i).has('shoot'), level.name).toBe(i >= 10);
+      // From 11 on: shooting gates in every level, unless a gliding gate or a third weapon gate takes their place.
+      expect(ops(i).has('shoot'), level.name).toBe(i >= 10 && ![21, 24, 25, 27, 29, 30].includes(i + 1));
     });
     // Level 10 is the first real boss: the most HP and the fastest strikes so far.
     const boss = LEVELS[9]!.boss;
@@ -49,7 +49,7 @@ describe('all levels together', () => {
     }
   });
 
-  it('make each of the four weapons the best choice somewhere (#164)', () => {
+  it('make each weapon from the gates the best choice somewhere (#164)', () => {
     const best = LEVELS.slice(HAND_BUILT).flatMap((level) => {
       const { sides } = checkLevel(level).best!;
       return trackGatePairs(level.track).flatMap((pair, g) => {
@@ -57,8 +57,7 @@ describe('all levels together', () => {
         return gate.op === 'weapon' ? [gate.weapon] : [];
       });
     });
-    expect(new Set(best)).toEqual(new Set(['shotgun', 'machineGun', 'rocket', 'laser']));
-    expect(Math.min(...['rocket', 'laser'].map((weapon) => best.filter((w) => w === weapon).length))).toBeGreaterThanOrEqual(2);
+    expect(new Set(best)).toEqual(new Set(['machineGun', 'rocket']));
   });
 
   it('grow the army a lot from the first level on, and more later', () => {
@@ -66,19 +65,19 @@ describe('all levels together', () => {
     expect(Math.max(...peaks(9))).toBeGreaterThan(Math.max(...peaks(0)));
   });
 
-  it('introduce gliding gates in 21, upgrades in 22, vehicles in 23 and a third weapon gate in 24, then mix them (#146)', () => {
+  it('introduce gliding gates in 21, upgrades in 22, the tank in 23 and a third weapon gate in 24, then mix them (#146)', () => {
     const news = LEVELS.map((level) => {
       const rows = trackGatePairs(level.track);
       const kinds = new Set(trackCrates(level.track).map((c) => c.content.kind));
-      const weaponGates = rows.filter((row) => !isGliding(row) && row.left.op === 'weapon').length;
-      return [rows.some(isGliding) && 'glide', kinds.has('boost') && 'boost', kinds.has('vehicle') && 'vehicle', weaponGates > 2 && 'third'].filter(Boolean);
+      const weaponGates = rows.filter((row) => !isGliding(row) && [row.left.op, row.right.op].includes('weapon')).length;
+      return [rows.some(isGliding) && 'glide', kinds.has('boost') && 'boost', kinds.has('tank') && 'tank', weaponGates > 2 && 'third'].filter(Boolean);
     });
     for (const list of news.slice(0, 20)) expect(list).toEqual([]);
-    expect(news.slice(20, 24)).toEqual([['glide'], ['boost'], ['vehicle'], ['third']]);
-    for (const list of news.slice(24)) {
-      expect(list).toHaveLength(3);
-      expect(list).toEqual(expect.arrayContaining(['boost', 'vehicle']));
-    }
+    expect(news.slice(20, 24)).toEqual([['glide'], ['boost'], ['tank'], ['third']]);
+    for (const list of news.slice(24)) expect(list).toEqual(expect.arrayContaining(['boost', 'tank']));
+    const levelsWith = (what: string) => news.flatMap((list, i) => (i >= 24 && list.includes(what) ? [i + 1] : []));
+    expect(levelsWith('glide')).toEqual([25, 27, 29]);
+    expect(levelsWith('third')).toEqual([30]);
   });
 
   it('have obstacles from 11 on, every kind first on its own, none before (#135)', () => {

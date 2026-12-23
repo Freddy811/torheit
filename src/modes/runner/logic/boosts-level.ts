@@ -4,7 +4,7 @@
  *
  * 1. Pistol: a crate with fire rate, then one with damage. The gates behind
  *    them make the army bigger.
- * 2. Shotgun or ×3: the upgrades hold for the new weapon, too. Then a crate
+ * 2. Machine gun or ×3: the upgrades hold for the new weapon, too. Then a crate
  *    with range and a charging horde with shields: with more damage the pistol
  *    needs 4 hits for each instead of 5.
  * 3. A crate with a tank, then the second one with range: the tank gets it,
@@ -37,14 +37,14 @@ export const BOOSTS_LEVEL = loadLevel({
     },
     {
       length: 75,
-      gates: { at: 15, left: { op: 'weapon', weapon: 'shotgun' }, right: { op: 'mul', value: 3 } },
+      gates: { at: 15, left: { op: 'weapon', weapon: 'machineGun' }, right: { op: 'mul', value: 3 } },
       crates: [{ at: 40, hp: 60, content: boost('range') }],
       enemies: [{ at: 68, count: 20, speed: 20, wake: 14, hp: 5 }],
     },
     {
       length: 75,
       crates: [
-        { at: 20, x: 1.5, hp: 50, content: { kind: 'vehicle', vehicle: 'tank' } },
+        { at: 20, x: 1.5, hp: 50, content: { kind: 'tank' } },
         { at: 38, x: -1.5, hp: 80, content: boost('range') },
       ],
       gates: { at: 66, left: { op: 'shoot', value: -60, max: 150 }, right: { op: 'add', value: 60 } },

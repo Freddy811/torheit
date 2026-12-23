@@ -91,14 +91,9 @@ export class StairsView implements ArmyGround {
     perStep[step]!++;
     const i = this.staying.count++;
     this.posX[i] = x;
-    this.posZ[i] = this.restZ(z, 0);
-  }
-
-  restZ(z: number, half: number): number {
-    if (!this.climb) return z;
-    const middle = -stepMiddle(this.climb, Math.max(0, this.pose.step));
-    const room = ARMY_HALF_LENGTH - half;
-    return Math.max(middle - room, Math.min(middle + room, z));
+    // Wholly on that step.
+    const middle = -stepMiddle(climb, step);
+    this.posZ[i] = Math.max(middle - ARMY_HALF_LENGTH, Math.min(middle + ARMY_HALF_LENGTH, z));
   }
 
   /** Moves on to the climb's current time. Call before the army view's `update`, which reports who stays. */

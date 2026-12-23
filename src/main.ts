@@ -51,7 +51,7 @@ import { MOVING_LEVEL } from './modes/runner/logic/moving-level.ts';
 import { shootingGateInRange } from './modes/runner/logic/shoot-hint.ts';
 import { OBSTACLES_LEVEL } from './modes/runner/logic/obstacles-level.ts';
 import { STRESS_LEVEL } from './modes/runner/logic/stress-level.ts';
-import { VEHICLES_LEVEL } from './modes/runner/logic/vehicles-level.ts';
+import { TANKS_LEVEL } from './modes/runner/logic/tanks-level.ts';
 import { WEAPONS_LEVEL } from './modes/runner/logic/weapons-level.ts';
 import { Runner } from './modes/runner/runner.ts';
 
@@ -66,8 +66,8 @@ const MAX_DT = 1 / 20; // avoid huge jumps after a stalled tab
 // ?stumble a soldier stumbles every other second (#121),
 // ?weapons all weapons from weapon gates and crates in a test level (#26),
 // ?boosts upgrades from crates in a test level (#27),
-// ?vehicles the same for tanks and helicopters (#30),
-// ?weapon=laser start with that weapon (pistol, mp, shotgun, machineGun, rocket, laser).
+// ?tanks the same for tanks (#30),
+// ?weapon=rocket start with that weapon (pistol, mp, machineGun, rocket).
 const params = new URLSearchParams(location.search);
 const START_SIZE = Math.max(0, Math.floor(Number(params.get('army')))) || START_ARMY;
 const STRESS = params.has('stress');
@@ -82,8 +82,8 @@ const TEST_LEVEL = STRESS
         ? WEAPONS_LEVEL
         : params.has('moving')
           ? MOVING_LEVEL
-          : params.has('vehicles')
-            ? VEHICLES_LEVEL
+          : params.has('tanks')
+            ? TANKS_LEVEL
             : params.has('boosts')
               ? BOOSTS_LEVEL
               : null;

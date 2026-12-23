@@ -25,9 +25,8 @@
 import type { Army } from '../../../core/logic/army.ts';
 import { haltTrackRun, trackLength, type TrackRun } from './track.ts';
 import { hitsToDestroy, hpLeft } from '../../../core/logic/hp.ts';
-import { loadGun, unloadGun } from '../../../core/logic/vehicle-shooting.ts';
-import { VEHICLES, settleVehicles, soldierCount } from '../../../core/logic/vehicles.ts';
-import { boostedGun, boostedWeapon, hitRate, type Armament, type HitEvent, type HpTarget } from '../../../core/logic/weapons.ts';
+import { stepTank } from '../../../core/logic/tanks.ts';
+import { boostedWeapon, type Armament, type HitEvent, type HpTarget } from '../../../core/logic/weapons.ts';
 
 /**
  * How much of the army one boss strike wipes out.
@@ -191,13 +190,10 @@ export function startFinale(run: TrackRun, armament: Armament, config: BossConfi
 /**
  * Advances the fight by `dt` seconds and returns what happened, in order.
  *
- * Tanks shoot along with their own guns; helicopters only shoot at crates
- * (#29). Both count for what a strike takes.
- *
- * The army shoots the boss with soldiers × `hitRate` hits per second, each
+ * The army shoots the boss with soldiers × fire rate shots per second, each
  * dealing the weapon's damage (shots carry over between steps like in
  * `stepShooting`, so the GDD formula holds exactly over time; the boss is
- * always in reach). The boss strikes every `strikeInterval` seconds. A long
+ * always in reach), and its tanks shoot along. The boss strikes every `strikeInterval` seconds. A long
  * step is split at each strike, so the result does not depend on the frame
  * rate beyond whole shots.
  *
@@ -232,7 +228,6 @@ export function stepFinale(finale: Finale, dt: number): FinaleEvent[] {
     if (finale.boss.hp > 0 && finale.nextStrikeIn <= 1e-9) {
       const killed = strikeLosses(finale.boss.config.strike, finale.army.count);
       finale.army.count -= killed;
-      settleVehicles(finale.army);
       finale.nextStrikeIn += finale.boss.config.strikeInterval;
       events.push({ type: 'strike', killed, remaining: finale.army.count });
     }
@@ -263,12 +258,9 @@ function checkEnd(finale: Finale): FinaleResult | null {
 function fire(finale: Finale, seconds: number): FinaleHitEvent | null {
   const { army, armament, boss } = finale;
   const weapon = boostedWeapon(armament);
-  const soldiers = soldierCount(army);
-  if (soldiers <= 0 || seconds <= 0) return null;
+  if (army.count <= 0 || seconds <= 0) return null;
 
-  // The boss is the only target: a laser has nothing to go through, a blast nothing else to reach.
-  // Shotgun pellets spread over the distance to the boss.
-  armament.shotCarry += soldiers * hitRate(weapon, boss.z - army.distance) * seconds;
+  armament.shotCarry += army.count * weapon.fireRate * seconds;
   // The epsilon keeps sums like 60 × (1/3) from losing a shot to rounding.
   const shots = Math.floor(armament.shotCarry + 1e-9);
   armament.shotCarry = Math.max(0, armament.shotCarry - shots);
@@ -279,15 +271,11 @@ function fire(finale: Finale, seconds: number): FinaleHitEvent | null {
 
 /** The tanks' shots during `seconds`. */
 function fireTanks({ army, armament, boss }: Finale, seconds: number, events: FinaleEvent[]): void {
-  if (seconds <= 0) return;
-  const { vehicles } = army;
-  for (let i = 0; i < vehicles.length && boss.hp > 0; i++) {
-    const v = vehicles[i]!;
-    if (v.kind !== 'tank') continue;
-    const shots = loadGun(v, armament, seconds);
-    if (shots === 0) continue;
-    unloadGun(v, shots, shots);
-    events.push(hitBoss(boss, shots, boostedGun(VEHICLES.tank.gun, armament.boost).damage, 'tank'));
+  if (seconds <= 0 || army.tanks.length === 0) return;
+  const weapon = boostedWeapon(armament);
+  for (const tank of army.tanks) {
+    const shots = stepTank(tank, army.count, weapon, seconds, boss.hp > 0);
+    if (shots > 0) events.push(hitBoss(boss, shots, weapon.damage, 'tank'));
   }
 }
 

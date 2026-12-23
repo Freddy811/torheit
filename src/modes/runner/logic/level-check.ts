@@ -42,7 +42,7 @@ import { formationFor } from '../../../core/logic/formation.ts';
 import { STEER_RESPONSIVENESS, stepSteering, type SteeringState } from '../../../core/logic/steering.ts';
 import { NO_BOOST, STARTING_WEAPON, type WeaponBoost, type WeaponId } from '../../../core/logic/weapons.ts';
 import { FIGURE_RADIUS } from '../../../core/logic/obstacles.ts';
-import { TANK_WIDTH } from '../../../core/logic/vehicles.ts';
+import { TANK_WIDTH } from '../../../core/logic/tanks.ts';
 import type { Level } from './level-format.ts';
 import { LOGIC_STEP, createLevelRun, stepLevel, type LevelRun } from './level-run.ts';
 import { DODGE_SECONDS, DODGE_SLACK, RUNNER_CONFIG } from './runner-config.ts';
@@ -218,7 +218,7 @@ export function besideObstacles(level: LevelRun, x: number): number {
     places = Math.max(places, state.places);
   }
   let half = formation.halfWidth(places) + FIGURE_RADIUS;
-  if (army.vehicles.some((v) => v.kind === 'tank')) half = Math.max(half, TANK_WIDTH / 2);
+  if (army.tanks.length > 0) half = Math.max(half, TANK_WIDTH / 2);
   const room = half + DODGE_SLACK;
   if (x <= left - room || x >= right + room) return x;
   const reach = reachX(level);

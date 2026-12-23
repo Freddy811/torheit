@@ -4,7 +4,7 @@
  *
  * The army runs (track.ts), passes gates (gate-pairs.ts; a weapon gate switches the weapon), shoots at crates,
  * enemy groups, shooting gates and the finale target with the same weapon (weapons.ts),
- * its vehicles shoot along (vehicle-shooting.ts), it fights groups that reach it (enemies.ts), bounces off crates it runs into
+ * its tanks shoot along (tanks.ts), it fights groups that reach it (enemies.ts), bounces off crates it runs into
  * (crates.ts), loses whoever touches an obstacle (obstacles.ts) and ends in the boss fight (boss.ts): on entering the finale
  * zone the army stops and fights the boss until one side is at 0.
  *
@@ -56,6 +56,7 @@ import {
   WEAPONS,
   createArmament,
   stepShooting,
+  stepTankShooting,
   passWeaponGate,
   type Armament,
   type Battlefield,
@@ -63,8 +64,6 @@ import {
   type WeaponBoost,
   type WeaponId,
 } from '../../../core/logic/weapons.ts';
-import { stepVehicleShooting } from '../../../core/logic/vehicle-shooting.ts';
-import { settleVehicles } from '../../../core/logic/vehicles.ts';
 
 export interface LevelRunConfig {
   /** Forward speed in track units per second. */
@@ -172,7 +171,7 @@ export interface LevelRun {
   /** Scratch store for `updateTrackRun`: only the last logic step. */
   readonly trackEvents: TrackEvent[];
   readonly gateEvents: GateEvent[];
-  /** At most one entry per target and shooters (soldiers or a kind of vehicle) in a row: hits of the frame's steps are added up. */
+  /** At most one entry per target and shooters (soldiers or tanks) in a row: hits of the frame's steps are added up. */
   readonly hits: HitEvent[];
   readonly contacts: ContactEvent[];
   readonly bounces: BounceEvent[];
@@ -314,8 +313,6 @@ function stepOnce(level: LevelRun, dt: number, steerX: number): void {
     if (e.type === 'gate' && e.gate.op === 'weapon') level.gateEvents.push({ ...e, stage: passWeaponGate(level.armament, e.gate.weapon) });
     else level.gateEvents.push(e);
   }
-  settleVehicles(army);
-
   // Enemy groups walk towards the army once it is close enough; in range they
   // close in sideways, as far as the bridge reaches.
   const enemies = field.enemies;
@@ -344,7 +341,7 @@ function stepOnce(level: LevelRun, dt: number, steerX: number): void {
     }
   } else {
     const hits = stepShooting(level.armament, army, field, dt);
-    stepVehicleShooting(level.armament, army, field, dt, hits);
+    stepTankShooting(level.armament, army, field, dt, hits);
     for (const hit of hits) {
       addHit(level.hits, hit);
       if (hit.target.kind === 'enemy') closeRanks(enemies[hit.target.index]!, hit.killed, config.spacing);
@@ -380,8 +377,6 @@ function stepOnce(level: LevelRun, dt: number, steerX: number): void {
     level.bounces.push({ index: i, lost: army.count - result.army.count });
     army.count = result.army.count;
   }
-
-  settleVehicles(army);
 
   // Obstacles: whoever is touched falls.
   const formation = formationFor(config.spacing, config.maxHalfWidth);

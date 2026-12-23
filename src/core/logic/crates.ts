@@ -12,7 +12,6 @@
 import type { Army } from './army.ts';
 import { armyHits, type TrackRect } from './collision.ts';
 import { hpLeft } from './hp.ts';
-import { VEHICLES, type VehicleKind } from './vehicles.ts';
 import type { BoostKind, WeaponBoost } from './weapons.ts';
 
 /** What a crate releases when it bursts. */
@@ -20,7 +19,7 @@ export type CrateContent =
   /** One stage more for the army's weapon, whichever it is (#164). */
   | { readonly kind: 'weapon' }
   | { readonly kind: 'soldiers'; readonly amount: number }
-  | { readonly kind: 'vehicle'; readonly vehicle: VehicleKind }
+  | { readonly kind: 'tank' }
   /** An upgrade until the end of the level (#27), `CRATE_BOOSTS` says how much. */
   | { readonly kind: 'boost'; readonly boost: BoostKind };
 
@@ -110,20 +109,12 @@ export function hitCrate(state: CrateState, damage: number, army: CrateArmy): Cr
   };
 }
 
-/** What a crate's content adds to the army's number. */
+/** Soldiers a crate's content adds to the army. */
 export function crateBonus(content: CrateContent): number {
-  switch (content.kind) {
-    case 'weapon':
-    case 'boost':
-      return 0;
-    case 'soldiers':
-      return content.amount;
-    case 'vehicle':
-      return VEHICLES[content.vehicle].worth;
-  }
+  return content.kind === 'soldiers' ? content.amount : 0;
 }
 
-/** Applies a crate's content to the army's number. Weapon, upgrade and vehicle themselves join in `stepShooting` (`raiseStage`, `addBoost`, `addVehicle`). */
+/** Applies a crate's content to the army's number. Weapon stage, upgrade and tank join in `stepShooting` (`raiseStage`, `addBoost`, `addTank`). */
 export function applyCrateContent(army: CrateArmy, content: CrateContent): CrateArmy {
   return { ...army, count: army.count + crateBonus(content) };
 }

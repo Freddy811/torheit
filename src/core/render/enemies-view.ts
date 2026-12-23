@@ -104,11 +104,10 @@ const SHIELD_STEEL = '#c3d2e4';
 const SHIELD_RIM = '#26303f';
 /** The instance colour multiplies the steel: 1 at rest, this much right after a hit (warm white). */
 const SHIELD_LIT = [2.6, 2.2, 1] as const;
-/** Size of a shield and what its colour multiplies the steel by, per `shieldTier`: steel, bronze, gold. */
+/** Size of a shield and what its colour multiplies the steel by, per `shieldTier`: steel, gold. */
 const SHIELD_LOOKS = [
   { size: 1, tint: [1, 1, 1] },
   { size: 1, tint: [1, 1, 1] },
-  { size: 1.25, tint: [1, 0.55, 0.28] },
   { size: 1.5, tint: [1.45, 1, 0.2] },
 ] as const;
 /** At most this many shields light up for the hits on one group that land together. */

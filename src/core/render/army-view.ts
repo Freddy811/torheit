@@ -7,7 +7,7 @@ import { FIGURE_RADIUS, distanceFrom, obstacleRect, type Obstacle, type Obstacle
 import type { TrackRect } from '../logic/collision.ts';
 import { createRandom } from '../logic/random.ts';
 import { closeGap, pickFront } from '../logic/ranks.ts';
-import { MAX_PER_KIND, TANK_LENGTH, TANK_WIDTH, tankOffset } from '../logic/vehicles.ts';
+import { MAX_TANKS, TANK_LENGTH, TANK_WIDTH, tankOffset } from '../logic/tanks.ts';
 import { STUMBLE_PAUSE, Stumble, createStumblePose, type StumblePause } from '../logic/stumble.ts';
 import type { FallingView } from './falling-view.ts';
 import { ARMY_BLUE, createFigureGeometry } from './figure.ts';
@@ -71,8 +71,6 @@ export interface ArmyGround {
   readonly fit: number;
   /** The soldier at scene position (x, z) leaves the army here. Nobody falls. */
   leave(x: number, z: number): void;
-  /** Nearest scene z to `z` at which something that reaches `half` ahead and behind stands wholly on the step the army is leaving. */
-  restZ(z: number, half: number): number;
 }
 
 const NO_SQUEEZE: Readonly<EdgeSqueeze> = createEdgeSqueeze();
@@ -92,13 +90,13 @@ const NO_TRAIL: Readonly<ArmyTrail> = createArmyTrail();
  * (logic/obstacles.ts) the others leave the gaps open until the whole army is
  * past it, or they would run through the saw and over the abyss unharmed.
  *
- * `armySize` are the soldiers alone. Vehicles (#30, vehicles-view.ts) take no
+ * Tanks (#30, tanks-view.ts) take no
  * place in the formation, but nobody is drawn inside a tank (`tankRoom`).
  */
 export class ArmyView {
   readonly mesh: THREE.InstancedMesh;
   /** Per tank (its slot): how much room the soldiers make for it, 0 (there is none) to 1. */
-  readonly tankRoom = new Float32Array(MAX_PER_KIND);
+  readonly tankRoom = new Float32Array(MAX_TANKS);
   private readonly dummy = new THREE.Object3D();
   private readonly target = { x: 0, z: 0 };
   /** Current offset of each drawn figure from the army centre. */
@@ -360,7 +358,7 @@ export class ArmyView {
     const from = Math.abs(x);
     if (from >= ASIDE_TO) return x;
     let room = 0;
-    for (let slot = 0; slot < MAX_PER_KIND; slot++) {
+    for (let slot = 0; slot < MAX_TANKS; slot++) {
       const wanted = this.tankRoom[slot]!;
       if (wanted === 0) continue;
       const away = Math.abs(z - this.tankZ(slot)) - TANK_LENGTH / 2 - FIGURE_RADIUS;

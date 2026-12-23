@@ -33,22 +33,16 @@ const SUMS: readonly SectionData[] = [
 const name = (sides: readonly GateWay[]) => sides.map((s) => s[0]).join('');
 
 describe('checkLevel', () => {
-  it('plays crates with vehicles: they count, are not multiplied and win with the army', () => {
-    const vehicle = (kind: 'tank' | 'helicopter', at: number) => ({ at, hp: 1, content: { kind: 'vehicle', vehicle: kind } }) as const;
-    const [first, ...rest] = SUMS;
-    const check = checkLevel(makeLevel(1, [{ gates: { ...first!.gates, at: 5 }, crates: [vehicle('tank', 40), vehicle('helicopter', 45)] }, ...rest]));
-    // (1 + 9 + 15) × 3, (2 + 15) × 3, … and the last gate as before.
-    expect(Object.fromEntries(check.routes.map((r) => [name(r.sides), r.army]))).toEqual({
-      lll: 75, llr: 71, lrl: 30, lrr: 26, rll: 51, rlr: 47, rrl: 22, rrr: 18, // prettier-ignore
-    });
-  });
-
   it('takes a tank past an obstacle without a loss', () => {
     const [first, second, third] = SUMS;
-    const crates = [{ at: 31, hp: 1, content: { kind: 'vehicle', vehicle: 'tank' } }] as const;
+    const crates = [{ at: 31, hp: 1, content: { kind: 'tank' } }] as const;
     const obstacles: readonly ObstacleData[] = [{ kind: 'abyss', at: 10, x: -2.5 }];
-    const plain = checkLevel(makeLevel(1, [{ ...first!, crates }, second!, third!]));
-    expect(checkLevel(makeLevel(1, [{ ...first!, crates }, { ...second!, obstacles }, third!])).best!.army).toBe(plain.best!.army);
+    // Only with the tank the boss falls: whoever loses it at the abyss loses the level.
+    const sections = [{ ...first!, crates }, { ...second!, obstacles }, third!];
+    const check = checkLevel(makeLevel(1, sections));
+    expect(check.best!.army).toBe(checkLevel(makeLevel(1, [first!, second!, third!])).best!.army);
+    const faster = checkLevel(makeLevel(100, sections)).best!.seconds;
+    expect(faster).toBeLessThan(checkLevel(makeLevel(100, [first!, second!, third!])).best!.seconds);
   });
 
   it('finds the best route of a level that can be won', () => {
