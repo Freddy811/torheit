@@ -170,6 +170,7 @@ Das sind Startwerte, jedes Level kann eigene setzen. Für Hindernisse gilt (#31)
 
 - Der Boss hat eine große HP-Zahl. Schaden pro Sekunde = Soldaten × Waffenschaden × Feuerrate.
 - Der Boss schlägt in festen Abständen zu und vernichtet dabei einen Teil der Armee.
+- Der Kampf dauert mindestens 3 Sekunden, damit der Boss auch gegen eine Armee mit vielen Einkäufen zuschlägt (#175). Er verliert höchstens ein Drittel seiner HP pro Sekunde. Schaden darüber hinaus geht nicht verloren, er zählt nur später. Ein Kampf, der ohnehin länger dauert, endet deshalb wie ohne diese Regel.
 - Alternative zum Boss: eine Gegnerbasis mit Mauer, Türmen und Nachschub, die nach Zeit stärker wird.
 
 ## Einheiten, Waffen und Upgrades

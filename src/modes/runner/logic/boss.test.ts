@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createArmy } from '../../../core/logic/army.ts';
 import {
+  BOSS_LASTS,
   DEFAULT_BOSS,
   createBoss,
   createFinale,
@@ -169,11 +170,11 @@ describe('stepFinale: victory and defeat', () => {
 
   it('reports the end once, then does nothing', () => {
     const f = finale(1, { hp: 1, strike: NO_STRIKE });
-    expect(ofType(stepFinale(f, 1), 'victory')).toHaveLength(1);
+    expect(ofType(stepFinale(f, BOSS_LASTS), 'victory')).toHaveLength(1);
     const hp = f.boss.hp;
     expect(stepFinale(f, 1)).toEqual([]);
     expect(f.boss.hp).toBe(hp);
-    expect(f.elapsed).toBe(1);
+    expect(f.elapsed).toBe(BOSS_LASTS);
   });
 
   it('ends at once for an army of 0, even with dt = 0', () => {
@@ -188,42 +189,74 @@ describe('stepFinale: victory and defeat', () => {
 
 describe('stepFinale: close cases', () => {
   it('the boss falls at the very moment it would strike: victory, no strike', () => {
-    // 10 soldiers × 1 shot/s = 10 dps; 20 HP last exactly 2 s = the strike interval.
-    const f = finale(10, { hp: 20, strikeInterval: 2, strike: { kind: 'fraction', fraction: 1 } });
-    const events = stepFinale(f, 2);
+    // 10 soldiers × 1 shot/s = 10 dps; 40 HP last exactly 4 s = the strike interval.
+    const f = finale(10, { hp: 40, strikeInterval: 4, strike: { kind: 'fraction', fraction: 1 } });
+    const events = stepFinale(f, 4);
     expect(ofType(events, 'strike')).toEqual([]);
     expect(f.result).toMatchObject({ type: 'victory', survivors: 10 });
   });
 
   it('one HP more and the strike wipes the army out first: defeat', () => {
-    const f = finale(10, { hp: 21, strikeInterval: 2, strike: { kind: 'fraction', fraction: 1 } });
+    const f = finale(10, { hp: 41, strikeInterval: 4, strike: { kind: 'fraction', fraction: 1 } });
     const events = runToEnd(f);
     expect(ofType(events, 'strike')).toEqual([{ type: 'strike', killed: 10, remaining: 0 }]);
     expect(f.result).toMatchObject({ type: 'defeat', bossHp: 1 });
-    expect(f.result!.elapsed).toBeCloseTo(2, 9);
+    expect(f.result!.elapsed).toBeCloseTo(4, 9);
   });
 
-  // 2 soldiers, each strike kills 1 every 1 s: 2 shots in the first second, 1 in the second.
+  // 2 soldiers, each strike kills 1 every 2 s: 4 shots until the first strike, 2 until the second.
   it('the last soldier fires the last shot just before the last strike: victory with 1 survivor', () => {
-    const f = finale(2, { hp: 3, strikeInterval: 1, strike: { kind: 'fixed', amount: 1 } });
+    const f = finale(2, { hp: 6, strikeInterval: 2, strike: { kind: 'fixed', amount: 1 } });
     const events = runToEnd(f);
     expect(ofType(events, 'strike')).toEqual([{ type: 'strike', killed: 1, remaining: 1 }]);
     expect(f.result).toMatchObject({ type: 'victory', survivors: 1 });
-    expect(f.result!.elapsed).toBeCloseTo(2, 9);
+    expect(f.result!.elapsed).toBeCloseTo(4, 9);
   });
 
   it('the boss keeps 1 HP when the last soldier falls: defeat', () => {
-    const f = finale(2, { hp: 4, strikeInterval: 1, strike: { kind: 'fixed', amount: 1 } });
+    const f = finale(2, { hp: 7, strikeInterval: 2, strike: { kind: 'fixed', amount: 1 } });
     runToEnd(f);
     expect(f.result).toMatchObject({ type: 'defeat', bossHp: 1 });
-    expect(f.result!.elapsed).toBeCloseTo(2, 9);
+    expect(f.result!.elapsed).toBeCloseTo(4, 9);
   });
 
   it('overkill does not go below 0 HP', () => {
     const f = finale(100, { hp: 3, strike: NO_STRIKE });
-    const events = stepFinale(f, 1);
-    expect(ofType(events, 'hit')[0]!.hit).toMatchObject({ shots: 3, damage: 3, destroyed: true });
+    const events = stepFinale(f, BOSS_LASTS);
+    const hits = ofType(events, 'hit').map((e) => e.hit);
+    expect(hits.at(-1)).toMatchObject({ shots: 1, damage: 1, destroyed: true });
+    expect(hits.reduce((sum, h) => sum + h.damage, 0)).toBe(3);
     expect(f.boss.hp).toBe(0);
+  });
+});
+
+describe('a boss who is hit too hard (#175)', () => {
+  it.each([500, 20_000, 1_000_000])('lasts 3 seconds and strikes, whether %i soldiers come', (count) => {
+    const f = finale(count, { hp: 1000, strikeInterval: 1.4, strike: { kind: 'fraction', fraction: 0.1 } });
+    const events = runToEnd(f);
+    expect(f.result!.type).toBe('victory');
+    expect(f.result!.elapsed).toBeCloseTo(BOSS_LASTS, 1);
+    expect(ofType(events, 'strike')).toHaveLength(2);
+  });
+
+  it('loses his HP evenly, and the hits add up to them', () => {
+    const f = finale(20_000, { hp: 1000, strike: NO_STRIKE });
+    addTank(f.army.tanks);
+    const events = runToEnd(f, DT, BOSS_LASTS / 2);
+    expect(f.boss.hp / 1000).toBeCloseTo(0.5, 1);
+    events.push(...runToEnd(f));
+    const hits = ofType(events, 'hit');
+    expect(hits.reduce((sum, { hit }) => sum + hit.damage, 0)).toBeCloseTo(1000, 6);
+    expect(hits.filter(({ hit }) => hit.destroyed)).toHaveLength(1);
+  });
+
+  it('falls no later than without the rule if the fight takes longer anyway', () => {
+    // The shells do 100 damage at once, far more than he may lose in that moment: that only counts later.
+    const f = finale(400, { hp: 1980, strike: NO_STRIKE });
+    addTank(f.army.tanks);
+    f.army.tanks[0]!.loaded = 1;
+    runToEnd(f);
+    expect(f.result!.elapsed).toBeCloseTo(3.95, 1);
   });
 });
 

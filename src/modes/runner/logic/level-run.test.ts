@@ -181,7 +181,7 @@ describe('LevelRun: outcome', () => {
     runUntil(level, () => level.outcome !== null);
     expect(level.outcome).toBe('victory');
     expect(level.boss.hp).toBe(0);
-    expect(level.army.count).toBe(40); // 240 dps: down before the first strike at 2 s
+    expect(level.army.count).toBe(32); // he lasts 3 s and strikes once, at 2 s
   });
 
   it('defeat when the boss strikes the army down', () => {
