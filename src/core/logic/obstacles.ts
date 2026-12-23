@@ -198,16 +198,16 @@ export function stepObstacle(
 
 /** How far soldiers (`halfLength`) and tanks reach ahead of and behind the army's centre. */
 function reachAlong(tanks: readonly Tank[], halfLength: number): number {
-  return tanks.length > 0 ? Math.max(halfLength, tankOffset(0, halfLength) + TANK_LENGTH / 2) : halfLength;
+  return tanks.length > 0 ? Math.max(halfLength, tankOffset(halfLength) + TANK_LENGTH / 2) : halfLength;
 }
 
 const tank = { x: 0, distance: 0, width: TANK_WIDTH, depth: TANK_LENGTH };
 
 /** Takes the tanks touched by an obstacle covering `rect` out of the army. */
 function hitTanks(rect: TrackRect, { x, distance, tanks }: Army, halfLength: number): void {
+  tank.distance = distance + tankOffset(halfLength);
   for (let i = tanks.length - 1; i >= 0; i--) {
-    tank.x = x;
-    tank.distance = distance + tankOffset(tanks[i]!.slot, halfLength);
+    tank.x = x + tanks[i]!.x;
     if (rectsOverlap(tank, rect)) tanks.splice(i, 1);
   }
 }

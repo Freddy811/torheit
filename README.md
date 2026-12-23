@@ -33,7 +33,7 @@ Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Star
 | 4 | groß | Abgrund links | Walze rechts |
 | 5 | groß | Abgrund rechts, 12 Einheiten vor dem besseren Tor (×2): Wer danach gleich nach rechts wechselt, verliert niemanden | |
 
-`?weapons` spielt ein Testlevel mit allen Waffen und Stufen, etwa 35 Sekunden lang: <https://freddy811.github.io/torheit/?weapons>. Die Waffe und ihre Stufe stehen unter der Armee-Zahl. Jeder Weg gewinnt. Mit `?weapons&weapon=rocket` beginnt es mit dem Raketenwerfer statt der Pistole. Der Spielstand bleibt unberührt.
+`?weapons` spielt ein Testlevel mit allen Waffen und Stufen, etwa 35 Sekunden lang: <https://freddy811.github.io/torheit/?weapons>. Eine neue Waffe oder Stufe steigt kurz über der Armee auf. Jeder Weg gewinnt. Mit `?weapons&weapon=rocket` beginnt es mit dem Raketenwerfer statt der Pistole. Der Spielstand bleibt unberührt.
 
 | Abschnitt | Linkes Tor | Rechtes Tor | Danach |
 | --- | --- | --- | --- |
@@ -60,8 +60,8 @@ Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Star
 | --- | --- | --- | --- |
 | 1 | klein (12) | Kiste mit Panzer, dann ×2 oder +27 | Der Panzer zählt nicht zur Armee-Zahl |
 | 2 | klein | −15 oder −20, dahinter eine Horde | Fast alle Soldaten fallen, der Panzer bleibt und hilft bei der Horde |
-| 3 | klein | Kiste mit dem zweiten Panzer, dann +500 oder +400 | Zwei Panzer hintereinander |
-| 4 | groß | +50, eine lange Horde, dann ein Abgrund rechts | Die Explosionen sind jetzt viel größer. Wer in den Abgrund läuft, verliert die Panzer |
+| 3 | klein | Kiste mit dem zweiten Panzer, dann +500 oder +400 | Zwei Panzer nebeneinander in der ersten Reihe |
+| 4 | groß | +50, eine lange Horde, dann ein Abgrund rechts | Die Explosionen sind jetzt viel größer. Wer in den Abgrund läuft, verliert den rechten oder beide Panzer |
 | 5 | groß | +50 oder −20, eine zähe Kiste (+100), eine lange Horde, dann der Boss | Die Granaten sind auch bei der großen Armee deutlich zu spüren |
 
 `?boosts` spielt ein Testlevel mit Upgrades aus Kisten, etwa 35 Sekunden lang: <https://freddy811.github.io/torheit/?boosts>. Jedes Upgrade kommt zweimal vor: gelb Feuerrate +15 %, orange Schaden +25 %, türkis Reichweite +20 %. Jeder Weg gewinnt. Mit `?boosts&weapon=rocket` beginnt es mit dem Raketenwerfer. Der Spielstand bleibt unberührt.

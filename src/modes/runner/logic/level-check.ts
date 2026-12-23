@@ -218,7 +218,7 @@ export function besideObstacles(level: LevelRun, x: number): number {
     places = Math.max(places, state.places);
   }
   let half = formation.halfWidth(places) + FIGURE_RADIUS;
-  if (army.tanks.length > 0) half = Math.max(half, TANK_WIDTH / 2);
+  for (const tank of army.tanks) half = Math.max(half, Math.abs(tank.x) + TANK_WIDTH / 2);
   const room = half + DODGE_SLACK;
   if (x <= left - room || x >= right + room) return x;
   const reach = reachX(level);

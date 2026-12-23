@@ -8,6 +8,8 @@ import { TANK_MUZZLE, createTankGeometry } from './tank-model.ts';
 const ARRIVE_TIME = 0.35;
 /** A new one grows beyond its size by this share on the way. */
 const ARRIVE_OVER = 0.35;
+/** How fast the first one moves over for the second, in 1/s. */
+const ASIDE_RATE = 12;
 
 /** A wreck is this dark (1: as new). */
 const WRECK = 0.22;
@@ -29,6 +31,9 @@ const WRECK_BLAST = 1.4;
 /** A tank as it is shown: like in the logic, only later (see `sync`). */
 interface ShownTank {
   active: boolean;
+  /** How far from the army's middle it is drawn sideways, and where the logic has it (`Tank.x`). */
+  aside: number;
+  goal: number;
   /** `Tank.loaded` as of the last `fired`. */
   loaded: number;
   /** Seconds since it joined. */
@@ -80,7 +85,7 @@ export class TanksView {
 
   /** `onWreck`: a tank fell at (x, z), scene coordinates; shows a blast of `radius` there. */
   constructor(private readonly onWreck: (x: number, z: number, radius: number) => void = () => {}) {
-    this.places = Array.from({ length: MAX_TANKS }, () => ({ active: false, loaded: 0, age: 0, kick: 0, x: 0, y: 0, z: 0 }));
+    this.places = Array.from({ length: MAX_TANKS }, () => ({ active: false, aside: 0, goal: 0, loaded: 0, age: 0, kick: 0, x: 0, y: 0, z: 0 }));
     this.wrecks = Array.from({ length: MAX_TANKS }, () => ({ age: WRECK_TIME, x: 0, y: 0, z: 0, vy: 0, vz: 0, roll: 0, drops: false }));
     this.mesh = new THREE.InstancedMesh(createTankGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 2 * MAX_TANKS);
     this.mesh.frustumCulled = false;
@@ -109,9 +114,11 @@ export class TanksView {
       if (there && !place.active) {
         place.active = true;
         place.age = place.kick = place.loaded = 0;
+        place.aside = tanks[i]!.x;
       } else if (!there && place.active) {
         this.fall(slot, hole);
       }
+      if (there) place.goal = tanks[i]!.x;
     });
   }
 
@@ -148,8 +155,10 @@ export class TanksView {
       place.age += dt;
       place.kick = Math.max(0, place.kick - dt * KICK_RATE);
       army.tankRoom[slot] = Math.min(1, place.age / ARRIVE_TIME);
-      const local = army.tankZ(slot);
-      place.x = x + army.tankX(local);
+      place.aside += (place.goal - place.aside) * (1 - Math.exp(-ASIDE_RATE * dt));
+      army.tankAside[slot] = place.aside;
+      const local = army.tankZ;
+      place.x = x + army.tankX(slot);
       place.y = 0;
       place.z = z + local;
       let pitch = KICK * place.kick;

@@ -11,7 +11,7 @@ import {
 import type { SoundCue } from '../../core/logic/sound-cues.ts';
 import type { StumblePause } from '../../core/logic/stumble.ts';
 import { upgradeEffects, type UpgradeSteps } from '../../core/logic/upgrades.ts';
-import { carriedLabel, type WeaponId } from '../../core/logic/weapons.ts';
+import type { WeaponId } from '../../core/logic/weapons.ts';
 import { ARMY_FORMATION, ArmyView, FORMATION_SPACING } from '../../core/render/army-view.ts';
 import { NumberLabels } from '../../core/render/number-label.ts';
 import { shotFlightTime } from '../../core/render/shots-view.ts';
@@ -31,10 +31,13 @@ import { StairsView } from './render/stairs-view.ts';
 
 /** The beaten boss is gone after 1/n of the way to the bonus stairs. */
 const BOSS_SHRINK = 5;
-/** With tanks, the army's number comes this far towards the camera, so they never hide it. */
+/** With tanks, the army's number comes at least this far towards the camera, so they never hide it. */
 const NUMBER_FRONT = 3;
-/** The same for the weapon's name below it, which would else be hidden by the first rows. */
-const TAG_FRONT = 1;
+/** Unless the army is tiny, its tanks are right behind the number: it comes down by this much between these half-lengths, at this rate (1/s). */
+const NUMBER_DROP = 1.05;
+const NUMBER_DROP_FROM = 0.8;
+const NUMBER_DROP_TO = 1.7;
+const NUMBER_DROP_RATE = 6;
 
 export interface RunnerOptions {
   /** The levels to play, in order. */
@@ -79,6 +82,8 @@ export class Runner {
   private readonly climbPose = createClimbPose();
   private readonly stairs = new StairsView();
   private time = 0;
+  /** How far the army's number has come down for the tanks. */
+  private numberDrop = 0;
   /** Steering runs inside the logic steps (#113), so its inertia is the same at any frame rate. */
   private readonly steer = (dt: number): number => {
     stepSteering(this.steering, dt, this.steeringConfig);
@@ -112,6 +117,7 @@ export class Runner {
     resetArmyTrail(this.trail);
     resetLevelSounds(this.sounds);
     this.army.reset();
+    this.numberDrop = 0;
     this.camera.cancelSweep();
     this.climb = null;
     this.stairs.reset();
@@ -190,12 +196,12 @@ export class Runner {
     scene.tanks.update(dt, army, armyX, armyZ, ground);
     ground?.updateStaying(time);
     scene.falling.update(dt); // both sides have reported who fell
+    const drop = scene.tanks.count > 0 ? NUMBER_DROP * Math.min(1, Math.max(0, army.length - NUMBER_DROP_FROM) / (NUMBER_DROP_TO - NUMBER_DROP_FROM)) : 0;
+    this.numberDrop += (drop - this.numberDrop) * (1 - Math.exp(-NUMBER_DROP_RATE * dt));
     // On the stairs the army takes up less room, so its number comes down to it.
-    const labelY = ground ? ground.heightAt(armyZ) + (1.7 - 0.6 * ground.fit) * camera.zoom : 1.7 * camera.zoom;
-    const front = scene.tanks.count > 0 ? NUMBER_FRONT : 0;
+    const labelY = ground ? ground.heightAt(armyZ) + (1.7 - 0.6 * ground.fit) * camera.zoom : (1.7 - this.numberDrop) * camera.zoom;
+    const front = scene.tanks.count > 0 ? Math.max(NUMBER_FRONT, army.length + 1) : 0;
     if (shownCount > 0) labels.add(String(shownCount), armyX + army.shiftX, labelY, armyZ, 0.9 * camera.zoom, 0, Infinity, front);
-    // The weapon and its stage, small below the number (#164).
-    if (shownCount > 0 && !climb) labels.add(carriedLabel(scene.carried), armyX + army.shiftX, labelY - 0.62 * camera.zoom, armyZ, 0.4 * camera.zoom, 0, Infinity, front || TAG_FRONT);
     camera.update(dt, level.army.count, armyX, armyZ);
     labels.end(this.stage.camera);
   }

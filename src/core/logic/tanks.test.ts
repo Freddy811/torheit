@@ -3,7 +3,7 @@ import { createArmy } from './army.ts';
 import { createCrateState, type Crate } from './crates.ts';
 import { createEnemyGroup } from './enemies.ts';
 import { createGateRun } from './gate-pairs.ts';
-import { MAX_TANKS, TANK_LENGTH, addTank, tankOffset, tankPower } from './tanks.ts';
+import { MAX_TANKS, TANK_LENGTH, TANK_WIDTH, addTank, tankOffset, tankPower } from './tanks.ts';
 import { blastEnemies, createArmament, stepShooting, stepTankShooting, WEAPONS, type Battlefield, type HitEvent, type WeaponBoost, type WeaponId } from './weapons.ts';
 
 /** An army of `soldiers` with so many tanks. */
@@ -40,11 +40,21 @@ describe('tanks of the army', () => {
     expect(army.count).toBe(5);
   });
 
-  it('drive inside the formation and apart', () => {
-    for (const half of [0, 0.5, 1, 3, 6]) {
-      expect(tankOffset(0, half) - tankOffset(1, half)).toBeGreaterThanOrEqual(TANK_LENGTH);
-      expect(tankOffset(0, half) + TANK_LENGTH / 2).toBeCloseTo(Math.max(half, TANK_LENGTH));
-    }
+  it('lead the army: in its first row, one in the middle, two side by side', () => {
+    for (const half of [0, 0.5, 1, 3, 6]) expect(tankOffset(half) + TANK_LENGTH / 2).toBeCloseTo(Math.max(half, TANK_LENGTH));
+    expect(armyOf(5, 1).tanks.map((t) => t.x)).toEqual([0]);
+    const [left, right] = armyOf(5, 2).tanks.map((t) => t.x);
+    expect(left).toBe(-right!);
+    expect(right! - left!).toBeGreaterThan(TANK_WIDTH);
+  });
+
+  it('one stays on its side when the other is gone', () => {
+    const army = armyOf(5, 2);
+    const { x } = army.tanks[1]!;
+    army.tanks.shift();
+    expect(army.tanks[0]!.x).toBe(x);
+    addTank(army.tanks);
+    expect(army.tanks.map((t) => t.x)).toEqual([x, -x]);
   });
 });
 
