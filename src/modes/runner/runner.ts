@@ -19,7 +19,7 @@ import { shotFlightTime } from '../../core/render/shots-view.ts';
 import type { Stage } from '../../app/render/stage.ts';
 import { STEP_DEPTH, STEP_HEIGHT, climbDone, climbPose, createClimb, createClimbPose, stepClimb, type Climb } from './logic/climb.ts';
 import { createLevelRun, stepLevel, type LevelRun } from './logic/level-run.ts';
-import { createLevelSounds, levelCues, resetLevelSounds } from './logic/level-sounds.ts';
+import { BOSS_FALL, createLevelSounds, levelCues, resetLevelSounds } from './logic/level-sounds.ts';
 import type { Level } from './logic/level-format.ts';
 import { RUNNER_CONFIG } from './logic/runner-config.ts';
 import { starsFor } from './logic/star-rating.ts';
@@ -141,7 +141,7 @@ export class Runner {
    */
   step(realDt: number, running: boolean): number {
     const { level, scene, steering, steeringConfig } = this;
-    if (level.outcome === 'victory' && scene.bossView.shownGone) startSlowMotion(this.slowMotion);
+    if (running && level.outcome === 'victory' && scene.bossView.shownGone && startSlowMotion(this.slowMotion)) this.options.play?.(BOSS_FALL);
     const dt = stepSlowMotion(this.slowMotion, realDt);
     this.realDt = realDt;
     this.time += dt;

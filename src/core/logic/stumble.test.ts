@@ -35,7 +35,7 @@ describe('Stumble', () => {
       expect(gap).toBeGreaterThan(min - 0.02);
       expect(gap).toBeLessThan(max + 0.02);
     });
-    expect(STUMBLE_TIME).toBeLessThan(1);
+    expect(STUMBLE_TIME).toBeLessThan(1.3);
     expect(STUMBLE_TIME).toBeLessThan(min);
   });
 
@@ -98,5 +98,8 @@ describe('Stumble', () => {
     expect(Math.max(...poses.map((p) => p.roll))).toBeGreaterThan(0.25);
     expect(Math.min(...poses.map((p) => p.roll))).toBeLessThan(-0.25);
     expect(Math.min(...poses.map((p) => p.y))).toBeGreaterThanOrEqual(0);
+    // Seen in a big army, too (#183): he hops and drops behind by more than a place of the formation.
+    expect(Math.max(...poses.map((p) => p.y))).toBeGreaterThan(0.2);
+    expect(Math.max(...poses.map((p) => p.z))).toBeGreaterThan(FORMATION_SPACING);
   });
 });

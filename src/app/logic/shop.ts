@@ -24,7 +24,7 @@ export type ShopRowState = 'affordable' | 'tooExpensive' | 'max';
 export interface ShopRow {
   readonly id: UpgradeId;
   readonly name: string;
-  /** "Stufe 3 von 20", or "Einmalig" for an upgrade with a single step. */
+  /** "Stufe 3 von 10", or "Einmalig" for an upgrade with a single step. */
   readonly step: string;
   /** What the bought steps do: "+10 %"; without the unit if `next` names it ("+2" and "+3 Soldaten"). */
   readonly now: string;

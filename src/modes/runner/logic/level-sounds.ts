@@ -17,13 +17,16 @@ import {
   type SoundCue,
 } from '../../../core/logic/sound-cues.ts';
 import type { WeaponId } from '../../../core/logic/weapons.ts';
-import { SLAM } from './boss-motion.ts';
+import { FALL_TIME, SLAM } from './boss-motion.ts';
 import type { LevelRun } from './level-run.ts';
 
 /** An obstacle takes soldiers in every frame; their fall is heard at most this often (seconds). */
 const LOSS_PAUSE = 0.15;
 /** The new weapon or upgrade is heard this long after its crate bursts. */
 const AFTER_BURST = 0.12;
+
+/** To be played when the beaten boss begins to topple: it is heard hitting the bridge. The delay is game time, so it fits in slow motion, too. */
+export const BOSS_FALL: SoundCue = { sound: 'bossFall', delay: FALL_TIME };
 
 export interface LevelSounds {
   readonly shots: ShotSounds;

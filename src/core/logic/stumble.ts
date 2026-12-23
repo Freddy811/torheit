@@ -14,11 +14,11 @@ import { createRandom } from './random.ts';
  */
 
 /** Seconds one stumble takes. */
-export const STUMBLE_TIME = 0.85;
+export const STUMBLE_TIME = 1.1;
 
 /** Shortest and longest time of running between the starts of two stumbles, in seconds. Longer than `STUMBLE_TIME`. */
 export type StumblePause = readonly [min: number, max: number];
-export const STUMBLE_PAUSE: StumblePause = [8, 15];
+export const STUMBLE_PAUSE: StumblePause = [3, 6];
 /** For trying it out (`?stumble`). */
 export const STUMBLE_PAUSE_OFTEN: StumblePause = [1.5, 2.5];
 
@@ -29,18 +29,20 @@ const HIDES_Z = 1.1;
 /** Share of the time until he is bent over the furthest. */
 const TRIP = 0.22;
 /** Bent forwards and tipped sideways at most this far, radians. */
-const LEAN = 0.75;
-const ROLL = 0.6;
+const LEAN = 0.95;
+const ROLL = 0.75;
 /** Way to the front, to the side and up on his hasty steps. */
-const LURCH = 0.16;
-const STAGGER = 0.12;
-const HOP = 0.12;
+const LURCH = 0.2;
+const STAGGER = 0.28;
+const HOP = 0.3;
+/** Then he drops behind this far and catches up again: also in a big army he is seen on his own (#183). */
+const LAG = 0.8;
 
 /** What the stumble adds to a running figure. */
 export interface StumblePose {
   x: number;
   y: number;
-  /** Negative: forwards. */
+  /** Negative: forwards, positive: he has dropped behind. */
   z: number;
   /** Forwards, radians. */
   lean: number;
@@ -97,7 +99,8 @@ export class Stumble {
     const swing = Math.sin(u * 2 * Math.PI); // one step to each side
     out.x = this.side * STAGGER * swing;
     out.y = HOP * Math.abs(swing);
-    out.z = -LURCH * bent;
+    const behind = Math.max(0, (u - TRIP / 2) / (1 - TRIP / 2));
+    out.z = LAG * Math.sin(Math.PI * smooth(behind)) - LURCH * bent;
     out.lean = LEAN * bent;
     out.roll = -this.side * ROLL * swing * (1 - u * 0.5);
     out.bob = 1 - bent;

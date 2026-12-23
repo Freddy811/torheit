@@ -36,7 +36,7 @@ describe('shopContent', () => {
     const flow = shop(5000, { startArmy: 1, fireRate: 2, damage: 3 });
     expect(row(flow, 'startArmy')).toMatchObject({
       name: 'Startarmee',
-      step: 'Stufe 1 von 20',
+      step: 'Stufe 1 von 10',
       now: '+1',
       next: '+2 Soldaten',
       price: '1.300',
@@ -66,7 +66,8 @@ describe('shopContent', () => {
       expect(r).toMatchObject({ state: 'max', price: null, next: null, missing: null });
     }
     expect(row(shop(0, all), 'mp').now).toBe('MP');
-    expect(row(shop(0, all), 'startArmy').now).toBe('+20 Soldaten');
+    expect(row(shop(0, all), 'startArmy').now).toBe('+10 Soldaten');
+    expect(row(shop(0, all), 'fireRate')).toMatchObject({ step: 'Stufe 10 von 10', now: '+50 %' });
   });
 
   it('follows a purchase at once', () => {
