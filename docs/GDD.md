@@ -157,7 +157,7 @@ In den Leveln ab 21 gilt (#46):
 
 - **Wo:** In jedem Level ersetzen ein bis zwei Abschnitte die stürmende Horde durch Läufer, Bogenschützen oder eine gemischte Gruppe. Level 21 und 22 zeigen beide Arten einzeln, ab Level 23 kommen gemischte Gruppen dazu, in Level 27 und 30 mit allen drei Arten.
 - **Läufer** tragen kleine Schilde, so dick, wie es zur Waffe auf dem besten Weg passt, wie bei den stürmenden Horden. Ohne Schilde kämen sie gegen Maschinengewehr und Raketenwerfer nie an. Allein kosten sie so viel wie eine stürmende Horde.
-- **Bogenschützen** sind höchstens ein Zehntel der Armee und tragen nie Schilde. Alle ihre Pfeile zusammen kosten auf dem besten Weg höchstens etwa 8 %, das sind zwei Salven, in einer gemischten Gruppe etwa 12 % oder drei Salven. Können sie öfter schießen, sind es entsprechend weniger. Hinter einer reinen Bogenschützen-Gruppe stürmt eine halb so starke Horde.
+- **Bogenschützen** sind höchstens ein Zehntel der Armee und tragen nie Schilde. Alle ihre Pfeile zusammen kosten auf dem besten Weg etwa 8 bis 9 %, das sind zwei Salven, in einer gemischten Gruppe höchstens etwa 12 % oder drei Salven. Können sie öfter schießen, sind es entsprechend weniger. Hinter einer reinen Bogenschützen-Gruppe stürmt eine halb so starke Horde.
 - **Gemischte Gruppen** haben doppelt so dicke Schilde wie stürmende Horden, dafür sind es wenige Gegner. Sonst entscheidet ein kleiner Rückstand darüber, wie viele durchkommen. Schildträger und Läufer kosten darin je halb so viel wie eine stürmende Horde.
 - **Schwierigkeit:** Kein Level ist ohne Einkäufe leichter als vorher. Der Generator verwirft jedes, in dem mehr Wege gewinnen oder die Siegchance bei 70 % richtigen Toren höher ist.
 
