@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import { CameraSweep, smoothstep } from '../logic/camera-sweep.ts';
+import { createShake, resetShake, startShake, stepShake } from '../../../core/logic/shake.ts';
 import { formationRadius } from '../../../core/logic/formation.ts';
 
 /**
@@ -115,6 +116,9 @@ export function stairsPose(y: number, z: number, out: CameraPose): CameraPose {
   return out;
 }
 
+/** The hardest shake (#42) moves the picture by this share of the distance the camera looks: about 7 of 874 px. */
+export const SHAKE_REACH = 0.008;
+
 /** Linear blend of two poses (`w` 0 = `a`, 1 = `b`) into `out` (may be `a`). */
 export function blendPose(a: CameraPose, b: CameraPose, w: number, out: CameraPose): CameraPose {
   out.x = a.x + (b.x - a.x) * w;
@@ -141,6 +145,7 @@ export class CameraRig {
   private readonly stairsView: CameraPose = { x: 0, y: 0, z: 0, lookX: 0, lookY: 0, lookZ: 0 };
   /** Seconds since the swing to the stairs began, −1 while there are none. */
   private sinceStairs = -1;
+  private readonly shaking = createShake();
   private bossX = 0;
   private bossZ = 0;
 
@@ -168,14 +173,20 @@ export class CameraRig {
     this.sinceStairs = 0;
   }
 
+  /** Something hit with `strength` (0 … 1): a short shake, throttled (core/logic/shake.ts). */
+  shake(strength: number): void {
+    startShake(this.shaking, strength);
+  }
+
   /** Back to the army at once (level change). */
   cancelSweep(): void {
+    resetShake(this.shaking);
     this.sweep.cancel();
     this.sinceStairs = -1;
   }
 
-  /** Call once per frame after the army moved. */
-  update(dt: number, armyCount: number, armyX: number, armyZ: number): void {
+  /** Call once per frame after the army moved. `realDt`: a shake takes no part in slow motion. */
+  update(dt: number, armyCount: number, armyX: number, armyZ: number, realDt = dt): void {
     const stairs = this.sinceStairs >= 0;
     this.zoom = damp(this.zoom, stairs ? STAIRS_ZOOM : zoomForArmy(armyCount, this.spacing), ZOOM_RATE, dt);
     this.x = damp(this.x, armyX * FOLLOW_X, FOLLOW_RATE, dt);
@@ -190,8 +201,13 @@ export class CameraRig {
       blendPose(p, this.stairsView, smoothstep(w), p);
       p.y = y;
     }
-    this.camera.position.set(p.x, p.y, p.z);
-    this.camera.lookAt(p.lookX, p.lookY, p.lookZ);
+    // Position and target alike: the picture shifts a little, but never turns.
+    stepShake(this.shaking, realDt);
+    const reach = SHAKE_REACH * Math.hypot(p.x - p.lookX, p.y - p.lookY, p.z - p.lookZ);
+    const dx = this.shaking.x * reach;
+    const dy = this.shaking.y * reach;
+    this.camera.position.set(p.x + dx, p.y + dy, p.z);
+    this.camera.lookAt(p.lookX + dx, p.lookY + dy, p.lookZ);
     // Push the fog back by the extra distance, so the view ahead stays as clear.
     if (this.fog) {
       const extra = BASE_DISTANCE * (this.zoom - 1);

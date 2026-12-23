@@ -8,6 +8,7 @@ import {
   type SteeringConfig,
   type SteeringState,
 } from '../../core/logic/steering.ts';
+import { createSlowMotion, startSlowMotion, stepSlowMotion } from '../../core/logic/slow-motion.ts';
 import type { SoundCue } from '../../core/logic/sound-cues.ts';
 import type { StumblePause } from '../../core/logic/stumble.ts';
 import { upgradeEffects, type UpgradeSteps } from '../../core/logic/upgrades.ts';
@@ -54,6 +55,8 @@ export interface RunnerOptions {
   readonly hordeCut: (levelIndex: number) => number;
   /** Seconds of running between two stumbles of a soldier (#121); default: rarely. */
   readonly stumblePause?: StumblePause;
+  /** Whether the camera may shake (#42); asked at every hit. Default: yes. */
+  readonly mayShake?: () => boolean;
   /** Something in the level is to be heard (#43). */
   readonly play?: (cue: SoundCue) => void;
 }
@@ -83,6 +86,9 @@ export class Runner {
   private climb: Climb | null = null;
   private readonly climbPose = createClimbPose();
   private readonly stairs = new StairsView();
+  /** From the last hit on the boss on (#42). */
+  private readonly slowMotion = createSlowMotion();
+  private realDt = 0;
   private time = 0;
   /** How far the army's number has come down for the tanks. */
   private numberDrop = 0;
@@ -120,18 +126,24 @@ export class Runner {
     resetLevelSounds(this.sounds);
     this.army.reset();
     this.numberDrop = 0;
+    this.slowMotion.since = null;
     this.camera.cancelSweep();
     this.climb = null;
     this.stairs.reset();
   }
 
   /**
-   * Advances the game by `dt` seconds (0 while paused). Call every frame; the
-   * army only runs and steers while `running`. Afterwards `level` tells
-   * whether it entered the finale or the level was decided.
+   * Advances the game by a frame of `realDt` seconds (0 while paused). Call
+   * every frame; the army only runs and steers while `running`. Afterwards
+   * `level` tells whether it entered the finale or the level was decided.
+   * Returns the game time played, which is less in slow motion: everything
+   * else that belongs to the game goes by it, too.
    */
-  step(dt: number, running: boolean): void {
+  step(realDt: number, running: boolean): number {
     const { level, scene, steering, steeringConfig } = this;
+    if (level.outcome === 'victory' && scene.bossView.shownGone) startSlowMotion(this.slowMotion);
+    const dt = stepSlowMotion(this.slowMotion, realDt);
+    this.realDt = realDt;
     this.time += dt;
     const steer = this.input.consume(dt);
     let cutOff = 0;
@@ -147,6 +159,7 @@ export class Runner {
     const tight = scene.nearObstacle(); // no squeeze and no trail there (#32)
     stepEdgeSqueeze(this.squeeze, cutOff, running && this.input.held && !tight, steering, steeringConfig.halfWidth, dt);
     stepArmyTrail(this.trail, level.shown.army.x, dt, tight);
+    return dt;
   }
 
   /** True once the last shots, a contact fight or a "−N" have played out. */
@@ -180,7 +193,7 @@ export class Runner {
     return this.climb !== null && climbDone(this.climb);
   }
 
-  /** Places everything for this frame, camera included, between the last two logic steps (`level.shown`). Call once after `step`. */
+  /** Places everything for this frame, camera included, between the last two logic steps (`level.shown`). Call once after `step` with the time it returned. */
   draw(dt: number): void {
     const { level, scene, army, labels, camera, squeeze, time } = this;
     // Logic runs forward along +distance; the scene runs towards −z.
@@ -206,7 +219,9 @@ export class Runner {
     if (shownCount > 0) labels.add(String(shownCount), armyX + army.shiftX, labelY, armyZ, 0.9 * camera.zoom, 0, Infinity, front);
     // A "−N" is down in the crowd: seen as if it stood before it.
     scene.drawTexts(labels, armyX + army.shiftX, labelY, ground ? labelY : NUMBER_Y * camera.zoom, armyZ, Math.max(NUMBER_FRONT, army.length + 1));
-    camera.update(dt, level.army.count, armyX, armyZ);
+    const jolt = scene.takeJolt();
+    if (jolt > 0 && (this.options.mayShake?.() ?? true)) camera.shake(jolt);
+    camera.update(dt, level.army.count, armyX, armyZ, this.realDt);
     labels.end(this.stage.camera);
   }
 

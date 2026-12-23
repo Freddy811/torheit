@@ -35,6 +35,10 @@ const OBSTACLE_NEAR = 4;
 const GATE_SHOT_SPREAD = 1;
 /** The front of the boss is this far before its middle: rockets explode there. */
 const BOSS_FRONT = 1;
+/** How hard the camera shakes (#42), as a share of the most it can. Only these: shots and explosions never stop. */
+export const JOLT_BOSS = 1;
+export const JOLT_CRATE = 0.8;
+export const JOLT_OBSTACLE = 0.6;
 /** Falling figures stay this far from the edge of the bridge. */
 const FALL_MARGIN = 0.25;
 
@@ -81,6 +85,8 @@ export class LevelScene {
   /** The last obstacle that took soldiers, and how many. */
   private lossIndex = -1;
   private lossSum = 0;
+  /** The hardest hit not taken yet. */
+  private jolt = 0;
 
   constructor(
     readonly level: LevelRun,
@@ -188,7 +194,10 @@ export class LevelScene {
       for (const v of level.volleys) this.enemyView.volley(v.index, v.arrows, x, ARMY_FORMATION.halfWidth(count), lands);
     }
     for (const a of level.arrowHits) if (a.lost > 0) this.texts.loss(`−${a.lost}`);
-    for (const b of level.bounces) if (b.lost > 0) this.texts.loss(`−${b.lost}`);
+    for (const b of level.bounces) {
+      if (b.lost > 0) this.texts.loss(`−${b.lost}`);
+      this.jolt = Math.max(this.jolt, JOLT_CRATE);
+    }
     this.hole = null;
     for (const o of level.obstacleHits) {
       const { obstacle } = level.obstacles[o.index]!;
@@ -199,7 +208,10 @@ export class LevelScene {
       const before = this.lossSum;
       this.lossSum = more ? before + o.lost : o.lost;
       if (more) this.texts.raiseLoss(`−${before}`, `−${this.lossSum}`);
-      else this.texts.loss(`−${this.lossSum}`);
+      else {
+        this.texts.loss(`−${this.lossSum}`);
+        this.jolt = Math.max(this.jolt, JOLT_OBSTACLE); // once, however long it goes on
+      }
     }
     // Boss strike: the boss slams, the soldiers fall when its shock wave arrives.
     for (const s of level.strikes) this.bossView.strike(s.killed, army.distance);
@@ -224,6 +236,8 @@ export class LevelScene {
     this.zoom = labelScale;
     this.texts.update(dt);
     this.confetti.update(dt);
+
+    if (this.bossView.takeSlam()) this.jolt = Math.max(this.jolt, JOLT_BOSS);
 
     // The strike's shock wave reached the army: its soldiers fall, a "−N" pops up.
     const struck = this.bossView.takeArrival();
@@ -253,6 +267,13 @@ export class LevelScene {
     this.carried.weapon = weapon;
     this.tanks.sync(level.army.tanks, hiddenTanks, this.shownCount() > 0, this.hole);
     this.shots.update(dt, this.carried.weapon, this.shownCount(), army.x, -army.distance, squeeze);
+  }
+
+  /** How hard something hit since the last call (0: nothing did), for the camera. */
+  takeJolt(): number {
+    const { jolt } = this;
+    this.jolt = 0;
+    return jolt;
   }
 
   /** An upgrade the army got rises above it. */
