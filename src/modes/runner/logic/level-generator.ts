@@ -26,7 +26,7 @@ import type { CrateContent } from '../../../core/logic/crates.ts';
 import { TANK_RELOAD, tankPower, type Tank } from '../../../core/logic/tanks.ts';
 import type { GateSide, GateWay } from '../../../core/logic/gate-pairs.ts';
 import { DEFEAT_HELP } from '../../../app/logic/defeat-help.ts';
-import { SHIELD_ENEMY_HP, groupHalfLength } from '../../../core/logic/enemies.ts';
+import { SHIELD_ENEMY_HP, TYPE_SPEED, groupHalfLength, type EnemyGroupInit } from '../../../core/logic/enemies.ts';
 import { FORMATION_SPACING } from '../../../core/logic/formation.ts';
 import { OBSTACLE_DEFAULTS, obstacleReach } from '../../../core/logic/obstacles.ts';
 import { applyGate, hitShootingGate, type Gate } from '../../../core/logic/gates.ts';
@@ -40,12 +40,17 @@ import {
   armsFor,
   blocksFor,
   featuresFor,
+  foesFor,
+  mixed,
   obstaclesFor,
   round2,
+  withFoe,
   type Arms,
   type ArmsGate,
   type Features,
+  type FoeBlock,
   type GateRole,
+  type MixPart,
   type TargetPart,
   type TargetRole,
 } from './level-blocks.ts';
@@ -56,13 +61,16 @@ import {
   DEFAULT_GLIDE_PERIOD,
   DEFAULT_SECTION_LENGTH,
   DEFAULT_TRACK_WIDTH,
+  MIX_GAP,
   OBSTACLE_GATE_GAP,
+  buildEnemies,
   loadLevel,
+  type EnemyPartData,
   type Level,
   type LevelData,
 } from './level-format.ts';
 import type { BossPlan } from './level-plan.ts';
-import { GATE_AT, LAST_LENGTH, RUN_SPEED, STAGE_UP, add, mul, planLevel, soldiers, type CratePlan, type GroupPlan, type ObstaclePlan, type SectionPlan } from './level-plan.ts';
+import { GATE_AT, LAST_LENGTH, RUN_SPEED, STAGE_UP, add, mixedGroup, mul, planLevel, soldiers, type CratePlan, type GroupPlan, type MixPlan, type ObstaclePlan, type SectionPlan } from './level-plan.ts';
 import { LOGIC_STEP, createLevelRun, stepLevel, type LevelRun } from './level-run.ts';
 import { RUNNER_CONFIG } from './runner-config.ts';
 import { worstSmallMistake } from './small-mistakes.ts';
@@ -134,6 +142,22 @@ const CLEARLY_LESS = 0.9;
 const RIGHT_GATE = 0.7;
 /** That player wins this often without upgrades … */
 const LEAST_CHANCE = 0.175;
+/**
+ * … but from level 21 on in no more ways and no more often than before runners and archers came (#46): they are there
+ * for variety, not to make a level easier. The ways that win and that player's chance, as measured then.
+ */
+const EASIEST: Readonly<Record<number, readonly [wins: number, chance: number]>> = {
+  21: [10, 0.262],
+  22: [6, 0.219],
+  23: [5, 0.204],
+  24: [5, 0.184],
+  25: [6, 0.19],
+  26: [4, 0.241],
+  27: [5, 0.204],
+  28: [4, 0.241],
+  29: [8, 0.241],
+  30: [8, 0.241],
+};
 /** … and this often with these upgrades from the shop: easier, but no walkover (#171). */
 const PLAYERS_WITH_UPGRADES: readonly { readonly upgrades: UpgradeSteps; readonly least: number; readonly most: number }[] = [
   { upgrades: { mp: 1, startArmy: 5 }, least: 0.36, most: 0.56 },
@@ -143,6 +167,29 @@ const PLAYERS_WITH_UPGRADES: readonly { readonly upgrades: UpgradeSteps; readonl
 const TANKLESS = 0.75;
 /** The fight against the boss takes them at least this long. */
 const LEAST_BOSS_SECONDS = 2;
+/**
+ * Archers for an army (#46): this share of it, so that enough are left for a full second volley whatever it carries …
+ */
+const ARCHERS = 0.1;
+/** … or fewer, until all their arrows together cost it no more than this: two full volleys (`VOLLEY_SHARE`) … */
+const ARROW_LOSS = 0.085;
+/** … and three in a mixed group, where the others take fire off them: for less, only a handful of them could stand there. */
+const MIX_ARROW_LOSS = 0.125;
+/** Shields and runners of a mixed group each cost this share of what a whole charge does: the arrows come on top. */
+const MIX_SHARE = 0.5;
+/** The runners overtake all others, and the shields cover the archers. */
+const MIX_ORDER: readonly MixPart[] = ['runners', 'shields', 'archers'];
+/**
+ * Shields in a mixed group are this many times as thick as in a charge: a wave, a crate and the other parts take fire
+ * off them, a little longer for a small army than for a big one, and that must not decide how many get through.
+ */
+const MIX_THICKNESS = 2;
+/** The shields of a mixed group walk, so that the archers behind them have the time to shoot. */
+const MIX_SHIELD_SPEED = 4;
+/** A mixed group stands between a crate and the next gate, in units behind the gate before. */
+const MIX_ROOM = [38.5, 58.5] as const;
+/** It sets off when its first part is this close, before any weapon reaches it. */
+const MIX_WAKE = 38;
 /** A charge is under fire until it is this close. */
 const CHARGE_CONTACT = 8;
 /** Where the army runs on its half of the bridge. */
@@ -197,6 +244,8 @@ export interface Difficulty {
   readonly arms: Arms;
   /** Gliding gates, tanks and upgrades from level 21 on. */
   readonly features: Features | null;
+  /** Runners and archers from level 21 on, each block in a section of its own. */
+  readonly foes: readonly FoeBlock[];
 }
 
 /** Soldiers before the boss in levels 7 to 10; from then on 3.5 % more per level. */
@@ -232,6 +281,7 @@ export function difficulty(number: number): Difficulty {
     greed: number > 14,
     arms,
     features,
+    foes: foesFor(number),
   };
 }
 
@@ -268,6 +318,8 @@ export function attemptLevel(number: number, seed: number, attempt: number): Gen
   if (hordeOnObstacle(level.track)) return null;
   const check = checkLevel(level);
   if (!isFair(rules, draft.route, check) || !isDangerous(check, draft.data) || !isClear(draft, check)) return null;
+  const [mostWins, mostChance] = EASIEST[mixed(number)] ?? [Infinity, 1];
+  if (check.wins > mostWins || winChance(check, draft.route) > mostChance) return null;
   if (worstSmallMistake(level, draft.route, check.best!.army) > MAX_SWING) return null;
   const lateCheck = checkLevel(level, { switchLead: LATE_LEAD });
   if (!isFair(rules, draft.route, lateCheck)) return null;
@@ -303,7 +355,8 @@ function isClear({ route, arms }: Draft, { routes, best }: LevelCheck): boolean 
 /** True if a horde waits on an obstacle where the player can see it: soldiers standing over an abyss look wrong. */
 function hordeOnObstacle(track: Track): boolean {
   return trackEnemies(track).some((g) => {
-    if (g.wake === undefined || g.wake >= SEEN_AHEAD) return false;
+    // Archers wait, too, though they never set off.
+    if (g.speed > 0 && (g.wake === undefined || g.wake >= SEEN_AHEAD)) return false;
     const half = groupHalfLength(g.count, FORMATION_SPACING);
     return trackObstacles(track).some((o) => {
       const { distance, depth } = obstacleReach(o);
@@ -400,6 +453,8 @@ function draftLevel(number: number, rules: Difficulty, random: () => number): Dr
   /** The half of the bridge the army runs on to each gate. */
   const route = Array.from({ length: rules.sections }, (): GateSide => (random() < 0.5 ? 'left' : 'right'));
   const obstacles = drawObstacles(number, rules, route, random);
+  const foes = drawFoes(rules.foes, targetRoles, obstacles, random);
+  if (!foes) return null;
 
   // The army that has to stand before the boss, and how it gets there.
   const armyAtBoss = (rules.features ? FEATURE_ARMY : 1) * rules.army;
@@ -482,15 +537,16 @@ function draftLevel(number: number, rules: Difficulty, random: () => number): Dr
     const length = i === last ? LAST_LENGTH - GATE_AT : SECTION_LENGTH;
     // The player holds the side of the next gate.
     const way: Way = { length, obstacles: obstacles[i]!, side: route[i + 1] ?? side };
-    const filled = fillStretch(targets.parts, start, way, rules, random, features?.[i] ?? STAGE_UP);
-    return filled && { role, side, good, bad, name, targets, length, filled };
+    const foe = foes[i];
+    const filled = fillStretch(foe ? withFoe(targets, foe) : targets.parts, start, way, rules, random, features?.[i] ?? STAGE_UP);
+    return filled && { role, side, good, bad, name, targets: foe ? `${targets.name}, ${foe.name}` : targets.name, length, filled };
   };
   for (let i = 0; i < rules.sections; i++) {
     let drawn = drawSection(i);
     for (let n = 1; !drawn && n < rules.redraws; n++) drawn = drawSection(i);
     if (!drawn) return null;
     const { role, side, good, bad, name, targets, length, filled } = drawn;
-    blocks.push([name, targets.name]);
+    blocks.push([name, targets]);
     ways.push(bad ? side : role === 'dodge' ? 'past' : 'through');
     const gates = !bad
       ? { gate: good, phase: glidePhase(role === 'dodge' ? opposite(side) : side, i * SECTION_LENGTH + GATE_AT, random) }
@@ -595,6 +651,27 @@ function drawFeatures(
   return contents;
 }
 
+/** Gives every block of `foes` a section of its own, none of them the first or the last; null if there is no room. */
+function drawFoes(
+  foes: readonly FoeBlock[],
+  targetRoles: readonly TargetRole[],
+  obstacles: readonly (readonly ObstaclePlan[])[],
+  random: () => number,
+): (FoeBlock | undefined)[] | null {
+  const placed: (FoeBlock | undefined)[] = [];
+  for (const foe of foes) {
+    const stands = foe.name !== 'runners';
+    const free = targetRoles.flatMap((role, i) => {
+      // Who stands there from the start needs the room an obstacle right before the next gate takes.
+      const taken = stands && obstacles[i]!.some(({ after }) => after > OBSTACLE_AFTER[1]);
+      return role === 'start' || role === 'end' || i > (foe.until ?? Infinity) || placed[i] || taken ? [] : [i];
+    });
+    if (free.length === 0) return null;
+    placed[free[Math.floor(random() * free.length)]!] = foe;
+  }
+  return placed;
+}
+
 /** The phase with which a gliding gate is well on `side` of the bridge as the army gets to it at `distance`, on its way out or back. */
 function glidePhase(side: GateSide, distance: number, random: () => number): number {
   const [min, max] = GLIDE_X;
@@ -652,6 +729,7 @@ function playRoute(data: LevelData, route: readonly GateSide[], distance: number
     const x = side === 'left' ? -LANE : LANE;
     stepLevel(level, steps * LOGIC_STEP, () => besideObstacles(level, x));
     for (const c of level.contacts) fallen += c.lost;
+    for (const a of level.arrowHits) fallen += a.lost;
     fights += level.contacts.length;
   };
   // Like the level checker's player: right behind a gate over to the side of the next one.
@@ -681,7 +759,7 @@ const stretchArmy = ({ army, armament }: LevelRun): StretchArmy => ({
 
 /** What is left of the army at the end of a stretch, right before the next gate, and what happened on it. */
 interface StretchEnd extends StretchArmy {
-  /** Soldiers lost in the fight with each group (0: shot down in time). */
+  /** Soldiers each group took, in the fight or with arrows (0: shot down in time); a mixed group has an entry per part. */
   readonly lost: readonly number[];
   /** The army ran into a crate. */
   readonly bounced: boolean;
@@ -698,7 +776,7 @@ interface Way {
 }
 
 interface Stretch {
-  readonly groups: readonly GroupPlan[];
+  readonly groups: readonly (GroupPlan | MixPlan)[];
   readonly crates: readonly CratePlan[];
   readonly lateHits: number;
 }
@@ -720,22 +798,24 @@ function fillStretch(
   const waveSpeed = armed ? (random() < 0.5 ? 5 : 6) : start.count < 20 ? 3 : 4;
   const chargeSpeed = armed ? 28 : 22;
   let side = random() < 0.5 ? -1 : 1;
-  const groups: GroupPlan[] = [];
+  const groups: (GroupPlan | MixPlan)[] = [];
   const crates: CratePlan[] = [];
-  const play = (more: { group?: GroupPlan; crate?: CratePlan }): StretchEnd =>
+  const play = (more: { group?: GroupPlan | MixPlan; crate?: CratePlan }): StretchEnd =>
     playStretch(start, way, more.group ? [...groups, more.group] : groups, more.crate ? [...crates, more.crate] : crates, false);
-  /** Whether `group` costs the army at most its share. */
-  const bearable = (group: GroupPlan): boolean => {
+  /** Whether `group`, or the part of a mixed one that is `fromEnd` from its last, costs the army at most `share`. */
+  const bearable = (group: GroupPlan | MixPlan, share = rules.fightLoss, fromEnd = 1): boolean => {
     const { count: left, lost } = play({ group });
-    return lost.at(-1)! <= rules.fightLoss * (left + lost.at(-1)!);
+    return lost.at(-fromEnd)! <= share * (left + lost.at(-fromEnd)!);
   };
   // No army shoots down more than this while a target is in range.
   const gun = withBoost(stagedWeapon(start.weapon, start.stage), start.boost);
   const shooters = start.count + tankPower(start.tanks.length, start.count);
-  const shield = Math.max(SHIELD_ENEMY_HP, armed ? shieldHp(gun, chargeSpeed, shooters / start.count) : 0);
+  const shieldAt = (speed: number): number => Math.max(SHIELD_ENEMY_HP, armed ? shieldHp(gun, speed, shooters / start.count) : 0);
   const seconds = gun.range / 7.5;
   const most = Math.ceil(shooters * Math.max(3, gun.fireRate * blastEnemies(gun)) * seconds) + 10;
   const mostHp = Math.ceil(shooters * Math.max(3, gun.fireRate * gun.damage) * seconds) + 10;
+
+  const archers = Math.max(2, Math.round(start.count * ARCHERS));
 
   for (const part of parts) {
     side = -side;
@@ -750,20 +830,61 @@ function fillStretch(
       const count = largest(most, (n) => play({ group: group(n) }).lost.at(-1) === 0);
       if (count === 0) return null;
       groups.push(group(Math.max(1, Math.round(count * (start.count < SMALL_ARMY ? SMALL_ARMY_PRESSURE : rules.pressure)))));
+    } else if (part.kind === 'archers') {
+      const group = (count: number): GroupPlan => ({ meet: part.meet + OFF_GRID, count, speed: TYPE_SPEED.archer, x: 0.8 * side, type: 'archer' });
+      const count = largest(archers, (n) => bearable(group(n), ARROW_LOSS));
+      if (count === 0) return null;
+      groups.push(group(count));
+    } else if (part.kind === 'mix') {
+      const counts = new Map<MixPart, number>();
+      const plan = (): MixPlan | null =>
+        mixPlan(part.of.flatMap((kind) => (counts.has(kind) ? [mixPart(kind, counts.get(kind)!, shieldAt)] : [])), 0.8 * side);
+      // In the order they are shot at: whoever comes first takes fire off those behind. All of them again with the others
+      // in place, because every part moves the whole group and with it the moment it sets off.
+      const order = MIX_ORDER.filter((k) => part.of.includes(k));
+      for (const kind of [...order, ...order]) {
+        const count = largest(kind === 'archers' ? archers : most, (n) => {
+          counts.set(kind, n);
+          const group = plan();
+          const behind = part.of.slice(part.of.indexOf(kind)).filter((k) => counts.has(k)).length;
+          return group !== null && bearable(group, kind === 'archers' ? MIX_ARROW_LOSS : MIX_SHARE * rules.fightLoss, behind);
+        });
+        if (count === 0) return null;
+        counts.set(kind, count);
+      }
+      const group = plan();
+      if (!group) return null;
+      groups.push(group);
     } else {
+      const speed = part.kind === 'runners' ? TYPE_SPEED.runner : chargeSpeed;
       const group = (count: number): GroupPlan => ({
         meet: part.meet + OFF_GRID,
         count,
-        speed: chargeSpeed,
+        speed,
         x: 0.8 * side,
-        hp: shield,
+        hp: shieldAt(speed),
+        ...(part.kind === 'runners' ? { type: 'runner' } : {}),
       });
-      const count = largest(most, (n) => bearable(group(n)));
+      const count = largest(most, (n) => bearable(group(n), rules.fightLoss * ((part.kind === 'charge' && part.share) || 1)));
       if (count === 0) return null;
       groups.push(group(count));
     }
   }
   return { groups, crates, lateHits: playStretch(start, way, groups, crates).lateHits };
+}
+
+/** `count` enemies of one kind for a mixed group; `shieldAt`: how thick a shield has to be at a speed. */
+function mixPart(kind: MixPart, count: number, shieldAt: (speed: number) => number): EnemyPartData {
+  if (kind === 'archers') return { count, type: 'archer' };
+  if (kind === 'runners') return { count, type: 'runner', hp: MIX_THICKNESS * shieldAt(TYPE_SPEED.runner) };
+  return { count, speed: MIX_SHIELD_SPEED, hp: MIX_THICKNESS * shieldAt(MIX_SHIELD_SPEED) };
+}
+
+/** `mix` as close to the next gate as there is room, or null if it is too long. */
+function mixPlan(mix: readonly EnemyPartData[], x: number): MixPlan | null {
+  const halves = mix.map(({ count }) => groupHalfLength(count, FORMATION_SPACING));
+  const front = MIX_ROOM[1] - 2 * halves.reduce((sum, half) => sum + half, 0) - MIX_GAP * (mix.length - 1);
+  return front < MIX_ROOM[0] ? null : { after: round3(front + halves[0]!) + OFF_GRID, wake: MIX_WAKE, x, mix };
 }
 
 /**
@@ -802,13 +923,18 @@ function largest(max: number, ok: (n: number) => boolean): number {
 function playStretch(
   start: StretchArmy,
   { length, obstacles, side }: Way,
-  groups: readonly GroupPlan[],
+  groups: readonly (GroupPlan | MixPlan)[],
   crates: readonly CratePlan[],
   toTheEnd = true,
 ): StretchEnd {
   // Takes every shot that is left over, from its own side only.
   const last: Gate = { op: 'shoot', value: -1e9, max: 1 };
   const none: Gate = { op: 'mul', value: 1 };
+  const inits = groups.flatMap((group): EnemyGroupInit[] => {
+    if ('mix' in group) return buildEnemies(mixedGroup(group, 0), 0);
+    const { meet, speed, x = 0, ...rest } = group;
+    return [{ ...rest, z: meet * (1 + speed / RUN_SPEED), x, speed }];
+  });
   const level = createLevelRun(
     {
       width: DEFAULT_TRACK_WIDTH,
@@ -818,7 +944,7 @@ function playStretch(
           gatePair: { distance: length, left: side === 'left' ? last : none, right: side === 'left' ? none : last },
           obstacles: obstacles.map(({ after, ...o }) => ({ ...OBSTACLE_DEFAULTS[o.kind], phase: 0, ...o, z: after })),
           crates: crates.map(({ after, x = 0, hp, content }) => ({ z: after, x, width: DEFAULT_CRATE_WIDTH, hp, content })),
-          enemies: groups.map(({ meet, count, speed, x = 0, hp }) => ({ z: meet * (1 + speed / RUN_SPEED), x, count, speed, ...(hp !== undefined ? { hp } : {}) })),
+          enemies: inits,
         },
       ],
       finale: { length: 20 },
@@ -831,17 +957,18 @@ function playStretch(
   );
   level.armament.stage = start.stage;
   level.army.tanks.push(...start.tanks.map((t) => ({ ...t })));
-  const lost = groups.map(() => 0);
+  const lost = inits.map(() => 0);
   let bounced = false;
   const play = (seconds: number, x: number): void => {
     stepLevel(level, seconds, () => besideObstacles(level, x));
     for (const c of level.contacts) lost[c.index]! += c.lost;
+    for (const a of level.arrowHits) lost[a.index]! += a.lost;
     bounced ||= level.bounces.length > 0;
   };
   const seconds = length / RUN_SPEED - 2 * LOGIC_STEP;
   const lane = side === 'left' ? -LANE : LANE;
   const { crates: standing, enemies } = level.field;
-  const decided = () => standing.every((c) => c.status !== 'standing') && enemies.every((g, i) => g.count === 0 || level.fought[i] === 1);
+  const decided = () => standing.every((c) => c.status !== 'standing') && enemies.every((g, i) => (g.count === 0 || level.fought[i] === 1) && g.arrows === 0);
   if (toTheEnd) {
     play(seconds - LATE_LEAD + CROSSING, -lane);
     play(LATE_LEAD - CROSSING, lane);

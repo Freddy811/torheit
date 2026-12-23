@@ -4,7 +4,7 @@ Torheit ist das Spiel, das die Fake-Ads versprechen: Du führst eine wachsende S
 
 Das vollständige Konzept steht im [Game Design Document](docs/GDD.md).
 
-**Status:** Phase 1 ist fertig: 10 Level mit Rechen-Toren, Waffenkisten, Gegnerhorden und Boss. Phase 2 (Spieltiefe) läuft: Dazu kommen Waffentore, Level 11–20 mit Schießtoren und Hindernissen, Level 21–30 mit Wandertoren, Panzern und Upgrade-Kisten und ein Generator, der die Level ab 7 baut.
+**Status:** Phase 1 ist fertig: 10 Level mit Rechen-Toren, Waffenkisten, Gegnerhorden und Boss. Phase 2 (Spieltiefe) läuft: Dazu kommen Waffentore, Level 11–20 mit Schießtoren und Hindernissen, Level 21–30 mit Wandertoren, Panzern, Upgrade-Kisten, Läufern und Bogenschützen und ein Generator, der die Level ab 7 baut.
 
 ## Spielen
 
@@ -74,7 +74,7 @@ Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Star
 | 4 | Feuerrate links und Schaden rechts, dicht hintereinander, dahinter eine lange Horde | davor +50 | Zwei Upgrades kurz nacheinander |
 | 5 | Waffenstufe | davor ×2 oder +150 | Alle Upgrades bleiben, der Boss fällt schnell |
 
-`?enemies` spielt ein Testlevel mit den neuen Gegnertypen, etwa 40 Sekunden lang: <https://freddy811.github.io/torheit/?enemies>. Läufer sind orange, schmal und viel schneller als alle anderen. Bogenschützen sind violett, bleiben stehen und schießen schon, bevor die Armee sie erreicht. Jeder Weg gewinnt. Mit `?enemies&weapon=rocket` beginnt es mit dem Raketenwerfer. Der Spielstand bleibt unberührt.
+`?enemies` spielt ein Testlevel mit den Gegnertypen, die ab Level 21 vorkommen, etwa 40 Sekunden lang: <https://freddy811.github.io/torheit/?enemies>. Läufer sind orange, schmal, vorgebeugt und viel schneller als alle anderen. Bogenschützen sind violett mit spitzer Kapuze und großem goldenem Bogen, bleiben stehen und schießen schon, bevor die Armee sie erreicht. Jeder Weg gewinnt. Mit `?enemies&weapon=rocket` beginnt es mit dem Raketenwerfer. Der Spielstand bleibt unberührt.
 
 | Abschnitt | Armee | Tore | Was kommt | Worauf achten |
 | --- | --- | --- | --- | --- |
@@ -83,7 +83,7 @@ Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Star
 | 3 | klein | +20 oder +25 | gemischt: Schilde, dahinter Bogenschützen und Läufer | Die Schilde fangen die Schüsse ab, die Läufer überholen alle |
 | 4 | groß | +800 oder +700 | Läufer | Auch die große Armee verliert spürbar |
 | 5 | groß | Maschinengewehr oder ×2 | Bogenschützen | Jede Salve kostet etwa 4 % der Armee |
-| 6 | groß | +200 oder +300 | gemischt, die Läufer mit Schilden, dann der Boss | Alle drei Arten sind auseinanderzuhalten |
+| 6 | groß | +200 oder +300 | gemischt, die Läufer mit Schilden, dann der Boss | Alle drei Arten sind auseinanderzuhalten. Getroffene Schilde werden dunkler und brechen dann |
 
 `?stress` startet sofort eine Szene mit voller Last: 300 Soldaten mit Maschinengewehr, vier bis fünf Horden zu je 300 Figuren in Sicht, Dauerfeuer. Nach einer Minute steht unten links das Ergebnis: Bilder pro Sekunde im Schnitt und im langsamsten Prozent, längstes Bild, Rechenzeit pro Bild (JS), Draw Calls. Ist die Bildrate niedrig, die Rechenzeit aber klein, bremst die Grafik und nicht der Code. Der Spielstand bleibt unberührt.
 
@@ -99,7 +99,7 @@ Voraussetzung: Node.js 22 oder neuer (die CI nutzt die Version aus `.nvmrc`).
 | `npm run preview` | Den Build lokal ansehen |
 | `npm test` | Unit-Tests (Vitest) einmal ausführen; `npm run test:watch` im Watch-Modus |
 | `npm run typecheck` | TypeScript prüfen |
-| `npm run levels` | Level 7–30 und den Maßstab der Bonus-Treppe neu erzeugen (siehe unten), dauert auf der Hälfte der Prozessorkerne etwa 5 Minuten auf einem Mac. `npm run levels -- 15 17` erzeugt nur Level 15–17 neu |
+| `npm run levels` | Level 7–30 und den Maßstab der Bonus-Treppe neu erzeugen (siehe unten), dauert auf der Hälfte der Prozessorkerne etwa 10 bis 15 Minuten auf einem Mac, am längsten Level 27 und 24. `npm run levels -- 15 17` erzeugt nur Level 15–17 neu |
 
 ### Aufbau von `src/`
 

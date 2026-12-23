@@ -565,7 +565,7 @@ function buildObstacle({ at, ...data }: ObstacleData, start: number): Obstacle {
 }
 
 /** One group, or one per part of a mixed group. */
-function buildEnemies(data: EnemyGroupData | MixedGroupData, start: number): EnemyGroupInit[] {
+export function buildEnemies(data: EnemyGroupData | MixedGroupData, start: number): EnemyGroupInit[] {
   const { at, x = 0, wake } = data;
   const parts: readonly EnemyPartData[] = 'mix' in data ? data.mix : [data];
   let behind = 0; // from the middle of the first part to the middle of this one

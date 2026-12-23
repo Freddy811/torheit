@@ -80,6 +80,19 @@ describe('all levels together', () => {
     expect(levelsWith('third')).toEqual([30]);
   });
 
+  it('have runners and archers in every level from 21 on, first alone, later also mixed, but never everywhere (#46)', () => {
+    LEVELS.forEach((level, i) => {
+      const enemies = trackEnemies(level.track);
+      const types = new Set(enemies.map((e) => e.type));
+      expect([types.has('runner'), types.has('archer')], level.name).toEqual([i >= 20, i >= 20]);
+      if (i < 20) return;
+      const mixed = level.track.sections.filter((s) => s.enemies!.some((e) => e.wake !== undefined && e.type === 'archer'));
+      expect(mixed.length, level.name).toBe([21, 22, 26, 29].includes(i + 1) ? 0 : 1);
+      const plain = level.track.sections.filter((s) => s.enemies!.every((e) => e.type === undefined));
+      expect(plain.length, level.name).toBeGreaterThanOrEqual(level.track.sections.length - 2);
+    });
+  });
+
   it('have obstacles from 11 on, every kind first on its own, none before (#135)', () => {
     const kinds = LEVELS.map((level) => trackObstacles(level.track).map((o) => o.kind));
     kinds.slice(0, 10).forEach((list) => expect(list).toEqual([]));

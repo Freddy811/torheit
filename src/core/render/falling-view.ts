@@ -1,12 +1,16 @@
 import * as THREE from 'three';
+import type { EnemyType } from '../logic/enemies.ts';
 import { FallingFigures, STAND_Y, createFallPose } from '../logic/falling.ts';
 import { createFigureGeometry } from './figure.ts';
 
 const ARMY = 0;
 const ENEMY = 1;
+const TYPED: Readonly<Record<EnemyType, number>> = { runner: 2, archer: 3 };
 /** A figure that was hit is brighter than those standing, so it stands out in the crowd. */
 const HIT_BLUE = '#8fb4ff';
 const HIT_RED = '#ff8f80';
+const HIT_ORANGE = '#ffc46b';
+const HIT_VIOLET = '#cf9dff';
 /** A fallen figure keeps at most this much of its speed along the track (units/s): its horde runs over it. */
 const MAX_CARRY = 12;
 
@@ -23,7 +27,7 @@ export class FallingView {
   readonly figures: FallingFigures;
 
   private readonly pose = createFallPose();
-  private readonly colors = [new THREE.Color(HIT_BLUE), new THREE.Color(HIT_RED)] as const;
+  private readonly colors = [HIT_BLUE, HIT_RED, HIT_ORANGE, HIT_VIOLET].map((color) => new THREE.Color(color));
   private readonly axis = new THREE.Vector3();
   private readonly up = new THREE.Vector3();
   private readonly dummy = new THREE.Object3D();
@@ -39,7 +43,7 @@ export class FallingView {
     this.mesh.count = 0;
     this.mesh.visible = false;
     // Creates the instance colour buffer once, up front.
-    for (let i = 0; i < this.figures.capacity; i++) this.mesh.setColorAt(i, this.colors[ENEMY]);
+    for (let i = 0; i < this.figures.capacity; i++) this.mesh.setColorAt(i, this.colors[ENEMY]!);
   }
 
   /**
@@ -61,8 +65,8 @@ export class FallingView {
   }
 
   /** An enemy at scene position (x, z) falls; `speed`: its horde's along scene z. */
-  enemy(x: number, z: number, speed: number): void {
-    this.figures.add(x, z, -1, clampSpeed(speed), ENEMY);
+  enemy(x: number, z: number, speed: number, type?: EnemyType): void {
+    this.figures.add(x, z, -1, clampSpeed(speed), type ? TYPED[type] : ENEMY);
   }
 
   /** Advances and places all falling figures. Call after both sides reported theirs. */
@@ -82,7 +86,7 @@ export class FallingView {
       dummy.scale.setScalar(Math.max(1e-3, pose.scale));
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
-      mesh.setColorAt(i, this.colors[figures.side(i) === ARMY ? ARMY : ENEMY]);
+      mesh.setColorAt(i, this.colors[figures.side(i)]!);
     }
     upload(mesh.instanceMatrix, n, this.matrixRange);
     upload(mesh.instanceColor!, n, this.colorRange);

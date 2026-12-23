@@ -6,10 +6,10 @@
  * Pure logic: no DOM, no Three.js.
  */
 
-import { SHIELD_ENEMY_HP, groupHalfLength } from '../../../core/logic/enemies.ts';
+import { SHIELD_ENEMY_HP, groupHalfLength, type EnemyType } from '../../../core/logic/enemies.ts';
 import { FORMATION_SPACING } from '../../../core/logic/formation.ts';
 import type { Gate } from '../../../core/logic/gates.ts';
-import { DEFAULT_FINALE_LENGTH, type CrateData, type LevelData, type ObstacleData } from './level-format.ts';
+import { DEFAULT_FINALE_LENGTH, type CrateData, type EnemyPartData, type LevelData, type MixedGroupData, type ObstacleData } from './level-format.ts';
 import { RUN_SPEED } from './runner-config.ts';
 
 export { RUN_SPEED };
@@ -53,6 +53,17 @@ export interface GroupPlan {
   readonly x?: number;
   /** HP of each enemy. Default: one hit is enough. */
   readonly hp?: number;
+  readonly type?: EnemyType;
+}
+
+/** A mixed group (#46). It stands on the bridge from the start, all parts behind each other, and sets off as one. */
+export interface MixPlan {
+  /** Middle of the first part, measured from the section's gate. */
+  readonly after: number;
+  /** How close the army is to it when they set off. */
+  readonly wake: number;
+  readonly x?: number;
+  readonly mix: readonly EnemyPartData[];
 }
 
 export interface CratePlan extends Omit<CrateData, 'at'> {
@@ -68,7 +79,7 @@ export interface ObstaclePlan extends Omit<ObstacleData, 'at'> {
 /** What stands behind the gate of a section. */
 interface TargetsPlan {
   readonly crates?: readonly CratePlan[];
-  readonly groups?: readonly GroupPlan[];
+  readonly groups?: readonly (GroupPlan | MixPlan)[];
   readonly obstacles?: readonly ObstaclePlan[];
 }
 
@@ -117,7 +128,7 @@ export function planLevel(
   const placed = new Map<GroupPlan, { at: number; wake?: number }>();
   let free = (sections.length - 1) * length + LAST_LENGTH + DEFAULT_FINALE_LENGTH - BOSS_ROOM;
   const all = sections.flatMap(({ groups = [] }, i) =>
-    groups.map((group) => ({ group, start: i * length, meet: i * length + GATE_AT + group.meet })),
+    groups.flatMap((group) => ('mix' in group ? [] : [group])).map((group) => ({ group, start: i * length, meet: i * length + GATE_AT + group.meet })),
   );
   for (const { group, start, meet } of all.sort((a, b) => b.meet - a.meet)) {
     const half = groupHalfLength(group.count, FORMATION_SPACING);
@@ -148,6 +159,7 @@ export function planLevel(
       gates: 'gate' in section ? { at: GATE_AT, gate: section.gate, phase: section.phase } : { at: GATE_AT, left: section.left, right: section.right },
       crates: crates.map(({ after, ...crate }) => ({ ...crate, at: GATE_AT + after })),
       enemies: groups.map((group) => {
+        if ('mix' in group) return mixedGroup(group, GATE_AT);
         const { meet: _, ...data } = group;
         return { ...data, ...placed.get(group)! };
       }),
@@ -156,6 +168,9 @@ export function planLevel(
     finale: { boss: { hp, strikeInterval, strike: { kind: 'fraction', fraction: strikeFraction, ...(strikeAtLeast ? { atLeast: strikeAtLeast } : {}) } } },
   };
 }
+
+/** `plan` as level data, with its gate at `gateAt`. */
+export const mixedGroup = ({ after, ...group }: MixPlan, gateAt: number): MixedGroupData => ({ ...group, at: gateAt + after });
 
 /** Enemies of a section in slow waves of 18 units (about 2 s) one after another; 0 leaves a wave out. */
 export const waves = (speed: number, ...counts: number[]): GroupPlan[] =>

@@ -33,19 +33,21 @@ export function pickFront(z: Float32Array, n: number, random: () => number): num
  * after the other. Positions do not jump, only the places they glide to change.
  *
  * Returns the index at which figure `follow` is afterwards, −1 if it was the hole.
+ * `tags`: a number that belongs to each figure and moves along with it.
  */
-export function closeGap(x: Float32Array, z: Float32Array, n: number, hole: number, follow = -1): number {
+export function closeGap(x: Float32Array, z: Float32Array, n: number, hole: number, follow = -1, tags?: Float32Array): number {
   const last = n - 1;
-  return moveUp(x, z, last, hole, x[last]!, z[last]!, follow === hole ? -1 : follow, MAX_STEPS);
+  return moveUp(x, z, last, hole, x[last]!, z[last]!, follow === hole ? -1 : follow, MAX_STEPS, tags, tags?.[last]);
 }
 
 /**
  * Replaces figure `hole` of the first `n` by a new one at (newX, newZ), so the
  * crowd keeps its size (#122). The new one does not run all the way to the gap
  * either: those in between move up, and it takes the place left behind them.
+ * `tags` as in `closeGap`; the new one's is 0.
  */
-export function refillGap(x: Float32Array, z: Float32Array, n: number, hole: number, newX: number, newZ: number): void {
-  moveUp(x, z, n, hole, newX, newZ, -1, REFILL_STEPS);
+export function refillGap(x: Float32Array, z: Float32Array, n: number, hole: number, newX: number, newZ: number, tags?: Float32Array): void {
+  moveUp(x, z, n, hole, newX, newZ, -1, REFILL_STEPS, tags);
 }
 
 /**
@@ -61,6 +63,8 @@ function moveUp(
   endZ: number,
   follow: number,
   maxSteps: number,
+  tags?: Float32Array,
+  endTag = 0,
 ): number {
   for (let step = 1; step < maxSteps && hole !== n; step++) {
     const dx = endX - x[hole]!;
@@ -83,10 +87,12 @@ function moveUp(
     if (next < 0 || Math.hypot(endX - x[next]!, endZ - z[next]!) >= gap) break;
     x[hole] = x[next]!;
     z[hole] = z[next]!;
+    if (tags) tags[hole] = tags[next]!;
     if (follow === next) follow = hole;
     hole = next;
   }
   x[hole] = endX;
   z[hole] = endZ;
+  if (tags) tags[hole] = endTag;
   return follow === n ? hole : follow;
 }

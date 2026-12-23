@@ -136,11 +136,12 @@ Für Wandertore gilt (#25):
 - Gruppen sind große rote Horden, oft größer als die eigene Armee. Langsame Wellen fallen im Beschuss, wenn die Armee groß genug ist. Dazwischen stürmen schnelle Horden an, von denen ein Teil durchkommt.
 - Ab Level 4 tragen die stürmenden Horden Schilde: Jeder Gegner braucht 5 Treffer der Pistole, die Horden sind dafür viel kleiner. So kostet ein fehlender Soldat etwa einen Soldaten und nicht die ganze Armee (#117). Langsame Wellen und Level 1–3 haben keine Schilde.
 - Ab Level 7 sind die Schilde so dick, wie es zur Waffe auf dem besten Weg passt (#164). Gleich dicke Schilde für alle Waffen gehen nicht: Raketen schießen sie fast alle ab, und dann entscheiden wieder ein paar Soldaten über die ganze Armee.
-- Der Schild ist eine Metallplatte vor dem Gegner, grau bis 49 HP, golden und größer ab 50 (#164, #171). Ein Treffer lässt ihn hell aufblitzen und den Gegner zurückwanken, auch wenn niemand fällt. Im Nahkampf zählt ein Schildträger wie jeder andere, also 1:1.
+- Der Schild ist eine Metallplatte vor dem Gegner, grau bis 49 HP, golden und größer ab 50 (#164, #171). Ein Treffer lässt ihn hell aufblitzen und den Gegner zurückwanken, auch wenn niemand fällt. Danach bleibt der Schaden sichtbar: Der Schild wird dunkler, und nach etwa einem Drittel seiner HP bricht er in der Mitte durch. Die am stärksten beschädigten Gegner fallen zuerst (#46). Im Nahkampf zählt ein Schildträger wie jeder andere, also 1:1.
 - Unter Beschuss rücken die hinteren Gegner auf: Die Horde wird kürzer, aber ihre Front kommt weiter näher.
 - Horden stehen und laufen immer auf der Brücke. Schnelle Horden warten dort, bis die Armee nah genug ist, die letzte direkt vor dem Boss, und stürmen dann los (#110).
 - Eine Horde ist höchstens so breit wie die Brücke und wird mit höchstens 300 Figuren gezeichnet. Getroffene Gegner fallen sichtbar um, meist vorne. Größere Horden bleiben zuerst dicht, weil neue Gegner sichtbar von hinten nachlaufen; ab der Hälfte ihrer Zahl werden sie kürzer (#122).
-- Gegner können eigene Typen haben: schnelle Läufer, gepanzerte Schilde (siehe oben), Bogenschützen aus der Distanz. Läufer und Bogenschützen gibt es bisher nur im Testlevel `?enemies` (#45), in echte Level kommen sie mit #46.
+- Gegner können eigene Typen haben: schnelle Läufer, gepanzerte Schilde (siehe oben), Bogenschützen aus der Distanz. Läufer und Bogenschützen kommen ab Level 21 vor (#46).
+- Jede Art ist an ihrer Form zu erkennen, nicht nur an der Farbe (#46): Schildträger sind rot und halten eine Platte vor sich. Läufer sind orange, schmal und weit nach vorne gebeugt, mit wehenden Bändern am Kopf. Bogenschützen sind violett, mit Umhang, spitzer Kapuze und einem goldenen Bogen, der so hoch ist wie sie selbst.
 
 Für Läufer und Bogenschützen gilt (#45):
 
@@ -151,6 +152,14 @@ Für Läufer und Bogenschützen gilt (#45):
 - **Reichweite:** Würde die Armee zuerst schießen, fielen die Schützen mit Maschinengewehr und Raketenwerfer, bevor ein Pfeil fliegt.
 - **Panzer und Boss:** Pfeile treffen keine Panzer. Im Bosskampf schießen Bogenschützen nicht.
 - **Gemischte Gruppen:** Mehrere Arten stehen dicht hintereinander, jede mit eigener Zahl, und laufen gemeinsam los. Hinter Schilden schießen Bogenschützen länger.
+
+In den Leveln ab 21 gilt (#46):
+
+- **Wo:** In jedem Level ersetzen ein bis zwei Abschnitte die stürmende Horde durch Läufer, Bogenschützen oder eine gemischte Gruppe. Level 21 und 22 zeigen beide Arten einzeln, ab Level 23 kommen gemischte Gruppen dazu, in Level 27 und 30 mit allen drei Arten.
+- **Läufer** tragen kleine Schilde, so dick, wie es zur Waffe auf dem besten Weg passt, wie bei den stürmenden Horden. Ohne Schilde kämen sie gegen Maschinengewehr und Raketenwerfer nie an. Allein kosten sie so viel wie eine stürmende Horde.
+- **Bogenschützen** sind höchstens ein Zehntel der Armee und tragen nie Schilde. Alle ihre Pfeile zusammen kosten auf dem besten Weg höchstens etwa 8 %, das sind zwei Salven, in einer gemischten Gruppe etwa 12 % oder drei Salven. Können sie öfter schießen, sind es entsprechend weniger. Hinter einer reinen Bogenschützen-Gruppe stürmt eine halb so starke Horde.
+- **Gemischte Gruppen** haben doppelt so dicke Schilde wie stürmende Horden, dafür sind es wenige Gegner. Sonst entscheidet ein kleiner Rückstand darüber, wie viele durchkommen. Schildträger und Läufer kosten darin je halb so viel wie eine stürmende Horde.
+- **Schwierigkeit:** Kein Level ist ohne Einkäufe leichter als vorher. Der Generator verwirft jedes, in dem mehr Wege gewinnen oder die Siegchance bei 70 % richtigen Toren höher ist.
 
 ### Hindernisse
 
@@ -319,7 +328,7 @@ Die Ads leben davon, dass die offensichtliche Wahl falsch ist. Torheit baut solc
 | 7–10 | Waffentore, erster Boss | Feuerkraft verstehen |
 | 11–14 | Schießtore, Hindernisse, Waffenkisten | Abwägen zwischen Schießen und Ausweichen |
 | 15–20 | Zweites Waffentor mit Raketenwerfer | Zwischen Feuerkraft und Soldaten wählen |
-| 21–30 | Wandertore, Upgrade-Kisten, Panzer, drittes Waffentor; Gegnertypen folgen (#45, #46) | Alles kombinieren |
+| 21–30 | Wandertore, Upgrade-Kisten, Panzer, drittes Waffentor, Läufer und Bogenschützen | Alles kombinieren |
 | ab 31 | Endlos generiert, steigende Boss-HP | Wiederspielwert |
 
 Zum Tempo gilt:
@@ -392,7 +401,7 @@ Außerdem:
 Torheit sieht aus wie ein Ad: klare Farben, riesige Zahlen und ständig passiert etwas. Lesbarkeit der Zahlen geht vor Detail. Der Humor steckt in Texten, Sound und Juice, nicht in inszenierten Fail-Momenten.
 
 - **Stil:** Low-Poly-3D mit einfachen Figuren ohne Gesicht, heller Boden, Strecke wie eine schwebende Brücke.
-- **Farben:** Eigene Armee blau, Gegner rot, gute Tore blau-transparent, schlechte rot-transparent.
+- **Farben:** Eigene Armee blau, Gegner rot (Läufer orange, Bogenschützen violett), gute Tore blau-transparent, schlechte rot-transparent.
 - **Zahlen:** Fette, weiße Zahl mit dunklem Rand über Armee, Toren, Kisten und Boss.
 - **Juice:** Zahlen-Popups bei jedem Tor, Konfetti bei ×-Toren (siehe „Texte an der Armee“), Kistensplitter, kurzer Kamera-Shake bei Treffern, Zeitlupe beim letzten Boss-Treffer. Ab und zu stolpert ein Soldat beim Laufen und fängt sich wieder. Spöttische Kommentare bei offensichtlich dummen Torentscheidungen sind erlaubt.
 - **Texte an der Armee:** Was der Armee gerade passiert ist, erscheint kurz an ihrer Zahl. Gewinne steigen hellblau darüber auf („+20“, „×3“), ebenso in Weiß neue Waffen und Upgrades. Verluste sinken rot darunter ab, ob durch ein schlechtes Tor („−15“, „÷2“), Gegner, Kisten, Hindernisse oder den Boss. So kommt ein „−N“ nie zwischen Armee- und Boss-Zahl. Ein Tor zeigt den Wert, der wirklich gezählt hat, auch Schieß- und Wandertore. Mehrere Texte schieben einander weiter und überdecken sich nicht. ×-Tore werfen dazu Konfetti aus beiden Pfosten, das nie eine Zahl verdeckt (#41).

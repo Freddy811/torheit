@@ -33,6 +33,19 @@ describe('closeGap', () => {
     }
   });
 
+  it('takes the tag of each figure along, and a new figure has none (#46)', () => {
+    for (let hole = 0; hole < 30; hole++) {
+      const x = Float32Array.from({ length: 30 }, (_, i) => i % 5);
+      const z = Float32Array.from({ length: 30 }, (_, i) => Math.floor(i / 5));
+      const tags = Float32Array.from({ length: 30 }, (_, i) => i + 1);
+      const tagOf = (i: number) => z[i]! * 5 + x[i]! + 1;
+      closeGap(x, z, 30, hole, -1, tags);
+      for (let i = 0; i < 29; i++) expect(tags[i]).toBe(tagOf(i));
+      refillGap(x, z, 29, hole % 29, 2, 20, tags);
+      for (let i = 0; i < 29; i++) expect(tags[i]).toBe(z[i] === 20 ? 0 : tagOf(i));
+    }
+  });
+
   it('tells where a figure went', () => {
     for (let hole = 0; hole < 30; hole++) {
       for (let follow = 0; follow < 30; follow++) {

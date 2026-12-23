@@ -49,8 +49,7 @@ describe('the test level for runners and archers', () => {
     expect(play(1.2, 1 / 30)).toEqual(play(1.2, 1 / 144));
   });
 
-  it('is not one of the levels, and none of them has a type yet (#46)', () => {
+  it('is not one of the levels', () => {
     expect(LEVELS).not.toContain(ENEMIES_LEVEL);
-    for (const level of LEVELS) for (const g of trackEnemies(level.track)) expect(g.type).toBeUndefined();
   });
 });
