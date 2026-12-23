@@ -41,7 +41,7 @@ import type { NumberLabels } from './number-label.ts';
  *
  * Contact (`contact`): the logic resolves the 1:1 fight at once; the view
  * lets both numbers fall together over `CONTACT_TIME` while the group sticks
- * to the army's front, and a "−N" rises above the army. The army's share of
+ * to the army's front. The army's share of
  * that is `armyContactPending()`, to be added to the army's shown count.
  *
  * Enemies with more HP than the standard carry a big shield (#117). A hit that
@@ -59,8 +59,6 @@ import type { NumberLabels } from './number-label.ts';
 
 /** Seconds the contact fight takes on screen. */
 export const CONTACT_TIME = 0.6;
-/** How long the "−N" of a contact stays above the army. */
-const LOSS_LABEL_TIME = 1.1;
 /** Groups further behind the army than this are not drawn. */
 const BEHIND_CULL = 6;
 /** Nor are groups further ahead than this: the fog hides them, at any camera zoom. */
@@ -276,7 +274,6 @@ export class EnemiesView {
     dt: number,
     states: readonly EnemyGroup[],
     armyDistance: number,
-    armyX: number,
     time: number,
     labelScale = 1,
   ): void {
@@ -312,13 +309,6 @@ export class EnemiesView {
       const shown = group.count + Math.round(this.impacts.pending(i)) + this.contactPending(i);
       const lost = this.shown[i]! - shown;
       this.shown[i] = shown;
-
-      // Once the fight has played out, the army's "−N" rises above its own number
-      // (not earlier: it would cover the shrinking enemy number).
-      const after = this.contactSince[i]! - CONTACT_TIME;
-      if (after >= 0 && after < LOSS_LABEL_TIME && this.contactLost[i]! > 0) {
-        this.labels.add(`−${this.contactLost[i]}`, armyX, (2.6 + after * 1.2) * ls, -armyDistance, 0.8 * ls);
-      }
 
       const front = this.front[i]!;
       if (front < armyDistance - BEHIND_CULL || front > armyDistance + AHEAD_CULL) continue;

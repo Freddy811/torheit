@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { bounceLoss, type Crate, type CrateContent, type CrateState } from '../logic/crates.ts';
+import { type Crate, type CrateContent, type CrateState } from '../logic/crates.ts';
 import { CRATE_BOOSTS, STARTING_WEAPON, isWeaponId, type BoostKind, type CarriedWeapon } from '../logic/weapons.ts';
 import { ImpactDelay } from './impact-delay.ts';
 import { colored, merge } from './instances.ts';
@@ -17,8 +17,7 @@ import { ICONS, createIconModel, type IconId } from './weapon-icons.ts';
  * What is shown follows the visible shots, not the logic: hits are reported
  * with the tracers' flight time (`hit`), the HP number counts down as they
  * land and the crate bursts with the last one (see `ImpactDelay`). Running
- * into a crate with HP left shows at once: the crate tips over and "−N"
- * rises for the soldiers lost.
+ * into a crate with HP left shows at once: the crate tips over.
  *
  * Draw calls: crate bodies, the models of each weapon and the tank, soldier icons and
  * splinters are one InstancedMesh each, the painted crates another (a mesh with nothing to show is hidden);
@@ -35,9 +34,8 @@ const SPLINTERS_BOUNCE = 6;
 const SPLINTER_LIFE = 0.75;
 const GRAVITY = 18;
 
-/** Seconds the bounce animation and the "−N" label last. */
+/** Seconds the bounce animation lasts. */
 const BOUNCE_TIME = 0.5;
-const LOSS_LABEL_TIME = 1.1;
 /** Seconds the icon flies up after a burst. */
 const PICKUP_TIME = 0.45;
 /** Labels of crates further behind the army than this are skipped. */
@@ -126,8 +124,6 @@ export class CratesView {
   private readonly since: Float32Array;
   /** Hit pulse, 1 right after a hit lands, decays to 0. */
   private readonly punch: Float32Array;
-  /** Soldiers lost when bouncing off, for the "−N" label. */
-  private readonly lost: Int32Array;
   /** HP number shown per crate (logic HP + damage still in flight). */
   private readonly shownHpValue: Float64Array;
 
@@ -156,7 +152,6 @@ export class CratesView {
     this.shown = new Uint8Array(n);
     this.since = new Float32Array(n);
     this.punch = new Float32Array(n);
-    this.lost = new Int32Array(n);
     this.shownHpValue = new Float64Array(n);
 
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
@@ -228,7 +223,6 @@ export class CratesView {
           this.impacts.drop(i);
           this.shown[i] = BOUNCED;
           this.since[i] = 0;
-          this.lost[i] = bounceLoss(state.hp);
           this.burstSplinters(crate, SPLINTERS_BOUNCE, 0.6);
         } else if (state.status === 'burst' && !this.impacts.inFlight(i)) {
           this.shown[i] = BURST;
@@ -272,11 +266,7 @@ export class CratesView {
         } else this.soldiers.setMatrixAt(soldiers++, this.dummy.matrix);
       }
 
-      // Numbers: HP above, "+N" or the symbol and name of the content on the front, "−N" rising after a bounce.
-      if (shown === BOUNCED && since < LOSS_LABEL_TIME && this.lost[i]! > 0) {
-        // The loss is the army's: it rises above the army's own number.
-        this.labels.add(`−${this.lost[i]}`, crate.x, (2.6 + since * 1.2) * ls, -armyDistance, 0.8 * ls);
-      }
+      // Numbers: HP above, "+N" or the symbol and name of the content on the front.
       if (crate.z < armyDistance - BEHIND_CULL) continue;
       if (shown === STANDING) {
         this.labels.add(String(this.shownHp(i)), crate.x, w + 0.8 + 0.45 * ls, z, (0.85 + 0.15 * this.punch[i]!) * ls);
@@ -304,7 +294,6 @@ export class CratesView {
     this.shown.fill(STANDING);
     this.since.fill(0);
     this.punch.fill(0);
-    this.lost.fill(0);
     this.crates.forEach((c, i) => (this.shownHpValue[i] = c.hp));
     this.splinterCount = 0;
     this.splinters.count = 0;

@@ -77,8 +77,6 @@ interface Passed {
   readonly side: GatePlace;
   /** The gate as it was applied. */
   readonly gate: Gate;
-  /** The stage a weapon gate gave. */
-  readonly stage: number | undefined;
   readonly time: number;
 }
 
@@ -97,7 +95,8 @@ interface ShownShooting {
 /**
  * Draws the gate pairs of a track as blue (good) or red (bad) transparent
  * panels in white frames, with the gate's value as a big number label.
- * A passed pair sinks into the bridge while the chosen gate's number pops up.
+ * A passed pair sinks into the bridge; the chosen gate's number is gone at once,
+ * since it pops up at the army (`ArmyTexts`).
  *
  * A weapon gate is violet and shows its weapon as a symbol above its name ("RAKETE"),
  * the army's own weapon with the stage it would get ("MG 2", #164).
@@ -182,7 +181,7 @@ export class GatesView {
   /** Feed the events of `updateGatePairs` so passed pairs react. */
   handle(events: readonly GateEvent[], time: number): void {
     for (const e of events) {
-      if (e.type === 'gate') this.passed.set(e.pairIndex, { side: e.side, gate: e.gate, stage: e.stage, time });
+      if (e.type === 'gate') this.passed.set(e.pairIndex, { side: e.side, gate: e.gate, time });
     }
   }
 
@@ -199,6 +198,18 @@ export class GatesView {
     const pass = this.passed.get(pairIndex);
     if (pass?.side === side) return pass.gate;
     return this.shownShooting(pairIndex, side)?.gate ?? gateOf(this.pairs[pairIndex]!, side);
+  }
+
+  /** Where the two posts of a gate stand across the track at `levelTime`. */
+  posts(pairIndex: number, side: GatePlace, levelTime: number): readonly [number, number] {
+    const row = this.pairs[pairIndex]!;
+    if (isGliding(row)) {
+      const x = glideX(row, levelTime);
+      return [x - row.width / 2, x + row.width / 2];
+    }
+    const half = this.trackWidth / 2;
+    const split = row.splitX ?? 0;
+    return side === 'left' ? [-half, split] : [split, half];
   }
 
   /**
@@ -225,7 +236,7 @@ export class GatesView {
       const h = GATE_HEIGHT * sy;
       const z = -pair.distance;
       if (isGliding(pair)) {
-        this.gliding(pair, i, glideX(pair, levelTime), panels++, k, sy);
+        this.gliding(pair, i, glideX(pair, levelTime), panels++, sy);
         return;
       }
       const split = pair.splitX ?? 0;
@@ -242,8 +253,8 @@ export class GatesView {
       }
       this.post(half, z, h, POST_SIZE, right);
 
-      this.gate(pair, i, 'left', -half, split, panels++, k, sy);
-      this.gate(pair, i, 'right', split, half, panels++, k, sy);
+      this.gate(pair, i, 'left', -half, split, panels++, sy);
+      this.gate(pair, i, 'right', split, half, panels++, sy);
     });
 
     for (const [mesh, n] of [
@@ -258,7 +269,7 @@ export class GatesView {
   }
 
   /** A gliding gate with its posts and rail; its centre is at `x` now. */
-  private gliding(row: GlidingGate, i: number, x: number, panel: number, k: number, sy: number): void {
+  private gliding(row: GlidingGate, i: number, x: number, panel: number, sy: number): void {
     const z = -row.distance;
     const x0 = x - row.width / 2;
     const x1 = x + row.width / 2;
@@ -266,11 +277,11 @@ export class GatesView {
     this.box(row.x, 0, z, row.width + 2 * row.amplitude, RAIL_HEIGHT * sy, RAIL_DEPTH, RAIL);
     this.post(x0, z, GATE_HEIGHT * sy, POST_SIZE, striped);
     this.post(x1, z, GATE_HEIGHT * sy, POST_SIZE, striped);
-    this.gate(row, i, 'through', x0, x1, panel, k, sy);
+    this.gate(row, i, 'through', x0, x1, panel, sy);
   }
 
   /** Panel, beam or bar, number and symbol of one gate between the posts at `x0` and `x1`. */
-  private gate(row: GateRow, i: number, side: GatePlace, x0: number, x1: number, panel: number, k: number, sy: number): void {
+  private gate(row: GateRow, i: number, side: GatePlace, x0: number, x1: number, panel: number, sy: number): void {
     const gate = this.shownGate(i, side);
     const shot = this.shownShooting(i, side);
     const z = -row.distance;
@@ -287,12 +298,14 @@ export class GatesView {
 
     const jump = 1 + (shot?.jump ?? 0) * HIT_JUMP;
     const chosen = this.passed.get(i)?.side === side;
-    if (gate.op === 'weapon') {
-      const stage = this.passed.get(i)?.stage;
-      if (chosen || !this.passed.has(i)) this.weaponLabel({ weapon: gate.weapon, stage: stage ?? stageBehindGate(this.carried, gate.weapon) }, chosen, cx, z, k, sy, w * LABEL_SHARE);
-    } else this.label(gate, chosen, cx, z, k, sy, jump, shot?.chars, w * LABEL_SHARE);
-    // Sinks with the gate, but makes way at once for the number that pops up.
+    // The texts sink with the gate, but make way at once for the one that pops up at the army.
     if (chosen) return;
+    if (gate.op === 'weapon') {
+      if (!this.passed.has(i)) this.weaponLabel({ weapon: gate.weapon, stage: stageBehindGate(this.carried, gate.weapon) }, cx, z, w * LABEL_SHARE);
+    } else if (sy > 0.35) {
+      const size = sy * jump;
+      this.labels.add(gateLabel(gate), cx, LABEL_Y * sy, z, LABEL_HEIGHT * size, shot?.chars, w * LABEL_SHARE * size, LABEL_FRONT);
+    }
     if (shot) {
       const symbol = side === 'through' ? GLIDE_CROSSHAIR : CROSSHAIR;
       this.labels.add(symbol, cx, h + CROSSHAIR_Y * sy, z, CROSSHAIR_SIZE * sy, 0, Infinity, LABEL_FRONT);
@@ -324,24 +337,10 @@ export class GatesView {
     return undefined;
   }
 
-  private label(gate: Gate, chosen: boolean, x: number, z: number, k: number, sy: number, jump: number, chars = 0, maxWidth: number): void {
-    if (chosen) {
-      // The chosen value pops up and grows while the gate sinks.
-      const size = (1 + k * 0.6) * jump;
-      this.labels.add(gateLabel(gate), x, LABEL_Y + k * 2.2, z, LABEL_HEIGHT * size, chars, maxWidth * size, LABEL_FRONT);
-    } else if (sy > 0.35) {
-      const size = sy * jump;
-      this.labels.add(gateLabel(gate), x, LABEL_Y * sy, z, LABEL_HEIGHT * size, chars, maxWidth * size, LABEL_FRONT);
-    }
-  }
-
-  /** Symbol and name of a weapon gate. Chosen, both rise while the gate sinks; they stay as wide as the gate, or they would run off the screen. */
-  private weaponLabel(offer: CarriedWeapon, chosen: boolean, x: number, z: number, k: number, sy: number, maxWidth: number): void {
-    if (!chosen && sy <= 0.35) return;
-    const size = chosen ? 1 : sy;
-    const rise = chosen ? k * 2.2 : 0;
-    this.labels.add(WEAPON_ICONS[offer.weapon], x, ICON_Y * size + rise, z, ICON_HEIGHT * size, 0, maxWidth * size, LABEL_FRONT);
-    this.labels.add(carriedLabel(offer), x, NAME_Y * size + rise, z, NAME_HEIGHT * size, 0, maxWidth * size, LABEL_FRONT);
+  /** Symbol and name of a weapon gate, both within its width. */
+  private weaponLabel(offer: CarriedWeapon, x: number, z: number, maxWidth: number): void {
+    this.labels.add(WEAPON_ICONS[offer.weapon], x, ICON_Y, z, ICON_HEIGHT, 0, maxWidth, LABEL_FRONT);
+    this.labels.add(carriedLabel(offer), x, NAME_Y, z, NAME_HEIGHT, 0, maxWidth, LABEL_FRONT);
   }
 
   private post(x: number, z: number, h: number, w: number, striped: boolean): void {

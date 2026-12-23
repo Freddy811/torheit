@@ -17,6 +17,7 @@ import { LEVELS } from '../logic/levels.ts';
 import { MOVING_LEVEL } from '../logic/moving-level.ts';
 import { trackLength, type Track } from '../logic/track.ts';
 import { ARMY_MAX_HALF_WIDTH, FORMATION_SPACING } from '../../../core/render/army-view.ts';
+import { WEAPON_ICONS } from '../../../core/render/weapon-icons.ts';
 import type { NumberLabels } from '../../../core/render/number-label.ts';
 import { CONTACT_TIME } from '../../../core/render/enemies-view.ts';
 import { LevelScene } from './level-scene.ts';
@@ -48,6 +49,7 @@ function setup(
     stepLevel(level, DT, 0);
     scene.handle(t);
     scene.update(DT, t);
+    scene.drawTexts(labels, 0, 0, 0, 0, 0);
   };
   return { level, run: level.run, scene, step };
 }
@@ -420,6 +422,7 @@ describe('LevelScene: the result waits for the screen', () => {
         stepLevel(level, DT, 0);
         scene.handle(0);
         scene.update(DT, 0);
+        scene.drawTexts(labels, 0, 0, 0, 0, 0);
       };
       return { level, scene, step };
     };
@@ -470,6 +473,57 @@ describe('LevelScene: the result waits for the screen', () => {
     });
     scene.dispose();
     expect(disposed).toBeGreaterThan(3);
+  });
+});
+
+describe('LevelScene: what a gate did (#41)', () => {
+  /** Runs through the left one of two gates; returns every text seen at the army and the most confetti. */
+  function pass(gate: Gate, armySize = 40, steer = -1.7) {
+    const other: Gate = { op: 'add', value: 7777 };
+    const track: Track = { width: 7, sections: [{ length: 60, gatePair: { distance: 20, left: gate, right: other } }], finale: { length: 20 } };
+    const level = createLevelRun(track, armySize, 'pistol', DEFAULT_BOSS, CONFIG);
+    const scene = new LevelScene(level, labels);
+    const texts = new Set<string>();
+    let confetti = 0;
+    for (let t = 0; level.army.distance < 40 && level.outcome === null; t += DT) {
+      stepLevel(level, DT, steer);
+      scene.handle(t);
+      scene.update(DT, t);
+      shownLabels.length = 0;
+      scene.drawTexts(labels, 0, 0, 0, 0, 0);
+      for (const text of shownLabels) texts.add(text);
+      confetti = Math.max(confetti, scene.confetti.mesh.count);
+    }
+    return { level, scene, texts: [...texts], confetti };
+  }
+
+  it.each([
+    [{ op: 'add', value: 20 }, '+20'],
+    [{ op: 'sub', value: 15 }, '−15'],
+    [{ op: 'div', value: 2 }, '÷2'],
+  ] as const)('%o pops up as %s, without confetti', (gate, text) => {
+    expect(pass(gate)).toMatchObject({ texts: [text], confetti: 0 });
+  });
+
+  it('× gates throw confetti, too', () => {
+    const { texts, confetti } = pass({ op: 'mul', value: 3 });
+    expect(texts).toEqual(['×3']);
+    expect(confetti).toBeGreaterThan(0);
+  });
+
+  it('a shooting gate shows what it had come to', () => {
+    const { level, texts } = pass({ op: 'shoot', value: -30, max: 500 });
+    expect(texts).toEqual([level.army.count > 40 ? `+${level.army.count - 40}` : `−${40 - level.army.count}`]);
+  });
+
+  it('a weapon gate has only its symbol and name', () => {
+    expect(pass({ op: 'weapon', weapon: 'rocket' })).toMatchObject({ texts: [WEAPON_ICONS.rocket, 'RAKETE'], confetti: 0 });
+  });
+
+  it('lets a lost level wait until the number has been read', () => {
+    const { level, scene } = pass({ op: 'sub', value: 50 });
+    expect(level.outcome).toBe('defeat');
+    expect(scene.settled()).toBe(false);
   });
 });
 

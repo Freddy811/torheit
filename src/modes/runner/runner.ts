@@ -31,6 +31,8 @@ import { StairsView } from './render/stairs-view.ts';
 
 /** The beaten boss is gone after 1/n of the way to the bonus stairs. */
 const BOSS_SHRINK = 5;
+/** Height of the army's number at camera zoom 1. */
+const NUMBER_Y = 1.7;
 /** With tanks, the army's number comes at least this far towards the camera, so they never hide it. */
 const NUMBER_FRONT = 3;
 /** Unless the army is tiny, its tanks are right behind the number: it comes down by this much between these half-lengths, at this rate (1/s). */
@@ -199,9 +201,11 @@ export class Runner {
     const drop = scene.tanks.count > 0 ? NUMBER_DROP * Math.min(1, Math.max(0, army.length - NUMBER_DROP_FROM) / (NUMBER_DROP_TO - NUMBER_DROP_FROM)) : 0;
     this.numberDrop += (drop - this.numberDrop) * (1 - Math.exp(-NUMBER_DROP_RATE * dt));
     // On the stairs the army takes up less room, so its number comes down to it.
-    const labelY = ground ? ground.heightAt(armyZ) + (1.7 - 0.6 * ground.fit) * camera.zoom : (1.7 - this.numberDrop) * camera.zoom;
+    const labelY = ground ? ground.heightAt(armyZ) + (NUMBER_Y - 0.6 * ground.fit) * camera.zoom : (NUMBER_Y - this.numberDrop) * camera.zoom;
     const front = scene.tanks.count > 0 ? Math.max(NUMBER_FRONT, army.length + 1) : 0;
     if (shownCount > 0) labels.add(String(shownCount), armyX + army.shiftX, labelY, armyZ, 0.9 * camera.zoom, 0, Infinity, front);
+    // A "−N" is down in the crowd: seen as if it stood before it.
+    scene.drawTexts(labels, armyX + army.shiftX, labelY, ground ? labelY : NUMBER_Y * camera.zoom, armyZ, Math.max(NUMBER_FRONT, army.length + 1));
     camera.update(dt, level.army.count, armyX, armyZ);
     labels.end(this.stage.camera);
   }

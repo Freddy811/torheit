@@ -4,6 +4,7 @@ import { BOOST_LABELS, WEAPON_ICONS } from '../../../core/render/weapon-icons.ts
 import { armyWidth } from '../../../core/logic/army.ts';
 import type { EdgeSqueeze } from '../../../core/logic/edge-squeeze.ts';
 import { GROUP_MAX_HALF_WIDTH, groupHalfLength, isWaiting } from '../../../core/logic/enemies.ts';
+import type { GatePassedEvent } from '../../../core/logic/gate-pairs.ts';
 import type { TrackRect } from '../../../core/logic/collision.ts';
 import { obstacleRect } from '../../../core/logic/obstacles.ts';
 import { trackCrates, trackEnemies, trackObstacles } from '../logic/track.ts';
@@ -17,18 +18,17 @@ import { CratesView } from '../../../core/render/crates-view.ts';
 import { CONTACT_TIME, EnemiesView } from '../../../core/render/enemies-view.ts';
 import { FallingView } from '../../../core/render/falling-view.ts';
 import { GatesView } from '../../../core/render/gates-view.ts';
+import { Confetti } from '../../../core/render/confetti.ts';
+import { gateLabel, isGoodGate } from '../../../core/logic/gates.ts';
+import { ArmyTexts } from '../../../core/render/army-texts.ts';
 import type { NumberLabels } from '../../../core/render/number-label.ts';
 import { ObstaclesView } from '../../../core/render/obstacles-view.ts';
 import { ShotsView, meetingDistance, shellBlast, shotFlightTime } from '../../../core/render/shots-view.ts';
 import { TanksView, type Muzzle } from '../../../core/render/tanks-view.ts';
 import { Track } from './track.ts';
 
-/** How long a "−N" (contact, crate bounce, obstacle) stays up; the result waits for it. */
-const LOSS_EFFECT_TIME = 1.1;
-/** The "−N" of an obstacle that keeps taking soldiers waits here (share of its time) until it is done. */
-const LOSS_EFFECT_HOLD = 0.2;
-/** How long an upgrade from a crate (#27) or the weapon's new stage (#164) stays up: two lines to read. */
-const BOOST_EFFECT_TIME = 1.6;
+/** The text of a × gate is bigger than the others by this factor. */
+const TIMES_SCALE = 1.25;
 /** An army this close (track units) to an obstacle runs in plain formation, see `nearObstacle`. */
 const OBSTACLE_NEAR = 4;
 /** Width over which shots at a shooting gate land. */
@@ -70,15 +70,12 @@ export class LevelScene {
   private hole: TrackRect | null = null;
   /** Of the tanks that fired in this frame. */
   private readonly muzzles: readonly Muzzle[] = Array.from({ length: MAX_TANKS }, () => ({ x: 0, y: 0, z: 0 }));
-  /** Seconds a "−N" from a contact, bounce, obstacle or boss strike is still on screen. */
-  private lossEffect = 0;
-  /** "−N" of the last boss strike or obstacle and how long it has been up. */
-  private lossText = '';
-  private lossSince = Infinity;
-  /** The upgrade the army just got, how much and of what (or the symbol of its weapon and the new stage), and how long that has been up. */
-  private boostText = '';
-  private boostName = '';
-  private boostSince = Infinity;
+  /** What gates, crates and losses did to the army, at its number; the result waits for the losses. */
+  private readonly texts = new ArmyTexts();
+  /** Shoots up at × gates (#41). */
+  readonly confetti = new Confetti();
+  /** The camera's zoom as of the last `update`. */
+  private zoom = 1;
   /** Crates whose boost or stage has been shown. */
   private readonly boostsShown = new Set<number>();
   /** The last obstacle that took soldiers, and how many. */
@@ -87,7 +84,7 @@ export class LevelScene {
 
   constructor(
     readonly level: LevelRun,
-    private readonly labels: NumberLabels,
+    labels: NumberLabels,
   ) {
     const track = level.track;
     this.carried = { weapon: level.armament.weapon, stage: level.armament.stage };
@@ -108,6 +105,7 @@ export class LevelScene {
       this.tanks.mesh,
       this.bossView.group,
       this.shots.group,
+      this.confetti.mesh,
     );
   }
 
@@ -116,7 +114,7 @@ export class LevelScene {
     const { level } = this;
     const army = level.army;
     this.gateView.handle(level.gateEvents, time);
-    for (const e of level.gateEvents) if (e.type === 'gate' && e.gate.op === 'weapon') this.showStage({ weapon: e.gate.weapon, stage: e.stage ?? 1 });
+    for (const e of level.gateEvents) if (e.type === 'gate') this.passGate(e);
     const { weapon } = this.carried;
     // Tracers fly to the middle of their target; rockets and shells explode at its front.
     const soldiers = this.shownCount();
@@ -181,9 +179,10 @@ export class LevelScene {
     }
     for (const c of level.contacts) {
       this.enemyView.contact(c.index, c.lost, c.gap);
-      if (c.lost > 0) this.lossEffect = CONTACT_PLUS_LABEL;
+      // After the fight itself: the number still counts down until then.
+      if (c.lost > 0) this.texts.loss(`−${c.lost}`, CONTACT_TIME);
     }
-    for (const b of level.bounces) if (b.lost > 0) this.lossEffect = LOSS_EFFECT_TIME;
+    for (const b of level.bounces) if (b.lost > 0) this.texts.loss(`−${b.lost}`);
     this.hole = null;
     for (const o of level.obstacleHits) {
       const { obstacle } = level.obstacles[o.index]!;
@@ -191,8 +190,10 @@ export class LevelScene {
       // One number per obstacle, counting up while it takes more and more.
       const more = o.index === this.lossIndex;
       this.lossIndex = o.index;
-      this.lossSum = more ? this.lossSum + o.lost : o.lost;
-      this.showLoss(this.lossSum, more ? Math.min(this.lossSince, LOSS_EFFECT_TIME * LOSS_EFFECT_HOLD) : 0);
+      const before = this.lossSum;
+      this.lossSum = more ? before + o.lost : o.lost;
+      if (more) this.texts.raiseLoss(`−${before}`, `−${this.lossSum}`);
+      else this.texts.loss(`−${this.lossSum}`);
     }
     // Boss strike: the boss slams, the soldiers fall when its shock wave arrives.
     for (const s of level.strikes) this.bossView.strike(s.killed, army.distance);
@@ -209,23 +210,18 @@ export class LevelScene {
     const crates = level.field.crates;
     this.gateView.update(dt, army.distance, time, level.shown.time);
     this.crateView.update(dt, crates, army.distance, time, labelScale);
-    this.enemyView.update(dt, enemies, army.distance, army.x, time, labelScale);
+    this.enemyView.update(dt, enemies, army.distance, time, labelScale);
     this.armyObstacles.time = level.shown.time;
     this.obstacleView.update(level.shown.time, army.distance, labelScale);
     const fight = level.fight;
     this.bossView.update(dt, army.distance, fight?.status === 'fighting' ? fight.nextStrikeIn + lag : Infinity, labelScale, this.enemiesGone());
-    this.lossEffect = Math.max(0, this.lossEffect - dt);
+    this.zoom = labelScale;
+    this.texts.update(dt);
+    this.confetti.update(dt);
 
-    // The strike's shock wave reached the army: its soldiers fall, a "−N" rises.
+    // The strike's shock wave reached the army: its soldiers fall, a "−N" pops up.
     const struck = this.bossView.takeArrival();
-    if (struck > 0) {
-      this.showLoss(struck, 0);
-    }
-    this.lossSince += dt;
-    if (this.lossSince < LOSS_EFFECT_TIME) {
-      const k = this.lossSince / LOSS_EFFECT_TIME;
-      this.labels.add(this.lossText, army.x, (2.6 + k * 1.2) * labelScale, -army.distance, 0.8 * labelScale);
-    }
+    if (struck > 0) this.texts.loss(`−${struck}`);
 
     // Crate content shows once the crate visibly bursts.
     let stagesInFlight = 0;
@@ -249,13 +245,6 @@ export class LevelScene {
     const { weapon, stage } = level.armament;
     if (weapon !== this.carried.weapon || stagesInFlight === 0) this.carried.stage = stage;
     this.carried.weapon = weapon;
-    if (this.boostSince < BOOST_EFFECT_TIME) {
-      // Higher than a "−N", so both can be read.
-      const y = 3.5 + (this.boostSince / BOOST_EFFECT_TIME) * 0.6;
-      this.labels.add(this.boostText, army.x, y * labelScale, -army.distance, 0.6 * labelScale);
-      this.labels.add(this.boostName, army.x, (y - 0.45) * labelScale, -army.distance, 0.34 * labelScale);
-    }
-    this.boostSince += dt;
     this.tanks.sync(level.army.tanks, hiddenTanks, this.shownCount() > 0, this.hole);
     this.shots.update(dt, this.carried.weapon, this.shownCount(), army.x, -army.distance, squeeze);
   }
@@ -263,23 +252,36 @@ export class LevelScene {
   /** An upgrade the army got rises above it. */
   private showBoost(boost: WeaponBoost): void {
     const kind = BOOST_KINDS.find((k) => boost[k] > 0) ?? 'fireRate';
-    this.boostText = `+${boost[kind]} %`;
-    this.boostName = BOOST_LABELS[kind];
-    this.boostSince = 0;
+    this.texts.title(`+${boost[kind]} %`, BOOST_LABELS[kind]);
   }
 
   /** The weapon the army has now, with its stage, rises above it (#164). */
   private showStage(weapon: CarriedWeapon): void {
-    this.boostText = WEAPON_ICONS[weapon.weapon];
-    this.boostName = carriedLabel(weapon);
-    this.boostSince = 0;
+    this.texts.title(WEAPON_ICONS[weapon.weapon], carriedLabel(weapon));
   }
 
-  /** A "−N" above the army, rising since `since` seconds. */
-  private showLoss(soldiers: number, since: number): void {
-    this.lossText = `−${soldiers}`;
-    this.lossSince = since;
-    this.lossEffect = LOSS_EFFECT_TIME - since;
+  /** The army went through a gate: what it did pops up, a × gate throws confetti (#41). */
+  private passGate({ gate, stage, pairIndex, side }: GatePassedEvent): void {
+    if (gate.op === 'weapon') {
+      this.showStage({ weapon: gate.weapon, stage: stage ?? 1 });
+      return;
+    }
+    if (!isGoodGate(gate)) {
+      this.texts.loss(gateLabel(gate));
+      return;
+    }
+    const times = gate.op === 'mul';
+    this.texts.gain(gateLabel(gate), times ? TIMES_SCALE : 1);
+    if (!times) return;
+    const { level } = this;
+    const [x0, x1] = this.gateView.posts(pairIndex, side, level.shown.time);
+    const z = -level.gatePairs[pairIndex]!.distance;
+    this.confetti.burst((x0 + x1) / 2, z, x1 - x0, level.fight ? 0 : level.config.speed, this.zoom);
+  }
+
+  /** Adds what `ArmyTexts` shows for an army number at height `y`, or `gainY` without room for tanks; `front` as for that number. Call after `update`. */
+  drawTexts(labels: NumberLabels, x: number, y: number, gainY: number, z: number, front: number): void {
+    this.texts.draw(labels, x, y, gainY, z, this.zoom, front);
   }
 
   /**
@@ -318,14 +320,14 @@ export class LevelScene {
 
   /**
    * True once the screen shows what the logic decided: no army loss, crate
-   * bonus or boss damage in flight and no "−N" still rising.
+   * bonus or boss damage in flight and no "−N" still up.
    */
   settled(): boolean {
     return (
       this.hiddenBonus === 0 &&
       this.enemyView.armyContactPending() === 0 &&
       this.bossView.armyStrikePending() === 0 &&
-      this.lossEffect === 0 &&
+      !this.texts.showsLoss &&
       (this.level.boss.hp > 0 || this.bossView.shownGone)
     );
   }
@@ -342,6 +344,3 @@ export class LevelScene {
     this.group.removeFromParent();
   }
 }
-
-/** A contact "−N" rises after the fight itself (CONTACT_TIME) for LOSS_EFFECT_TIME. */
-const CONTACT_PLUS_LABEL = CONTACT_TIME + LOSS_EFFECT_TIME;
