@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { OBSTACLE_DEFAULTS } from '../../../core/logic/obstacles.ts';
+import { TYPE_SPEED, groupHalfLength } from '../../../core/logic/enemies.ts';
 import { DEFAULT_BOSS } from './boss.ts';
 import { LevelDataError, loadLevel, validateLevel, type LevelData, type ObstacleData, type SectionData } from './level-format.ts';
+import { RUNNER_CONFIG } from './runner-config.ts';
 import { finaleStart, trackCrates, trackEnemies, trackGatePairs, trackLength, trackObstacles } from './track.ts';
 
 const section = (extra: Partial<SectionData> = {}): SectionData => ({
@@ -363,6 +365,53 @@ describe('gliding gates (#25)', () => {
     expect(problemsOf(level({ gate: add, phase: 0.08 }))).toEqual([]);
     expect(problemsOf(level({ gate: add, width: 1, phase: 0.25 }))).toEqual([
       'sections[0].gates must be in reach of the widest army, but as the army gets there its middle is at -3',
+    ]);
+  });
+});
+
+describe('enemy types and mixed groups (#45)', () => {
+  const level = (...enemies: object[]) => valid({ sections: [section(), section({ enemies: enemies as never }), section()] });
+
+  it('a type brings its speed, unless the data have one', () => {
+    const { track } = loadLevel(level({ at: 10, count: 5, type: 'runner' }, { at: 20, count: 5, type: 'archer' }, { at: 30, count: 5, type: 'runner', speed: 33 }));
+    expect(trackEnemies(track)).toEqual([
+      { z: 70, x: 0, count: 5, speed: TYPE_SPEED.runner, type: 'runner' },
+      { z: 80, x: 0, count: 5, speed: TYPE_SPEED.archer, type: 'archer' },
+      { z: 90, x: 0, count: 5, speed: 33, type: 'runner' },
+    ]);
+  });
+
+  it('puts the parts of a mixed group behind each other without a touch, and all set off at once', () => {
+    const mix = [{ count: 30, speed: 4, hp: 5 }, { count: 80, type: 'archer' }, { count: 200, type: 'runner' }];
+    const parts = trackEnemies(loadLevel(level({ at: 10, x: 1, wake: 50, mix })).track);
+    expect(parts.map(({ count, hp, type, x }) => ({ count, hp, type, x }))).toEqual([
+      { count: 30, hp: 5, type: undefined, x: 1 },
+      { count: 80, hp: undefined, type: 'archer', x: 1 },
+      { count: 200, hp: undefined, type: 'runner', x: 1 },
+    ]);
+    expect(parts[0]).toMatchObject({ z: 70, wake: 50 });
+    const half = (i: number) => groupHalfLength(parts[i]!.count, RUNNER_CONFIG.spacing);
+    for (const i of [1, 2]) expect(parts[i]!.z - half(i)).toBeGreaterThan(parts[i - 1]!.z + half(i - 1));
+    for (const p of parts) expect(p.z - p.wake!).toBeCloseTo(20);
+  });
+
+  it('names wrong values', () => {
+    expect(
+      problemsOf(
+        level(
+          { at: 1, count: 5 },
+          { at: 1, count: 5, type: 'knight', speed: 1 },
+          { at: 1, count: 5, mix: [{ count: 0, type: 'archer' }, { count: 2, at: 3, speed: 1 }] },
+          { at: 1, mix: [{ count: 1, type: 'archer' }] },
+        ),
+      ),
+    ).toEqual([
+      'sections[1].enemies[0].speed must be a number ≥ 0, got nothing',
+      'sections[1].enemies[1].type must be one of runner, archer, got "knight"',
+      'sections[1].enemies[2].count must be left out (every part of a mixed group has its own), got 5',
+      'sections[1].enemies[2].mix[0].count must be an integer ≥ 1, got 0',
+      'sections[1].enemies[2].mix[1].at must be left out (it belongs to the whole group), got 3',
+      'sections[1].enemies[3].mix must be a list of at least 2 parts, got [{"count":1,"type":"archer"}]',
     ]);
   });
 });

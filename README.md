@@ -12,7 +12,7 @@ Die aktuelle Version von `main` läuft auf GitHub Pages: <https://freddy811.gith
 
 Steuerung: Maus oder Finger ziehen, alternativ A/D oder Pfeiltasten. Tippen (oder Enter) startet ein Level und geht nach dem Ergebnis weiter; P oder Esc pausiert. Ins Hauptmenü geht es aus der Pause, vom Ergebnis und aus dem Shop. Den Ton schaltet der Lautsprecher oben rechts im Hauptmenü und in der Pause aus und an. Im Shop (nach jedem Level und im Hauptmenü) gibt es für Münzen dauerhafte Upgrades. Was ein Tor bewirkt hat, steht kurz an der Armee-Zahl: Gewinne hellblau darüber, Verluste rot darunter. ×-Tore werfen Konfetti. Jedes geschaffte Level gibt 1 bis 3 Sterne, je nachdem, wie viele Soldaten übrig sind. Unter „Level“ im Hauptmenü lassen sich geschaffte Level wiederholen, um Sterne nachzuholen; Münzen gibt es dabei nur für ein besseres Ergebnis als bisher. Level, Münzen, Upgrades und Sterne werden im Browser gespeichert und lassen sich im Hauptmenü zurücksetzen. Nach Level 30 beginnt das Spiel wieder bei Level 1.
 
-Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Start-Armee, `?mg` Start mit Maschinengewehr, `?weapon=rocket` Start mit dieser Waffe (`pistol`, `mp`, `machineGun`, `rocket`), `?level=2` direkt dieses Level (ein Sieg bringt Münzen, setzt den gespeicherten Level-Stand aber nie zurück), `?gates` Testlevel mit Schießtoren, `?obstacles` Testlevel mit Hindernissen, `?weapons` Testlevel mit allen Waffen, `?moving` Testlevel mit Wandertoren, `?tanks` Testlevel mit Panzern, `?boosts` Testlevel mit Upgrades aus Kisten, `?stumble` etwa alle zwei Sekunden stolpert ein Soldat (sonst nur alle 8–15 Sekunden), `?stress` Leistungsmessung.
+Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Start-Armee, `?mg` Start mit Maschinengewehr, `?weapon=rocket` Start mit dieser Waffe (`pistol`, `mp`, `machineGun`, `rocket`), `?level=2` direkt dieses Level (ein Sieg bringt Münzen, setzt den gespeicherten Level-Stand aber nie zurück), `?gates` Testlevel mit Schießtoren, `?obstacles` Testlevel mit Hindernissen, `?weapons` Testlevel mit allen Waffen, `?moving` Testlevel mit Wandertoren, `?tanks` Testlevel mit Panzern, `?boosts` Testlevel mit Upgrades aus Kisten, `?enemies` Testlevel mit Läufern und Bogenschützen, `?stumble` etwa alle zwei Sekunden stolpert ein Soldat (sonst nur alle 8–15 Sekunden), `?stress` Leistungsmessung.
 
 `?gates` spielt statt der echten Level ein kurzes Testlevel mit Schießtoren, etwa 25 Sekunden lang: <https://freddy811.github.io/torheit/?gates>. Wer erst kurz vor dem ersten Tor die Seite wechselt, verliert, weil dann kein Tor genug Treffer hat. Der Spielstand bleibt unberührt. Der Hinweis „Draufschießen!“, den es sonst nur beim allerersten Schießtor gibt, erscheint hier nach jedem Neuladen.
 
@@ -73,6 +73,17 @@ Debug-Schalter in der URL: `?debug` FPS- und Draw-Call-Anzeige, `?army=300` Star
 | 3 | Panzer, dann Reichweite | danach Schießtor oder +60 | Auch der Panzer schießt weiter. Das Schießtor zählt früher hoch |
 | 4 | Feuerrate links und Schaden rechts, dicht hintereinander, dahinter eine lange Horde | davor +50 | Zwei Upgrades kurz nacheinander |
 | 5 | Waffenstufe | davor ×2 oder +150 | Alle Upgrades bleiben, der Boss fällt schnell |
+
+`?enemies` spielt ein Testlevel mit den neuen Gegnertypen, etwa 40 Sekunden lang: <https://freddy811.github.io/torheit/?enemies>. Läufer sind orange, schmal und viel schneller als alle anderen. Bogenschützen sind violett, bleiben stehen und schießen schon, bevor die Armee sie erreicht. Jeder Weg gewinnt. Mit `?enemies&weapon=rocket` beginnt es mit dem Raketenwerfer. Der Spielstand bleibt unberührt.
+
+| Abschnitt | Armee | Tore | Was kommt | Worauf achten |
+| --- | --- | --- | --- | --- |
+| 1 | klein (25) | +10 oder +15 | Läufer | Sie sind da, bevor alle abgeschossen sind |
+| 2 | klein | +20 oder +25 | Bogenschützen | Zwei Salven Pfeile, jede kostet ein paar Soldaten (rote Zahl) |
+| 3 | klein | +20 oder +25 | gemischt: Schilde, dahinter Bogenschützen und Läufer | Die Schilde fangen die Schüsse ab, die Läufer überholen alle |
+| 4 | groß | +800 oder +700 | Läufer | Auch die große Armee verliert spürbar |
+| 5 | groß | Maschinengewehr oder ×2 | Bogenschützen | Jede Salve kostet etwa 4 % der Armee |
+| 6 | groß | +200 oder +300 | gemischt, die Läufer mit Schilden, dann der Boss | Alle drei Arten sind auseinanderzuhalten |
 
 `?stress` startet sofort eine Szene mit voller Last: 300 Soldaten mit Maschinengewehr, vier bis fünf Horden zu je 300 Figuren in Sicht, Dauerfeuer. Nach einer Minute steht unten links das Ergebnis: Bilder pro Sekunde im Schnitt und im langsamsten Prozent, längstes Bild, Rechenzeit pro Bild (JS), Draw Calls. Ist die Bildrate niedrig, die Rechenzeit aber klein, bremst die Grafik und nicht der Code. Der Spielstand bleibt unberührt.
 

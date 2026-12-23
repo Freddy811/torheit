@@ -45,7 +45,7 @@ export function resetLevelSounds(sounds: LevelSounds): void {
 /** What `level.hits`, `level.gateEvents` … of the last `stepLevel` sound like. `weapon` and `flightTime`: see `shotCues`. */
 export function levelCues(
   sounds: LevelSounds,
-  level: Pick<LevelRun, 'army' | 'field' | 'hits' | 'gateEvents' | 'contacts' | 'bounces' | 'obstacleHits' | 'strikes'>,
+  level: Pick<LevelRun, 'army' | 'field' | 'hits' | 'gateEvents' | 'contacts' | 'bounces' | 'obstacleHits' | 'arrowHits' | 'strikes'>,
   weapon: WeaponId,
   dt: number,
   flightTime: (shooter: Shooter, distance: number) => number,
@@ -65,7 +65,8 @@ export function levelCues(
 
   sounds.lossWait -= dt;
   const fell = (e: { readonly lost: number }): boolean => e.lost > 0;
-  if (sounds.lossWait <= 0 && (level.contacts.some(fell) || level.bounces.some(fell) || level.obstacleHits.some(fell))) {
+  const losses = [level.contacts, level.bounces, level.obstacleHits, level.arrowHits];
+  if (sounds.lossWait <= 0 && losses.some((events) => events.some(fell))) {
     sounds.lossWait = LOSS_PAUSE;
     cues.push({ sound: 'loss' });
   }

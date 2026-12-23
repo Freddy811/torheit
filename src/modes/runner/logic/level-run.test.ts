@@ -1,8 +1,9 @@
 import type { WeaponBoost, WeaponId } from '../../../core/logic/weapons.ts';
 import { describe, expect, it } from 'vitest';
 import type { Crate } from '../../../core/logic/crates.ts';
-import { groupHalfLength, type EnemyGroupInit } from '../../../core/logic/enemies.ts';
+import { ARCHER_RANGE, ARROW_FLIGHT, groupHalfLength, type EnemyGroupInit } from '../../../core/logic/enemies.ts';
 import { OBSTACLE_DEFAULTS, obstacleRect, type Obstacle } from '../../../core/logic/obstacles.ts';
+import { RUNNER_CONFIG } from './runner-config.ts';
 import { DEFAULT_BOSS, type BossConfig } from './boss.ts';
 import type { GatePair } from '../../../core/logic/gate-pairs.ts';
 import { addTank } from '../../../core/logic/tanks.ts';
@@ -549,5 +550,66 @@ describe('LevelRun: tanks (#29, #171)', () => {
       return level.army.distance > 16;
     });
     expect(by).toEqual(new Set([undefined, 'tank']));
+  });
+});
+
+describe('LevelRun: archers (#45)', () => {
+  /** Runs past a group of archers at the game's speed; all the arrows took, volley by volley. */
+  function pass(army: number, weapon: WeaponId = 'machineGun', boost?: WeaponBoost, enemies: EnemyGroupInit[] = [{ z: 55, count: Math.ceil(army / 10), speed: 0, type: 'archer' }]) {
+    const level = createLevelRun(makeTrack({ enemies }), army, weapon, { ...DEFAULT_BOSS, hp: 1e6 }, RUNNER_CONFIG, boost);
+    const took: number[] = [];
+    let firstShotAt = -1;
+    let shotStep = 0;
+    while (!level.enteredFinale && level.outcome === null) {
+      stepLevel(level, LOGIC_STEP, 0);
+      if (level.volleys.length > 0 && firstShotAt < 0) {
+        firstShotAt = enemies[0]!.z - level.army.distance;
+        shotStep = level.steps;
+      }
+      for (const { lost } of level.arrowHits) {
+        if (took.length === 0) expect((level.steps - shotStep) * LOGIC_STEP).toBeCloseTo(ARROW_FLIGHT, 2);
+        took.push(lost);
+      }
+    }
+    return { level, took, firstShotAt };
+  }
+
+  it('cost an army of any size with any weapon about the same share, after they have aimed', () => {
+    for (const army of [100, 1000, 5000]) {
+      for (const weapon of ['pistol', 'machineGun', 'rocket'] as const) {
+        const { level, took, firstShotAt } = pass(army, weapon);
+        expect(took, `${army} ${weapon}`).toHaveLength(2);
+        expect(1 - level.army.count / army).toBeCloseTo(0.08, 2);
+        expect(firstShotAt).toBeLessThan(ARCHER_RANGE - 5); // they aim first
+      }
+    }
+  });
+
+  it('get fewer volleys off at an army with more range', () => {
+    const range = (percent: number) => pass(1000, 'machineGun', { damage: 0, fireRate: 0, range: percent }).took.length;
+    expect([range(0), range(20), range(40)]).toEqual([2, 1, 0]);
+  });
+
+  it('shoot longer from behind shields', () => {
+    const wall = { z: 50, count: 100, speed: 0, hp: 100 };
+    const behind = { z: 55, count: 100, speed: 0, type: 'archer' } as const;
+    expect(pass(1000, 'machineGun', undefined, [wall, behind]).took.length).toBeGreaterThan(2);
+  });
+
+  it('never take the last soldier or a tank', () => {
+    const level = makeLevel(makeTrack({ enemies: [{ z: 55, count: 500, speed: 0, type: 'archer' }] }), 3);
+    addTank(level.army.tanks);
+    runUntil(level, () => level.contacts.length > 0);
+    expect(level.army.tanks).toHaveLength(1);
+    expect(level.contacts[0]!.lost).toBe(1); // arrows took the others, the fight the last one
+  });
+
+  it('leave the army alone in the boss fight', () => {
+    const level = makeLevel(makeTrack({ enemies: [{ z: 75, count: 50, speed: 0, type: 'archer' }] }), 100, 1e6, 'pistol', { strikeInterval: 100 });
+    runUntil(level, () => level.fight !== null);
+    for (let f = 0; f < 60; f++) stepLevel(level, DT, 0); // what was in the air lands
+    const { count } = level.army;
+    for (let f = 0; f < 300; f++) stepLevel(level, DT, 0);
+    expect(level.army.count).toBe(count);
   });
 });

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {
+  ARCHER_RELOAD,
+  ARROW_FLIGHT,
   GROUP_MAX_FIGURES,
   GROUP_MAX_HALF_WIDTH,
   STANDARD_ENEMY_HP,
@@ -8,6 +10,7 @@ import {
   isWaiting,
   type EnemyGroup,
   type EnemyGroupInit,
+  type EnemyType,
   shieldTier,
 } from '../logic/enemies.ts';
 import { FALL_POOL_SIZE } from '../logic/falling.ts';
@@ -20,6 +23,7 @@ import { ENEMY_RED, createFigureGeometry } from './figure.ts';
 import { ImpactDelay } from './impact-delay.ts';
 import { colored, merge, uploadFirst } from './instances.ts';
 import type { NumberLabels } from './number-label.ts';
+import { Projectiles } from './projectiles.ts';
 
 /**
  * Enemy groups (GDD "Mechaniken > Gegnerhorden", "Look & Feel"): red,
@@ -115,6 +119,31 @@ const CLANK_FADE = 5;
 const CLANK_PUSH = 0.22;
 const CLANK_LEAN = 0.45;
 
+/**
+ * What tells the types apart for now (#45): colour, width and height, and how
+ * far they lean forwards. Silhouettes of their own follow with #46.
+ */
+const TYPE_LOOKS: Readonly<Record<EnemyType, { readonly color: THREE.Color; readonly width: number; readonly height: number; readonly lean: number }>> = {
+  runner: { color: new THREE.Color('#ff9d1f'), width: 0.75, height: 0.95, lean: 0.3 },
+  archer: { color: new THREE.Color('#9a3df0'), width: 1, height: 1.15, lean: 0 },
+};
+const PLAIN_LOOK = { color: new THREE.Color(ENEMY_RED), width: 1, height: 1, lean: LEAN };
+/** Archers lean back while they aim, the further the closer the volley is. */
+const AIM_LEAN = 0.4;
+
+/** At most this many arrows are drawn per volley, and in all. */
+const MAX_VOLLEY = 40;
+const ARROW_POOL = 3 * MAX_VOLLEY;
+const ARROW_Y = 1.1;
+
+/** Dark and thick, so it can be followed against the pale bridge; the point at the origin, flying along +z. */
+function createArrows(): Projectiles {
+  const shaft = new THREE.BoxGeometry(0.11, 0.11, 1.5).translate(0, 0, -0.85);
+  const head = new THREE.ConeGeometry(0.18, 0.45, 4).rotateX(Math.PI / 2).translate(0, 0, -0.1);
+  const geometry = merge([colored(shaft, new THREE.Color('#2b1150')), colored(head, new THREE.Color('#9a3df0'))]);
+  return new Projectiles(geometry, new THREE.MeshBasicMaterial({ vertexColors: true }), ARROW_POOL);
+}
+
 /** A shield held in front of a figure (`createFigureGeometry`); the enemies are drawn turned around, so in front is −z. */
 function createShieldGeometry(): THREE.BufferGeometry {
   const rim = new THREE.BoxGeometry(0.46, 0.6, 0.05).translate(0, 0.45, -0.24);
@@ -143,6 +172,10 @@ export class EnemiesView {
   readonly mesh: THREE.InstancedMesh;
   /** The shields, a child of `mesh`; null if no group has any. */
   readonly shields: THREE.InstancedMesh | null;
+  /** The archers' arrows, drawn beside `mesh`; null if there are no archers. */
+  readonly arrows: Projectiles | null;
+  /** Some group is of a type: every figure has a colour of its own. */
+  private readonly typed: boolean;
 
   /** Kills dealt by the logic but not yet landed, per group index. */
   private readonly impacts = new ImpactDelay();
@@ -176,8 +209,10 @@ export class EnemiesView {
   private readonly random = createRandom(0x6c078965);
 
   private readonly dummy = new THREE.Object3D();
+  private readonly typeScale = new THREE.Vector3();
   private readonly offset = { x: 0, z: 0 };
   private readonly uploadRange = { start: 0, count: 0 };
+  private readonly figureColorRange = { start: 0, count: 0 };
   private readonly shieldRange = { start: 0, count: 0 };
   private readonly shieldColorRange = { start: 0, count: 0 };
   private readonly color = new THREE.Color();
@@ -218,6 +253,13 @@ export class EnemiesView {
     const capacity = sizes.reduce((sum, size) => sum + size, 0);
     const material = new THREE.MeshLambertMaterial({ color: ENEMY_RED, flatShading: true });
     this.mesh = new THREE.InstancedMesh(createFigureGeometry(), material, Math.max(1, capacity));
+    this.typed = groups.some((g) => g.type !== undefined);
+    if (this.typed) {
+      // Creates the instance colour buffer once, up front.
+      material.color.set('#ffffff');
+      for (let i = 0; i < capacity; i++) this.mesh.setColorAt(i, PLAIN_LOOK.color);
+    }
+    this.arrows = groups.some((g) => g.type === 'archer') ? createArrows() : null;
     this.mesh.frustumCulled = false;
     const shields = this.clank.reduce((sum, { length }) => sum + length, 0);
     this.shields = shields > 0 ? createShields(shields) : null;
@@ -233,6 +275,20 @@ export class EnemiesView {
   hit(index: number, killed: number, delay: number, shots = killed): void {
     this.impacts.report(index, killed, delay);
     if (this.clank[index]!.length > 0) this.clanks.report(index, shots, delay);
+  }
+
+  /**
+   * The archers of group `index` shot `arrows` arrows (`VolleyEvent`). They fly from their
+   * front row to where the army (at `armyX`, reaching `halfWidth` to each side) is when they land, `armyDistance` then.
+   */
+  volley(index: number, arrows: number, armyX: number, halfWidth: number, armyDistance: number): void {
+    const n = this.figures[index]!;
+    if (!this.arrows || n === 0) return;
+    for (let i = Math.min(arrows, MAX_VOLLEY); i > 0; i--) {
+      const k = pickFront(this.posZ[index]!, n, this.random);
+      const x = armyX + (2 * this.random() - 1) * halfWidth;
+      this.arrows.spawn(this.x[index]! + this.posX[index]![k]!, ARROW_Y, -(this.front[index]! + this.posZ[index]![k]!), x, -armyDistance, ARROW_FLIGHT);
+    }
   }
 
   /**
@@ -280,6 +336,7 @@ export class EnemiesView {
     const ls = labelScale;
     this.impacts.update(dt, this.onLand);
     this.clanks.update(dt, this.onClank);
+    this.arrows?.update(dt);
     const capacity = this.mesh.instanceMatrix.count;
 
     const glide = 1 - Math.exp(-CLOSE_RATE * Math.max(0, dt));
@@ -350,7 +407,9 @@ export class EnemiesView {
       // A charging horde bounces faster; a waiting one only shifts from foot to foot.
       const waiting = isWaiting(group, armyDistance);
       const stride = waiting ? 5 : 8 + group.speed * 0.5;
-      const hop = waiting ? 0.03 : 0.08;
+      const hop = waiting || group.type === 'archer' ? 0.03 : 0.08;
+      const kind = group.type ? TYPE_LOOKS[group.type] : PLAIN_LOOK;
+      const lean = kind.lean - AIM_LEAN * (1 - group.reload / ARCHER_RELOAD);
       for (let k = 0; k < n && figures < capacity; k++) {
         GROUP_FORMATION.offset(k, n, this.offset);
         const wayX = this.offset.x - posX[k]!;
@@ -363,8 +422,12 @@ export class EnemiesView {
         const phase = time * stride + k * 1.7 + i - pz * HURRY_STRIDE;
         const hit = hasShields ? (clank[k] = Math.max(0, clank[k]! - dt * CLANK_FADE)) : 0;
         this.dummy.position.set(gx + px, Math.abs(Math.sin(phase)) * (hop + HURRY_HOP * hurry), -(front + pz + CLANK_PUSH * hit));
-        this.dummy.rotation.set(LEAN + HURRY_LEAN * hurry - CLANK_LEAN * hit, Math.PI, Math.sin(phase) * 0.08);
+        this.dummy.rotation.set(lean + HURRY_LEAN * hurry - CLANK_LEAN * hit, Math.PI, Math.sin(phase) * 0.08);
         this.dummy.scale.setScalar(Math.max(1e-3, Math.min(1, (APPEAR_Z - pz) / GROW_WAY)));
+        if (this.typed) {
+          this.dummy.scale.multiply(this.typeScale.set(kind.width, kind.height, kind.width));
+          this.mesh.setColorAt(figures, kind.color);
+        }
         this.dummy.updateMatrix();
         this.mesh.setMatrixAt(figures++, this.dummy.matrix);
         if (!hasShields) continue;
@@ -399,12 +462,14 @@ export class EnemiesView {
     this.uploadRange.count = figures * 16;
     matrices.updateRanges[0] = this.uploadRange;
     matrices.needsUpdate = true;
+    if (this.typed) uploadFirst(this.mesh.instanceColor!, figures, this.figureColorRange);
   }
 
   /** Back to the start of a run: every group at its start, no effects. */
   reset(): void {
     this.impacts.clear();
     this.clanks.clear();
+    this.arrows?.clear();
     for (const clank of this.clank) clank.fill(0);
     this.groups.forEach((g, i) => {
       this.front[i] = g.z - groupHalfLength(g.count, FORMATION_SPACING);

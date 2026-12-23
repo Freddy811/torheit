@@ -140,7 +140,17 @@ Für Wandertore gilt (#25):
 - Unter Beschuss rücken die hinteren Gegner auf: Die Horde wird kürzer, aber ihre Front kommt weiter näher.
 - Horden stehen und laufen immer auf der Brücke. Schnelle Horden warten dort, bis die Armee nah genug ist, die letzte direkt vor dem Boss, und stürmen dann los (#110).
 - Eine Horde ist höchstens so breit wie die Brücke und wird mit höchstens 300 Figuren gezeichnet. Getroffene Gegner fallen sichtbar um, meist vorne. Größere Horden bleiben zuerst dicht, weil neue Gegner sichtbar von hinten nachlaufen; ab der Hälfte ihrer Zahl werden sie kürzer (#122).
-- Gegner können eigene Typen haben: schnelle Läufer, gepanzerte Schilde (siehe oben), Bogenschützen aus der Distanz.
+- Gegner können eigene Typen haben: schnelle Läufer, gepanzerte Schilde (siehe oben), Bogenschützen aus der Distanz. Läufer und Bogenschützen gibt es bisher nur im Testlevel `?enemies` (#45), in echte Level kommen sie mit #46.
+
+Für Läufer und Bogenschützen gilt (#45):
+
+- **Läufer:** Sie rennen 40 Einheiten/s, stürmende Horden nur 22–28. Sie stehen also viel kürzer unter Beschuss, und mehr von ihnen kommen durch. Im Nahkampf zählen sie 1:1.
+- **Bogenschützen:** Sie stehen still und schießen ab 45 Einheiten Abstand alle 0,7 Sekunden eine Salve, die 0,6 Sekunden fliegt. Vor der ersten Salve zielen sie ebenso lange.
+- **Verlust:** Jeder Pfeil tötet einen Soldaten, eine Salve aber höchstens 4 % der Armee und nie den letzten Soldaten. Bis die Armee mit Reichweite 30 zurückschießt, sind es meist zwei Salven, zusammen etwa so viel wie ein Nahkampf.
+- **Gegenmittel:** Wer schneller tötet, bekommt weniger Pfeile ab, denn nur lebende Schützen schießen. Eine Reichweite-Kiste spart eine der beiden Salven, zwei Kisten sparen beide.
+- **Reichweite:** Würde die Armee zuerst schießen, fielen die Schützen mit Maschinengewehr und Raketenwerfer, bevor ein Pfeil fliegt.
+- **Panzer und Boss:** Pfeile treffen keine Panzer. Im Bosskampf schießen Bogenschützen nicht.
+- **Gemischte Gruppen:** Mehrere Arten stehen dicht hintereinander, jede mit eigener Zahl, und laufen gemeinsam los. Hinter Schilden schießen Bogenschützen länger.
 
 ### Hindernisse
 
