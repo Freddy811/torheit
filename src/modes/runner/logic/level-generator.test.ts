@@ -58,7 +58,7 @@ describe('generateLevel', () => {
 
   it('places the obstacles of the level, the hammer so that it strikes as the army is below it (#135)', () => {
     // If the generator changes: `npm run levels -- 12 12 --seed 12 --dry`.
-    const obstacles = trackObstacles(loadLevel(attemptLevel(12, 12, 57)!.data).track);
+    const obstacles = trackObstacles(loadLevel(attemptLevel(12, 12, 211)!.data).track);
     expect(obstacles.map((o) => o.kind)).toEqual(['hammer', 'hammer']);
     for (const o of obstacles) {
       expect(hammerLift(o, o.z / RUN_SPEED + 0.01)).toBe(0);

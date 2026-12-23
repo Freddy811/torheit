@@ -329,22 +329,26 @@ export interface Arms {
 /** Levels from 31 on repeat the mix of 25 to 30. */
 const mixed = (number: number): number => (number <= 30 ? number : 25 + ((number - 25) % 6));
 
-/** For each level, gate by gate: whether the weapon is the right choice. The first gate has the machine gun, all others the rocket launcher. */
+/**
+ * For each level, gate by gate: whether the weapon is the right choice. The first gate has the machine gun, all others
+ * from level 15 on the rocket launcher. At the first gate, too, it is not always the weapon: otherwise players would
+ * only learn to take it blindly (#171).
+ */
 const TAKES: Readonly<Record<number, readonly boolean[]>> = {
   7: [true],
-  8: [true, false],
+  8: [false, true],
   9: [true],
-  10: [true, false],
+  10: [false, true],
   11: [true],
-  12: [true, false],
+  12: [false, true],
   13: [true],
-  14: [true, false],
+  14: [false, true],
   15: [true, true],
-  16: [true, false],
+  16: [false, true],
   17: [true, true],
-  18: [true, false],
+  18: [false, true],
   19: [true, true],
-  20: [true, false],
+  20: [false, true],
   21: [true, true],
   22: [true, true],
   23: [true, true],
@@ -360,11 +364,14 @@ const TAKES: Readonly<Record<number, readonly boolean[]>> = {
 /**
  * The weapon gates of level `number`: from 7 on one with the machine gun, from
  * 11 on a weapon crate as well, from 15 on a second gate with the rocket
- * launcher. Levels 24, 26, 28 and 30 have that one twice, to stack it.
+ * launcher. Levels 24 and 30 have that one twice.
  */
 export function armsFor(number: number): Arms {
   const takes = TAKES[mixed(number)]!;
-  const places = takes.length < 3 ? [[1, 2], [3, 5]] : [[1, 2], [2, 4], [5, 6]]; // prettier-ignore
+  // If the soldiers are right first, the weapon follows at the next gate: nobody should run far with the pistol.
+  const early = number < 15 ? 1 : 2;
+  const pair = [[early, early], [early + 1, early + 1]]; // prettier-ignore
+  const places = !takes[0] ? pair : takes.length < 3 ? [[1, 2], [3, 5]] : [[1, 2], [2, 4], [5, 6]]; // prettier-ignore
   return {
     gates: takes.map((take, i) => ({ from: places[i]![0]!, to: places[i]![1]!, weapon: i === 0 || number < 15 ? 'machineGun' : 'rocket', take })),
     crates: number >= 11 ? 1 : 0,

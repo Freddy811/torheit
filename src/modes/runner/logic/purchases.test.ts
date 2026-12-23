@@ -46,6 +46,14 @@ describe.each(Object.entries(PLAYERS))('the generated levels %s (#171)', (_, upg
     expect(soldiers).toBeGreaterThanOrEqual(8);
   });
 
+  it('do not make the weapon the better choice at every first weapon gate', () => {
+    const soldiersFirst = played.filter(({ level, check }) => {
+      const [weapon, more] = bestOfBoth(level, check, trackGatePairs(level.track).findIndex((p) => !isGliding(p) && [p.left.op, p.right.op].includes('weapon')));
+      return weapon < 0.95 * more;
+    });
+    expect(soldiersFirst.length).toBeGreaterThanOrEqual(6);
+  });
+
   it('are clearly harder without the tank', () => {
     const tanks = played.filter(({ level }) => level.track.sections.some((s) => s.crates?.some((c) => c.content.kind === 'tank')));
     expect(tanks.length).toBeGreaterThanOrEqual(7);

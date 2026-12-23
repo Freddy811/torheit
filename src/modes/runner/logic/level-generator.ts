@@ -295,12 +295,9 @@ function isFair({ minWins, maxWins }: Difficulty, route: readonly GateWay[], { w
   return best !== null && wins >= minWins && wins <= maxWins && best.sides.every((side, i) => side === route[i]);
 }
 
-/** The other choice at each weapon gate leaves clearly fewer soldiers on the rest of the planned route, or loses. */
+/** The other choice at each weapon gate leaves clearly fewer soldiers, whatever the player does at the other gates, or loses. */
 function isClear({ route, arms }: Draft, { routes, best }: LevelCheck): boolean {
-  return arms.every(({ at }) => {
-    const other = routes.find(({ sides }) => sides.every((side, i) => (side === route[i]) === (i !== at)))!;
-    return other.outcome !== 'victory' || other.army < CLEARLY_LESS * best!.army;
-  });
+  return arms.every(({ at }) => routes.every((r) => r.sides[at] === route[at] || r.outcome !== 'victory' || r.army < CLEARLY_LESS * best!.army));
 }
 
 /** True if a horde waits on an obstacle where the player can see it: soldiers standing over an abyss look wrong. */
@@ -567,7 +564,8 @@ function drawArms(
     if (i < 0) return null;
     gates.set(i, gate);
   }
-  const first = Math.min(...gates.keys());
+  /** The first one where the planned route takes the weapon: a crate has nothing to improve before. */
+  const first = Math.min(...[...gates].flatMap(([i, { take }]) => (take ? [i] : [])));
   for (let n = 0; n < arms.crates; n++) if (assign(targetRoles, 'middle', 'weapon', first, random) < 0) return null;
   return { gates, first };
 }
