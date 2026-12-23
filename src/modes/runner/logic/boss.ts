@@ -57,6 +57,14 @@ export const DEFAULT_BOSS: BossConfig = {
 };
 
 /**
+ * A boss lasts at least this many seconds, however strong the army is, so that
+ * he gets to strike (#175): he loses his HP no faster than evenly over this
+ * time. Damage beyond that counts later instead of being lost, so a fight that
+ * takes longer anyway ends as it would without this rule.
+ */
+export const BOSS_LASTS = 3;
+
+/**
  * Runtime state of a boss. It is an `HpTarget`, so it also fits
  * `Battlefield.boss` (weapons.ts) if it should be shot at during the approach.
  */
@@ -150,6 +158,8 @@ export interface Finale {
   status: FinaleStatus;
   /** Seconds since the fight started. */
   elapsed: number;
+  /** Damage done so far, also what the boss has not lost HP for yet (`BOSS_LASTS`). */
+  dealt: number;
   /** Seconds until the boss strikes next. */
   nextStrikeIn: number;
   /** The victory or defeat event once the fight is over, else null. */
@@ -171,6 +181,7 @@ export function createFinale(army: Army, armament: Armament, boss: Boss): Finale
     startCount: army.count,
     status: 'fighting',
     elapsed: 0,
+    dealt: boss.maxHp - boss.hp,
     nextStrikeIn: boss.config.strikeInterval,
     result: null,
   };
@@ -193,7 +204,8 @@ export function startFinale(run: TrackRun, armament: Armament, config: BossConfi
  * The army shoots the boss with soldiers × fire rate shots per second, each
  * dealing the weapon's damage (shots carry over between steps like in
  * `stepShooting`, so the GDD formula holds exactly over time; the boss is
- * always in reach), and its tanks shoot along. The boss strikes every `strikeInterval` seconds. A long
+ * always in reach), and its tanks shoot along. The boss lasts at least
+ * `BOSS_LASTS` seconds and strikes every `strikeInterval` seconds. A long
  * step is split at each strike, so the result does not depend on the frame
  * rate beyond whole shots.
  *
@@ -218,11 +230,11 @@ export function stepFinale(finale: Finale, dt: number): FinaleEvent[] {
     if (left <= 0) return events;
 
     const segment = Math.min(left, finale.nextStrikeIn);
+    left -= segment;
+    finale.elapsed += segment;
     const hit = fire(finale, segment);
     if (hit) events.push(hit);
     fireTanks(finale, segment, events);
-    left -= segment;
-    finale.elapsed += segment;
     finale.nextStrikeIn -= segment;
 
     if (finale.boss.hp > 0 && finale.nextStrikeIn <= 1e-9) {
@@ -256,7 +268,7 @@ function checkEnd(finale: Finale): FinaleResult | null {
 
 /** The soldiers' shots during `seconds`; shots beyond what kills the boss are lost. */
 function fire(finale: Finale, seconds: number): FinaleHitEvent | null {
-  const { army, armament, boss } = finale;
+  const { army, armament } = finale;
   const weapon = boostedWeapon(armament);
   if (army.count <= 0 || seconds <= 0) return null;
 
@@ -266,28 +278,34 @@ function fire(finale: Finale, seconds: number): FinaleHitEvent | null {
   armament.shotCarry = Math.max(0, armament.shotCarry - shots);
   if (shots === 0) return null;
 
-  return hitBoss(boss, shots, weapon.damage);
+  return hitBoss(finale, shots, weapon.damage);
 }
 
 /** The tanks' shots during `seconds`. */
-function fireTanks({ army, armament, boss }: Finale, seconds: number, events: FinaleEvent[]): void {
+function fireTanks(finale: Finale, seconds: number, events: FinaleEvent[]): void {
+  const { army, armament, boss } = finale;
   if (seconds <= 0 || army.tanks.length === 0) return;
   const weapon = boostedWeapon(armament);
   for (const tank of army.tanks) {
     const shots = stepTank(tank, army.count, weapon, seconds, boss.hp > 0);
-    if (shots > 0) events.push(hitBoss(boss, shots, weapon.damage, 'tank'));
+    if (shots > 0) events.push(hitBoss(finale, shots, weapon.damage, 'tank'));
   }
 }
 
-function hitBoss(boss: Boss, shots: number, damage: number, by?: HitEvent['by']): FinaleHitEvent {
-  const used = Math.min(shots, hitsToDestroy(boss.hp, damage));
-  boss.hp = hpLeft(boss.hp, used * damage);
+function hitBoss(finale: Finale, shots: number, damage: number, by?: HitEvent['by']): FinaleHitEvent {
+  const { boss } = finale;
+  const before = boss.hp;
+  finale.dealt += shots * damage;
+  // What he still has at this moment, however hard he was hit.
+  const kept = Math.ceil(boss.maxHp * Math.max(0, 1 - finale.elapsed / BOSS_LASTS) - 1e-9);
+  boss.hp = Math.min(before, Math.max(kept, hpLeft(boss.maxHp, finale.dealt)));
+  const used = boss.hp === 0 ? Math.min(shots, hitsToDestroy(before, damage)) : shots;
   const hit: HitEvent = {
     target: { kind: 'boss' },
     z: boss.z,
     x: boss.x,
     shots: used,
-    damage: used * damage,
+    damage: before - boss.hp,
     killed: 0,
     destroyed: boss.hp === 0,
     ...(by ? { by } : {}),
