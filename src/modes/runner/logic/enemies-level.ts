@@ -5,8 +5,8 @@
  * and runners from the rear, who overtake both), first for a small army, then for a big one.
  *
  * 1. Small army: runners.
- * 2. Small army: archers. They shoot before the army can.
- * 3. Small army: the mixed group. The archers shoot as long as the shields hold.
+ * 2. Small army: archers. They aim before the army can shoot, and one volley comes the moment it can.
+ * 3. Small army: the mixed group. The shields hold long enough for a second volley.
  * 4. The gates make the army big (+800 or +700). Runners again.
  * 5. Big army: machine gun or ×2, then archers.
  * 6. Big army: the mixed group, its runners with shields, or none would get
@@ -35,7 +35,7 @@ export const ENEMIES_LEVEL = loadLevel({
     {
       length: 65,
       gates: { at: 15, left: { op: 'add', value: 20 }, right: { op: 'add', value: 25 } },
-      enemies: [{ at: 60, wake: 45, mix: [{ count: 6, speed: 4, hp: 5 }, { count: 12, type: 'archer' }, { count: 40, type: 'runner' }] }],
+      enemies: [{ at: 60, wake: 45, mix: [{ count: 6, speed: 4, hp: 20 }, { count: 12, type: 'archer' }, { count: 40, type: 'runner' }] }],
     },
     {
       length: 65,

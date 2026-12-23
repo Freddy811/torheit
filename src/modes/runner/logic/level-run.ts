@@ -22,7 +22,6 @@ import { formationFor } from '../../../core/logic/formation.ts';
 import { armyDepth, armyWidth, createArmy, type Army } from '../../../core/logic/army.ts';
 import { contactCrate, createCrateState, touchesCrate } from '../../../core/logic/crates.ts';
 import {
-  ARCHER_RANGE,
   closeRanks,
   createEnemyGroup,
   groupHalfLength,
@@ -263,7 +262,7 @@ export function createLevelRun(
  * for the next frame. So a frame may have no step at all, and the same inputs
  * give the same result at any frame rate. dt = 0 (pause) changes nothing.
  *
- * Order in each step: run forward, gates, enemy groups walk, shots, arrows, contact
+ * Order in each step: run forward, gates, enemy groups walk, arrows, shots, contact
  * fights, crate bounces, obstacles. From the finale zone on the army stands and fights
  * the boss instead (shots and strikes from `stepFinale`). Sets `outcome` once
  * the army is at 0 (defeat) or the boss is down (victory).
@@ -356,6 +355,20 @@ function stepOnce(level: LevelRun, dt: number, steerX: number): void {
     }
   }
 
+  // Archers: whoever is still alive shoots, before the army does, so that none falls ahead of the first volley (#182).
+  // No army is lost to arrows alone, and there are none in the finale.
+  for (let i = 0; i < enemies.length; i++) {
+    const g = enemies[i]!;
+    if (g.type !== 'archer') continue;
+    const target = !level.fight && !level.fought[i] && army.count > 0;
+    const { shot, landed } = stepArchers(g, target ? g.z - army.distance : Infinity, dt);
+    if (shot > 0) level.volleys.push({ index: i, arrows: shot });
+    if (landed === 0 || army.count === 0) continue;
+    const lost = volleyLosses(landed, army.count);
+    army.count -= lost;
+    level.arrowHits.push({ index: i, lost });
+  }
+
   if (level.fight) {
     for (const e of stepFinale(level.fight, dt)) {
       if (e.type === 'hit') addHit(level.hits, e.hit);
@@ -368,19 +381,6 @@ function stepOnce(level: LevelRun, dt: number, steerX: number): void {
       addHit(level.hits, hit);
       if (hit.target.kind === 'enemy') closeRanks(enemies[hit.target.index]!, hit.killed, config.spacing);
     }
-  }
-
-  // Archers: whoever is still alive shoots. No army is lost to arrows alone, and there are none in the finale.
-  for (let i = 0; i < enemies.length; i++) {
-    const g = enemies[i]!;
-    if (g.type !== 'archer') continue;
-    const aiming = !level.fight && !level.fought[i] && army.count > 0 && g.z - army.distance <= ARCHER_RANGE;
-    const { shot, landed } = stepArchers(g, aiming, dt);
-    if (shot > 0) level.volleys.push({ index: i, arrows: shot });
-    if (landed === 0 || army.count === 0) continue;
-    const lost = volleyLosses(landed, army.count);
-    army.count -= lost;
-    level.arrowHits.push({ index: i, lost });
   }
 
   // Contact: once the front rows touch, both sides fall 1:1. Both formations

@@ -72,7 +72,7 @@ describe('generateLevel', () => {
 
   describe('far beyond the levels of today (#51)', () => {
     // The first attempt that passes with this seed. If the generator changes: `npm run levels -- 40 40 --dry`.
-    const far = attemptLevel(40, 40, 7301)!;
+    const far = attemptLevel(40, 40, 2940)!;
 
     it('makes a valid level with everything that level 40 has (#146)', () => {
       expect(far).not.toBeNull();

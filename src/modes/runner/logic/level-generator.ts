@@ -143,20 +143,21 @@ const RIGHT_GATE = 0.7;
 /** That player wins this often without upgrades … */
 const LEAST_CHANCE = 0.175;
 /**
- * … but from level 21 on in no more ways and no more often than before runners and archers came (#46): they are there
- * for variety, not to make a level easier. The ways that win and that player's chance, as measured then.
+ * … but from level 21 on in no more ways and no more often than before archers held their fire until the army is in
+ * range (#182): that is not meant to make a level easier. The ways that win and that player's chance, as
+ * measured then; for the runners and archers themselves the same was done with the levels before them (#46).
  */
 const EASIEST: Readonly<Record<number, readonly [wins: number, chance: number]>> = {
-  21: [10, 0.262],
+  21: [8, 0.241],
   22: [6, 0.219],
   23: [5, 0.204],
   24: [5, 0.184],
   25: [6, 0.19],
   26: [4, 0.241],
-  27: [5, 0.204],
+  27: [5, 0.184],
   28: [4, 0.241],
-  29: [8, 0.241],
-  30: [8, 0.241],
+  29: [4, 0.189],
+  30: [6, 0.19],
 };
 /** … and this often with these upgrades from the shop: easier, but no walkover (#171). */
 const PLAYERS_WITH_UPGRADES: readonly { readonly upgrades: UpgradeSteps; readonly least: number; readonly most: number }[] = [
@@ -168,11 +169,13 @@ const TANKLESS = 0.75;
 /** The fight against the boss takes them at least this long. */
 const LEAST_BOSS_SECONDS = 2;
 /**
- * Archers for an army (#46): this share of it, so that enough are left for a full second volley whatever it carries …
+ * Archers for an army (#46): this share of it, more than enough for a full volley whatever it carries …
  */
 const ARCHERS = 0.1;
-/** … or fewer, until all their arrows together cost it no more than this: two full volleys (`VOLLEY_SHARE`) … */
-const ARROW_LOSS = 0.085;
+/** Fewer than this look lost on the bridge: such an attempt is thrown away (#182). */
+const LEAST_ARCHERS = 3;
+/** … or fewer, until all their arrows together cost it no more than this: one full volley (`VOLLEY_SHARE`) … */
+const ARROW_LOSS = 0.045;
 /** … and three in a mixed group, where the others take fire off them: for less, only a handful of them could stand there. */
 const MIX_ARROW_LOSS = 0.125;
 /** Shields and runners of a mixed group each cost this share of what a whole charge does: the arrows come on top. */
@@ -815,7 +818,7 @@ function fillStretch(
   const most = Math.ceil(shooters * Math.max(3, gun.fireRate * blastEnemies(gun)) * seconds) + 10;
   const mostHp = Math.ceil(shooters * Math.max(3, gun.fireRate * gun.damage) * seconds) + 10;
 
-  const archers = Math.max(2, Math.round(start.count * ARCHERS));
+  const archers = Math.round(start.count * ARCHERS);
 
   for (const part of parts) {
     side = -side;
@@ -833,7 +836,7 @@ function fillStretch(
     } else if (part.kind === 'archers') {
       const group = (count: number): GroupPlan => ({ meet: part.meet + OFF_GRID, count, speed: TYPE_SPEED.archer, x: 0.8 * side, type: 'archer' });
       const count = largest(archers, (n) => bearable(group(n), ARROW_LOSS));
-      if (count === 0) return null;
+      if (count < LEAST_ARCHERS) return null;
       groups.push(group(count));
     } else if (part.kind === 'mix') {
       const counts = new Map<MixPart, number>();
@@ -849,7 +852,7 @@ function fillStretch(
           const behind = part.of.slice(part.of.indexOf(kind)).filter((k) => counts.has(k)).length;
           return group !== null && bearable(group, kind === 'archers' ? MIX_ARROW_LOSS : MIX_SHARE * rules.fightLoss, behind);
         });
-        if (count === 0) return null;
+        if (count < (kind === 'archers' ? LEAST_ARCHERS : 1)) return null;
         counts.set(kind, count);
       }
       const group = plan();

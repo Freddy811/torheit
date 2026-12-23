@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ARCHER_AIM_RANGE,
+  ARCHER_RANGE,
   ARCHER_RELOAD,
   ARROW_FLIGHT,
   SHIELD_ENEMY_HP,
@@ -18,6 +20,7 @@ import {
   volleyLosses,
   type EncounterConfig,
 } from './enemies.ts';
+import { WEAPONS } from './weapons.ts';
 
 describe('isWaiting', () => {
   it('holds a group with `wake` until the army is that close, others never', () => {
@@ -222,12 +225,12 @@ describe('archers (#45)', () => {
   const STEP = 1 / 240;
   const archers = (count: number) => createEnemyGroup({ count, z: 40, speed: 0, type: 'archer' });
 
-  it('shoot at fixed intervals, first aiming, and their arrows need a moment', () => {
+  it('shoot at fixed intervals at an army in range, first aiming, and their arrows need a moment', () => {
     const g = archers(10);
     const shot: number[] = [];
     const landed: number[] = [];
     for (let i = 1; i <= 2.5 / STEP; i++) {
-      const r = stepArchers(g, true, STEP);
+      const r = stepArchers(g, ARCHER_RANGE, STEP);
       if (r.shot > 0) shot.push(i * STEP);
       if (r.landed > 0) landed.push(i * STEP);
     }
@@ -238,20 +241,39 @@ describe('archers (#45)', () => {
 
   it('shoot one arrow each as long as they live; arrows in the air land without them', () => {
     const g = archers(10);
-    expect(stepArchers(g, true, ARCHER_RELOAD)).toEqual({ shot: 10, landed: 0 });
+    expect(stepArchers(g, 20, ARCHER_RELOAD)).toEqual({ shot: 10, landed: 0 });
     applyHits(g, 6);
-    expect(stepArchers(g, true, ARCHER_RELOAD)).toEqual({ shot: 4, landed: 10 });
+    expect(stepArchers(g, 20, ARCHER_RELOAD)).toEqual({ shot: 4, landed: 10 });
     applyHits(g, 4);
-    expect(stepArchers(g, true, ARCHER_RELOAD)).toEqual({ shot: 0, landed: 4 });
-    expect(stepArchers(g, true, ARCHER_RELOAD)).toEqual({ shot: 0, landed: 0 });
+    expect(stepArchers(g, 20, ARCHER_RELOAD)).toEqual({ shot: 0, landed: 4 });
+    expect(stepArchers(g, 20, ARCHER_RELOAD)).toEqual({ shot: 0, landed: 0 });
   });
 
-  it('do not shoot at an army out of range, and nobody else shoots', () => {
+  it('reach as far as every weapon does without upgrades (#182)', () => {
+    for (const { range } of Object.values(WEAPONS)) expect(ARCHER_RANGE).toBe(range);
+  });
+
+  it('aim before the army is in range, hold and shoot the moment it is (#182)', () => {
     const g = archers(10);
-    expect(stepArchers(g, false, 10)).toEqual({ shot: 0, landed: 0 });
+    const none = { shot: 0, landed: 0 };
+    expect(stepArchers(g, ARCHER_AIM_RANGE + 0.1, 10)).toEqual(none);
+    expect(g.reload).toBe(ARCHER_RELOAD); // too far away to aim at
+    expect(stepArchers(g, ARCHER_AIM_RANGE, ARCHER_RELOAD / 2)).toEqual(none);
+    expect(g.reload).toBeCloseTo(ARCHER_RELOAD / 2);
+    for (let i = 0; i < 10; i++) expect(stepArchers(g, ARCHER_RANGE + 0.1, 1)).toEqual(none);
+    expect(g.reload).toBe(0); // ready, however long it takes
+    expect(stepArchers(g, ARCHER_RANGE, STEP)).toEqual({ shot: 10, landed: 0 });
+    // The next volley takes as long as ever.
+    expect(stepArchers(g, ARCHER_RANGE, ARCHER_RELOAD - 2 * STEP).shot).toBe(0);
+    expect(stepArchers(g, ARCHER_RANGE, STEP).shot).toBe(10);
+  });
+
+  it('do not shoot without an army to shoot at, and nobody else shoots', () => {
+    const g = archers(10);
+    expect(stepArchers(g, Infinity, 10)).toEqual({ shot: 0, landed: 0 });
     expect(g.reload).toBe(ARCHER_RELOAD);
     for (const type of [{}, { type: 'runner' }] as const) {
-      expect(stepArchers(createEnemyGroup({ count: 5, z: 9, speed: 1, ...type }), true, 10)).toEqual({ shot: 0, landed: 0 });
+      expect(stepArchers(createEnemyGroup({ count: 5, z: 9, speed: 1, ...type }), 9, 10)).toEqual({ shot: 0, landed: 0 });
     }
   });
 
