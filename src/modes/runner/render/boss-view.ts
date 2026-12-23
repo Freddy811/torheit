@@ -10,6 +10,11 @@ export const BOSS_SETBACK = 2.5;
 /** The HP number sits this high, in front of the chest. */
 const LABEL_Y = 3.2;
 const LABEL_FRONT = 1.4;
+/**
+ * It is drawn as if it stood upright this far before its place: it leans back with
+ * the camera and its upper half would be inside the chest, or behind it in a slam (#170).
+ */
+const LABEL_CLEAR = 1.2;
 /** Seconds the HP number takes to pop up once nothing stands in front of the boss. */
 const LABEL_POP = 0.2;
 /** Only drawn when closer than this (the fog hides it anyway). */
@@ -209,7 +214,16 @@ export class BossView {
     // fists), following the lean so the number moves with the boss.
     const y = LABEL_Y;
     const z = this.sceneZ + LABEL_FRONT;
-    this.labels.add(String(this.shownHp), this.boss.x, y * Math.cos(lean) + lift, z + y * Math.sin(lean), height, this.hpDigits);
+    this.labels.add(
+      String(this.shownHp),
+      this.boss.x,
+      y * Math.cos(lean) + lift,
+      z + y * Math.sin(lean),
+      height,
+      this.hpDigits,
+      Infinity,
+      LABEL_CLEAR,
+    );
   }
 
   private updateWave(dt: number): void {
