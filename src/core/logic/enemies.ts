@@ -6,7 +6,8 @@
  * Three.js. Like the army, a group is just a number plus a position.
  *
  * Coordinates: z grows in the army's running direction, so an enemy group
- * moving towards the army decreases its z. Weapons are not defined here:
+ * moving towards the army decreases its z. A group may be of a type (#45):
+ * runners are only faster, archers shoot (`stepArchers`). Weapons are not defined here:
  * damage, fire rate and range are passed in by the caller, usually as
  * `{ ...WEAPONS[armament.weapon], armyZ, contactDistance }` (weapons.ts).
  */
@@ -29,6 +30,49 @@ export const SHIELD_ENEMY_HP = 5;
 export function shieldTier(hp: number): 0 | 1 | 2 {
   if (hp <= STANDARD_ENEMY_HP) return 0;
   return hp < 50 ? 1 : 2;
+}
+
+/**
+ * Enemies with rules of their own (#45); a group without a type walks or
+ * storms as its data say. Shields are no type but HP (`SHIELD_ENEMY_HP`).
+ */
+export type EnemyType = 'runner' | 'archer';
+export const ENEMY_TYPES: readonly EnemyType[] = ['runner', 'archer'];
+
+export function isEnemyType(type: unknown): type is EnemyType {
+  return typeof type === 'string' && (ENEMY_TYPES as readonly string[]).includes(type);
+}
+
+/**
+ * Walking speed of a type unless its data say otherwise. Runners are much
+ * faster than the hordes that storm (22 to 28), so far fewer fall on the way.
+ * Archers stand and shoot.
+ */
+export const TYPE_SPEED: Readonly<Record<EnemyType, number>> = { runner: 40, archer: 0 };
+
+/**
+ * Archers shoot at an army this close (centre to centre): half as far again as
+ * every weapon reaches. If the army shot first, archers of 1 HP would fall to
+ * machine guns and rockets before a single arrow (#45). This way two volleys
+ * come whatever the army carries, and only more range saves it from them.
+ */
+export const ARCHER_RANGE = 45;
+/** Seconds archers take to aim, before the first volley and between two. */
+export const ARCHER_RELOAD = 0.7;
+/** Seconds their arrows fly: shorter than `ARCHER_RELOAD`, so there is never more than one volley in the air. */
+export const ARROW_FLIGHT = 0.6;
+/**
+ * Every arrow takes a soldier, but a volley never more than this share of the
+ * army: the same archers that sting a big army must not wipe out a small one.
+ * Two volleys cost about as much as a fight on contact does on the best route.
+ */
+export const VOLLEY_SHARE = 0.04;
+
+/** Soldiers a volley of `arrows` takes from an army of `army`: at least one, but never the last one. */
+export function volleyLosses(arrows: number, army: number): number {
+  assertCount(arrows, 'arrows');
+  assertCount(army, 'army');
+  return Math.max(0, Math.min(arrows, army - 1, Math.max(1, Math.round(army * VOLLEY_SHARE))));
 }
 
 /**
@@ -99,6 +143,12 @@ export interface EnemyGroup {
   hp: number;
   /** Damage already dealt to the front enemy, always < hp. */
   frontDamage: number;
+  readonly type?: EnemyType;
+  /** Archers: seconds until the next volley. Stays at `ARCHER_RELOAD` until the army is in range. */
+  reload: number;
+  /** Archers: arrows in the air, and seconds until they land. */
+  arrows: number;
+  flight: number;
 }
 
 export interface EnemyGroupInit {
@@ -109,6 +159,7 @@ export interface EnemyGroupInit {
   /** Default: the group walks from the start. */
   wake?: number;
   hp?: number;
+  type?: EnemyType;
 }
 
 export function createEnemyGroup(init: EnemyGroupInit): EnemyGroup {
@@ -118,7 +169,19 @@ export function createEnemyGroup(init: EnemyGroupInit): EnemyGroup {
   if (!(init.speed >= 0)) throw new RangeError(`speed must be non-negative, got ${init.speed}`);
   const wake = init.wake ?? Infinity;
   if (!(wake > 0)) throw new RangeError(`wake must be positive, got ${wake}`);
-  return { count: init.count, z: init.z, x: init.x ?? 0, speed: init.speed, wake, hp, frontDamage: 0 };
+  return {
+    count: init.count,
+    z: init.z,
+    x: init.x ?? 0,
+    speed: init.speed,
+    wake,
+    hp,
+    frontDamage: 0,
+    ...(init.type ? { type: init.type } : {}),
+    reload: ARCHER_RELOAD,
+    arrows: 0,
+    flight: 0,
+  };
 }
 
 /** True while the group still stands at its place, waiting for the army to come closer (#110). */
@@ -163,6 +226,33 @@ export function applyHits(group: EnemyGroup, hits: number, damage = 1): number {
 export function closeRanks(group: EnemyGroup, lost: number, spacing: number): void {
   if (group.count === 0 || lost === 0) return;
   group.z -= groupHalfLength(group.count + lost, spacing) - groupHalfLength(group.count, spacing);
+}
+
+/**
+ * Advances the shooting of a group of archers by `dt` seconds. While they are
+ * `aiming` (in range and not in a fight), all who are still alive shoot once
+ * every `ARCHER_RELOAD`. Shot arrows land, whatever happens to the archers.
+ * Returns the arrows that were `shot` and that `landed` in this step; what
+ * those take is up to `volleyLosses`.
+ */
+export function stepArchers(group: EnemyGroup, aiming: boolean, dt: number): { shot: number; landed: number } {
+  let landed = 0;
+  // The epsilon keeps rounding from moving a volley to the next step.
+  if (group.arrows > 0) {
+    group.flight -= dt;
+    if (group.flight <= 1e-9) {
+      landed = group.arrows;
+      group.arrows = 0;
+      group.flight = 0;
+    }
+  }
+  if (group.type !== 'archer' || !aiming || group.count === 0) return { shot: 0, landed };
+  group.reload -= dt;
+  if (group.reload > 1e-9) return { shot: 0, landed };
+  group.reload += ARCHER_RELOAD;
+  group.arrows = group.count;
+  group.flight = ARROW_FLIGHT;
+  return { shot: group.count, landed };
 }
 
 /** True once the group has reached the army (and still has enemies). */

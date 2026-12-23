@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { SHIELD_ENEMY_HP, STANDARD_ENEMY_HP, closeRanks, createEnemyGroup, groupHalfLength } from '../logic/enemies.ts';
+import { ARROW_FLIGHT, SHIELD_ENEMY_HP, STANDARD_ENEMY_HP, closeRanks, createEnemyGroup, groupHalfLength } from '../logic/enemies.ts';
 import { FORMATION_SPACING } from './army-view.ts';
 import { CONTACT_TIME, EnemiesView } from './enemies-view.ts';
 import { FallingView } from './falling-view.ts';
@@ -255,5 +255,37 @@ describe('EnemiesView: shields (#117)', () => {
     expect([s.standing(), s.fallen()]).toEqual([20, 0]);
     for (let t = 0; t < 0.5; t += DT) s.frame();
     expect(lit(s.view)).toBe(0);
+  });
+});
+
+describe('EnemiesView: types (#45)', () => {
+  const groups = ([{ type: 'runner' }, { type: 'archer' }, {}] as const).map((type, i) => ({ count: 5, z: 20 + 10 * i, speed: 0, ...type }));
+  const numbers = { add: () => {} } as unknown as NumberLabels;
+
+  it('gives runners, archers and all others a colour and size of their own', () => {
+    const view = new EnemiesView(groups, numbers);
+    view.update(DT, groups.map(createEnemyGroup), 0, 0);
+    const looks = [0, 5, 10].map((i) => {
+      const color = new THREE.Color();
+      view.mesh.getColorAt(i, color);
+      view.mesh.getMatrixAt(i, m);
+      return { color: color.getHexString(), height: new THREE.Vector3().setFromMatrixScale(m).y.toFixed(2) };
+    });
+    expect(new Set(looks.map((l) => l.color)).size).toBe(3);
+    expect(new Set(looks.map((l) => l.height)).size).toBe(3);
+  });
+
+  it('shows arrows until they land, and has none without archers', () => {
+    const view = new EnemiesView(groups, numbers);
+    const states = groups.map(createEnemyGroup);
+    view.update(DT, states, 0, 0);
+    view.volley(1, 5, 0, 1, 6);
+    view.update(ARROW_FLIGHT / 2, states, 0, 0);
+    expect(view.arrows!.active).toBe(5);
+    view.update(ARROW_FLIGHT / 2 + DT, states, 0, 0);
+    expect(view.arrows!.active).toBe(0);
+    const plain = new EnemiesView([groups[2]!], numbers);
+    expect(plain.arrows).toBeNull();
+    expect(plain.mesh.instanceColor).toBeNull();
   });
 });

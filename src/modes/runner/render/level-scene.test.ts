@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Crate } from '../../../core/logic/crates.ts';
-import type { EnemyGroupInit } from '../../../core/logic/enemies.ts';
+import { ARROW_FLIGHT, type EnemyGroupInit } from '../../../core/logic/enemies.ts';
 import { currentGate, glideX, isGliding } from '../../../core/logic/gate-pairs.ts';
 import type { Gate } from '../../../core/logic/gates.ts';
 import { MAX_FALL_TIME } from '../../../core/logic/falling.ts';
@@ -542,5 +542,21 @@ describe('LevelScene: gliding gates (#25)', () => {
       // The army has run for `distance / speed` seconds: that is the moment on screen.
       expect(matrix.elements[12]).toBeCloseTo(glideX(row, level.shown.army.distance / RUN_SPEED), 5);
     }
+  });
+});
+
+describe('LevelScene: archers (#45)', () => {
+  it('shows every volley flying and what it took when it lands', () => {
+    const { level, scene, step } = setup(null, 100, 'pistol', [{ z: 45, count: 60, speed: 0, type: 'archer' }]);
+    let flying = 0;
+    for (let f = 0; f < 600 && level.arrowHits.length === 0; f++) {
+      step();
+      if (scene.enemyView.arrows!.active > 0) flying++;
+    }
+    expect(level.arrowHits).toEqual([{ index: 0, lost: 4 }]);
+    expect(flying * DT).toBeCloseTo(ARROW_FLIGHT, 1);
+    expect(scene.shownCount()).toBe(96);
+    step();
+    expect(shownLabels).toContain('−4');
   });
 });

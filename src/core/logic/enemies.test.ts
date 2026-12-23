@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ARCHER_RELOAD,
+  ARROW_FLIGHT,
   SHIELD_ENEMY_HP,
   STANDARD_ENEMY_HP,
   applyHits,
@@ -11,7 +13,9 @@ import {
   isInContact,
   moveEnemyGroup,
   resolveContact,
+  stepArchers,
   stepEncounter,
+  volleyLosses,
   type EncounterConfig,
 } from './enemies.ts';
 
@@ -211,5 +215,52 @@ describe('groupFigures (#111, #122)', () => {
   it('shows a horde of 10,000 neither full to the end nor almost gone with 300 left', () => {
     const figures = [10_000, 5000, 2500, 1000, 300, 100].map((count) => groupFigures(count, 10_000));
     expect(figures).toEqual([300, 300, 213, 135, 74, 43]);
+  });
+});
+
+describe('archers (#45)', () => {
+  const STEP = 1 / 240;
+  const archers = (count: number) => createEnemyGroup({ count, z: 40, speed: 0, type: 'archer' });
+
+  it('shoot at fixed intervals, first aiming, and their arrows need a moment', () => {
+    const g = archers(10);
+    const shot: number[] = [];
+    const landed: number[] = [];
+    for (let i = 1; i <= 2.5 / STEP; i++) {
+      const r = stepArchers(g, true, STEP);
+      if (r.shot > 0) shot.push(i * STEP);
+      if (r.landed > 0) landed.push(i * STEP);
+    }
+    expect(shot).toHaveLength(3);
+    shot.forEach((t, i) => expect(t).toBeCloseTo((i + 1) * ARCHER_RELOAD, 2));
+    landed.forEach((t, i) => expect(t).toBeCloseTo(shot[i]! + ARROW_FLIGHT, 2));
+  });
+
+  it('shoot one arrow each as long as they live; arrows in the air land without them', () => {
+    const g = archers(10);
+    expect(stepArchers(g, true, ARCHER_RELOAD)).toEqual({ shot: 10, landed: 0 });
+    applyHits(g, 6);
+    expect(stepArchers(g, true, ARCHER_RELOAD)).toEqual({ shot: 4, landed: 10 });
+    applyHits(g, 4);
+    expect(stepArchers(g, true, ARCHER_RELOAD)).toEqual({ shot: 0, landed: 4 });
+    expect(stepArchers(g, true, ARCHER_RELOAD)).toEqual({ shot: 0, landed: 0 });
+  });
+
+  it('do not shoot at an army out of range, and nobody else shoots', () => {
+    const g = archers(10);
+    expect(stepArchers(g, false, 10)).toEqual({ shot: 0, landed: 0 });
+    expect(g.reload).toBe(ARCHER_RELOAD);
+    for (const type of [{}, { type: 'runner' }] as const) {
+      expect(stepArchers(createEnemyGroup({ count: 5, z: 9, speed: 1, ...type }), true, 10)).toEqual({ shot: 0, landed: 0 });
+    }
+  });
+
+  it('take a soldier per arrow, at most 4 % of the army, and never the last one', () => {
+    expect(volleyLosses(10, 1000)).toBe(10);
+    expect(volleyLosses(500, 1000)).toBe(40);
+    expect(volleyLosses(500, 10)).toBe(1);
+    expect(volleyLosses(500, 1)).toBe(0);
+    expect(volleyLosses(500, 0)).toBe(0);
+    expect(volleyLosses(0, 1000)).toBe(0);
   });
 });

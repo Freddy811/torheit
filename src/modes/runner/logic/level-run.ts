@@ -4,12 +4,12 @@
  *
  * The army runs (track.ts), passes gates (gate-pairs.ts; a weapon gate switches the weapon), shoots at crates,
  * enemy groups, shooting gates and the finale target with the same weapon (weapons.ts),
- * its tanks shoot along (tanks.ts), it fights groups that reach it (enemies.ts), bounces off crates it runs into
+ * its tanks shoot along (tanks.ts), archers shoot back, it fights groups that reach it (enemies.ts), bounces off crates it runs into
  * (crates.ts), loses whoever touches an obstacle (obstacles.ts) and ends in the boss fight (boss.ts): on entering the finale
  * zone the army stops and fights the boss until one side is at 0.
  *
  * The army size has ONE home: `level.army.count` (= `run.army.count`). Gates,
- * shots, crate content, contact fights, crate bounces,
+ * shots, crate content, arrows, contact fights, crate bounces,
  * obstacles and the boss's strikes all change that number in place.
  *
  * Pure logic: no DOM, no Three.js. `stepLevel` plays one frame in steps of
@@ -22,6 +22,7 @@ import { formationFor } from '../../../core/logic/formation.ts';
 import { armyDepth, armyWidth, createArmy, type Army } from '../../../core/logic/army.ts';
 import { contactCrate, createCrateState, touchesCrate } from '../../../core/logic/crates.ts';
 import {
+  ARCHER_RANGE,
   closeRanks,
   createEnemyGroup,
   groupHalfLength,
@@ -30,6 +31,8 @@ import {
   isWaiting,
   moveEnemyGroup,
   resolveContact,
+  stepArchers,
+  volleyLosses,
   type EnemyGroup,
 } from '../../../core/logic/enemies.ts';
 import { createBoss, createFinale, stepFinale, type Boss, type BossConfig, type Finale } from './boss.ts';
@@ -114,6 +117,18 @@ export interface ObstacleEvent {
   readonly lost: number;
 }
 
+/** The archers of group `index` shot `arrows` arrows, which land `ARROW_FLIGHT` seconds later (`ArrowEvent`). */
+export interface VolleyEvent {
+  readonly index: number;
+  readonly arrows: number;
+}
+
+/** A volley of group `index` landed and took `lost` soldiers. */
+export interface ArrowEvent {
+  readonly index: number;
+  readonly lost: number;
+}
+
 /** The boss struck and wiped out `killed` soldiers. */
 export interface StrikeEvent {
   readonly killed: number;
@@ -176,6 +191,8 @@ export interface LevelRun {
   readonly contacts: ContactEvent[];
   readonly bounces: BounceEvent[];
   readonly obstacleHits: ObstacleEvent[];
+  readonly volleys: VolleyEvent[];
+  readonly arrowHits: ArrowEvent[];
   readonly strikes: StrikeEvent[];
   /** True in the frame the army entered the finale zone. */
   enteredFinale: boolean;
@@ -232,6 +249,8 @@ export function createLevelRun(
     contacts: [],
     bounces: [],
     obstacleHits: [],
+    volleys: [],
+    arrowHits: [],
     strikes: [],
     enteredFinale: false,
   };
@@ -244,7 +263,7 @@ export function createLevelRun(
  * for the next frame. So a frame may have no step at all, and the same inputs
  * give the same result at any frame rate. dt = 0 (pause) changes nothing.
  *
- * Order in each step: run forward, gates, enemy groups walk, shots, contact
+ * Order in each step: run forward, gates, enemy groups walk, shots, arrows, contact
  * fights, crate bounces, obstacles. From the finale zone on the army stands and fights
  * the boss instead (shots and strikes from `stepFinale`). Sets `outcome` once
  * the army is at 0 (defeat) or the boss is down (victory).
@@ -253,6 +272,8 @@ export function stepLevel(level: LevelRun, dt: number, steer: Steer): void {
   level.contacts.length = 0;
   level.bounces.length = 0;
   level.obstacleHits.length = 0;
+  level.volleys.length = 0;
+  level.arrowHits.length = 0;
   level.strikes.length = 0;
   level.gateEvents.length = 0;
   level.hits.length = 0;
@@ -286,6 +307,7 @@ function updateShown(level: LevelRun): void {
     s.count = g.count;
     s.z = g.z - back * moved.enemyZ[i]!;
     s.x = g.x - back * moved.enemyX[i]!;
+    s.reload = g.reload;
   }
 }
 
@@ -346,6 +368,19 @@ function stepOnce(level: LevelRun, dt: number, steerX: number): void {
       addHit(level.hits, hit);
       if (hit.target.kind === 'enemy') closeRanks(enemies[hit.target.index]!, hit.killed, config.spacing);
     }
+  }
+
+  // Archers: whoever is still alive shoots. No army is lost to arrows alone, and there are none in the finale.
+  for (let i = 0; i < enemies.length; i++) {
+    const g = enemies[i]!;
+    if (g.type !== 'archer') continue;
+    const aiming = !level.fight && !level.fought[i] && army.count > 0 && g.z - army.distance <= ARCHER_RANGE;
+    const { shot, landed } = stepArchers(g, aiming, dt);
+    if (shot > 0) level.volleys.push({ index: i, arrows: shot });
+    if (landed === 0 || army.count === 0) continue;
+    const lost = volleyLosses(landed, army.count);
+    army.count -= lost;
+    level.arrowHits.push({ index: i, lost });
   }
 
   // Contact: once the front rows touch, both sides fall 1:1. Both formations

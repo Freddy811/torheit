@@ -45,6 +45,7 @@ import { SoundPlayer } from './core/audio/sound-player.ts';
 import { STUMBLE_PAUSE, STUMBLE_PAUSE_OFTEN } from './core/logic/stumble.ts';
 import { isWeaponId, type WeaponId } from './core/logic/weapons.ts';
 import { BOOSTS_LEVEL } from './modes/runner/logic/boosts-level.ts';
+import { ENEMIES_LEVEL } from './modes/runner/logic/enemies-level.ts';
 import { GATES_LEVEL } from './modes/runner/logic/gates-level.ts';
 import { LEVELS } from './modes/runner/logic/levels.ts';
 import { MOVING_LEVEL } from './modes/runner/logic/moving-level.ts';
@@ -67,6 +68,7 @@ const MAX_DT = 1 / 20; // avoid huge jumps after a stalled tab
 // ?weapons all weapons from weapon gates and crates in a test level (#26),
 // ?boosts upgrades from crates in a test level (#27),
 // ?tanks the same for tanks (#30),
+// ?enemies the same for runners and archers (#45),
 // ?weapon=rocket start with that weapon (pistol, mp, machineGun, rocket).
 const params = new URLSearchParams(location.search);
 const START_SIZE = Math.max(0, Math.floor(Number(params.get('army')))) || START_ARMY;
@@ -86,7 +88,9 @@ const TEST_LEVEL = STRESS
             ? TANKS_LEVEL
             : params.has('boosts')
               ? BOOSTS_LEVEL
-              : null;
+              : params.has('enemies')
+                ? ENEMIES_LEVEL
+                : null;
 const weaponParam = params.get('weapon');
 /** Null: the weapon from the upgrades, at first the pistol. */
 const START_WEAPON: WeaponId | null = isWeaponId(weaponParam)

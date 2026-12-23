@@ -41,6 +41,10 @@
  *       enemies: [                   // optional; at ≥ 0, may lie beyond the section
  *         { at: 10, x: -1.5, count: 40, speed: 2, hp: 1 },
  *         { at: 50, count: 80, speed: 20, wake: 45 }, // optional wake: stands until the army is this close
+ *         { at: 55, count: 30, type: 'runner', wake: 60 }, // or 'archer'; speed is optional then (TYPE_SPEED)
+ *         // a mixed group (#45): its parts from front to back, each a group of its own close behind the
+ *         // one before; at and wake are those of the first part, and all set off together
+ *         { at: 40, x: 0, wake: 50, mix: [{ count: 9, speed: 4, hp: 5 }, { count: 12, type: 'archer' }] },
  *       ],
  *       obstacles: [                 // optional; kind: saw | hammer | abyss | roller
  *         { kind: 'saw', at: 25, x: 2.5 },  // size and movement of the kind (OBSTACLE_DEFAULTS)
@@ -83,7 +87,7 @@
 
 import { validateBossConfig, type BossConfig } from './boss.ts';
 import type { Crate, CrateContent } from '../../../core/logic/crates.ts';
-import type { EnemyGroupInit } from '../../../core/logic/enemies.ts';
+import { ENEMY_TYPES, TYPE_SPEED, groupHalfLength, isEnemyType, type EnemyGroupInit, type EnemyType } from '../../../core/logic/enemies.ts';
 import { glideX, type GatePair, type GateRow, type GlidingGate } from '../../../core/logic/gate-pairs.ts';
 import type { Gate, GateOp } from '../../../core/logic/gates.ts';
 import {
@@ -112,6 +116,8 @@ export const DEFAULT_CRATE_WIDTH = 1.6;
  * sides without a loss and still reach the gate (#135, measured for all kinds).
  */
 export const OBSTACLE_GATE_GAP = 12;
+/** Kept free between two parts of a mixed group. */
+export const MIX_GAP = 1.5;
 /** A gliding gate takes 3 s from one side to the other. */
 export const DEFAULT_GLIDE_PERIOD = 6;
 
@@ -149,15 +155,29 @@ export interface CrateData {
   readonly content: CrateContent;
 }
 
-export interface EnemyGroupData {
+interface EnemyPlaceData {
   /** Forward position from the section start; may lie beyond the section. */
   readonly at: number;
   readonly x?: number;
-  readonly count: number;
-  readonly speed: number;
   /** The group stands still until its centre is this close to the army's; default: it walks from the start. */
   readonly wake?: number;
+}
+
+/** Who a group, or one part of a mixed group, is made of. */
+export interface EnemyPartData {
+  readonly count: number;
+  /** Required without a type; default `TYPE_SPEED`. */
+  readonly speed?: number;
   readonly hp?: number;
+  readonly type?: EnemyType;
+}
+
+export interface EnemyGroupData extends EnemyPlaceData, EnemyPartData {}
+
+/** Several kinds of enemies close behind each other (#45). `at` and `wake` are those of the first part. */
+export interface MixedGroupData extends EnemyPlaceData {
+  /** From front to back, at least two. */
+  readonly mix: readonly EnemyPartData[];
 }
 
 export interface ObstacleData {
@@ -178,7 +198,7 @@ export interface SectionData {
   readonly length?: number;
   readonly gates: GatePairData | GlidingGateData;
   readonly crates?: readonly CrateData[];
-  readonly enemies?: readonly EnemyGroupData[];
+  readonly enemies?: readonly (EnemyGroupData | MixedGroupData)[];
   readonly obstacles?: readonly ObstacleData[];
 }
 
@@ -331,10 +351,20 @@ export function validateLevel(data: unknown): string[] {
         if (!isObj(g)) return void fail(gp, 'an object', g);
         if (!isNum(g.at) || g.at < 0) fail(`${gp}.at`, 'a number ≥ 0', g.at);
         optional(`${gp}.x`, g.x, onTrack);
-        integer(`${gp}.count`, g.count, 1);
-        if (!isNum(g.speed) || g.speed < 0) fail(`${gp}.speed`, 'a number ≥ 0', g.speed);
         optional(`${gp}.wake`, g.wake, positive);
-        optional(`${gp}.hp`, g.hp, positive);
+        if (g.mix === undefined) return validateEnemies(gp, g);
+        for (const key of ['count', 'speed', 'hp', 'type']) {
+          if (g[key] !== undefined) fail(`${gp}.${key}`, 'left out (every part of a mixed group has its own)', g[key]);
+        }
+        if (!Array.isArray(g.mix) || g.mix.length < 2) return void fail(`${gp}.mix`, 'a list of at least 2 parts', g.mix);
+        g.mix.forEach((part: unknown, k) => {
+          const path = `${gp}.mix[${k}]`;
+          if (!isObj(part)) return void fail(path, 'an object', part);
+          for (const key of ['at', 'x', 'wake']) {
+            if (part[key] !== undefined) fail(`${path}.${key}`, 'left out (it belongs to the whole group)', part[key]);
+          }
+          validateEnemies(path, part);
+        });
       });
     });
 
@@ -342,6 +372,17 @@ export function validateLevel(data: unknown): string[] {
       if (!Array.isArray(list)) return void fail(p, 'a list', list);
       list.forEach((o: unknown, j) => validateObstacle(`${p}[${j}]`, o, inSection));
     });
+  }
+
+  function validateEnemies(path: string, g: Obj): void {
+    integer(`${path}.count`, g.count, 1);
+    optional(`${path}.type`, g.type, (p, v) => {
+      if (!isEnemyType(v)) fail(p, `one of ${ENEMY_TYPES.join(', ')}`, v);
+    });
+    if (g.speed !== undefined || g.type === undefined) {
+      if (!isNum(g.speed) || g.speed < 0) fail(`${path}.speed`, 'a number ≥ 0', g.speed);
+    }
+    optional(`${path}.hp`, g.hp, positive);
   }
 
   function validateObstacle(path: string, o: unknown, inSection: (p: string, v: unknown, allowStart: boolean) => void): void {
@@ -523,6 +564,27 @@ function buildObstacle({ at, ...data }: ObstacleData, start: number): Obstacle {
   return { ...OBSTACLE_DEFAULTS[data.kind], phase: 0, ...data, z: start + at };
 }
 
+/** One group, or one per part of a mixed group. */
+function buildEnemies(data: EnemyGroupData | MixedGroupData, start: number): EnemyGroupInit[] {
+  const { at, x = 0, wake } = data;
+  const parts: readonly EnemyPartData[] = 'mix' in data ? data.mix : [data];
+  let behind = 0; // from the middle of the first part to the middle of this one
+  return parts.map(({ count, speed, hp, type }, i) => {
+    if (i > 0) behind += halfLength(parts[i - 1]!) + MIX_GAP + halfLength(parts[i]!);
+    return {
+      z: start + at + behind,
+      x,
+      count,
+      speed: speed ?? TYPE_SPEED[type!],
+      ...(wake !== undefined ? { wake: wake + behind } : {}),
+      ...(hp !== undefined ? { hp } : {}),
+      ...(type !== undefined ? { type } : {}),
+    };
+  });
+}
+
+const halfLength = ({ count }: EnemyPartData): number => groupHalfLength(count, RUNNER_CONFIG.spacing);
+
 /**
  * Checks the level data and builds the level: section-relative positions
  * become the absolute track coordinates of `Track`, defaults are filled in.
@@ -546,14 +608,7 @@ export function loadLevel(data: LevelData, index?: number): Level {
       hp: c.hp,
       content: { ...c.content },
     }));
-    const enemies: EnemyGroupInit[] = (s.enemies ?? []).map((e) => ({
-      z: start + e.at,
-      x: e.x ?? 0,
-      count: e.count,
-      speed: e.speed,
-      ...(e.wake !== undefined ? { wake: e.wake } : {}),
-      ...(e.hp !== undefined ? { hp: e.hp } : {}),
-    }));
+    const enemies = (s.enemies ?? []).flatMap((e) => buildEnemies(e, start));
     const obstacles = (s.obstacles ?? []).map((o) => buildObstacle(o, start));
     start += length;
     return { length, gatePair, crates, enemies, ...(obstacles.length > 0 ? { obstacles } : {}) };

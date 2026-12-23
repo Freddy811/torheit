@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { BOOST_LABELS, WEAPON_ICONS } from '../../../core/render/weapon-icons.ts';
 import { armyWidth } from '../../../core/logic/army.ts';
 import type { EdgeSqueeze } from '../../../core/logic/edge-squeeze.ts';
-import { GROUP_MAX_HALF_WIDTH, groupHalfLength, isWaiting } from '../../../core/logic/enemies.ts';
+import { ARROW_FLIGHT, GROUP_MAX_HALF_WIDTH, groupHalfLength, isWaiting } from '../../../core/logic/enemies.ts';
 import type { GatePassedEvent } from '../../../core/logic/gate-pairs.ts';
 import type { TrackRect } from '../../../core/logic/collision.ts';
 import { obstacleRect } from '../../../core/logic/obstacles.ts';
@@ -95,6 +95,7 @@ export class LevelScene {
     this.armyObstacles = { states: level.obstacles, hits: level.obstacleHits, time: 0 };
     this.obstacleView = new ObstaclesView(trackObstacles(track), track.width);
     this.bossView = new BossView(level.boss, labels, track.width);
+    if (this.enemyView.arrows) this.group.add(this.enemyView.arrows.mesh);
     this.group.add(
       new Track(track).group,
       this.gateView.group,
@@ -182,6 +183,12 @@ export class LevelScene {
       // After the fight itself: the number still counts down until then.
       if (c.lost > 0) this.texts.loss(`−${c.lost}`, CONTACT_TIME);
     }
+    if (level.volleys.length > 0) {
+      const { count, x, distance } = army;
+      const lands = distance + ARMY_FORMATION.halfLength(count) + (level.fight ? 0 : level.config.speed * ARROW_FLIGHT);
+      for (const v of level.volleys) this.enemyView.volley(v.index, v.arrows, x, ARMY_FORMATION.halfWidth(count), lands);
+    }
+    for (const a of level.arrowHits) if (a.lost > 0) this.texts.loss(`−${a.lost}`);
     for (const b of level.bounces) if (b.lost > 0) this.texts.loss(`−${b.lost}`);
     this.hole = null;
     for (const o of level.obstacleHits) {
