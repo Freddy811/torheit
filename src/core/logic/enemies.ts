@@ -51,20 +51,25 @@ export function isEnemyType(type: unknown): type is EnemyType {
 export const TYPE_SPEED: Readonly<Record<EnemyType, number>> = { runner: 40, archer: 0 };
 
 /**
- * Archers shoot at an army this close (centre to centre): half as far again as
- * every weapon reaches. If the army shot first, archers of 1 HP would fall to
- * machine guns and rockets before a single arrow (#45). This way two volleys
- * come whatever the army carries, and only more range saves it from them.
+ * Archers shoot at an army this close (centre to centre): as far as every
+ * weapon reaches without upgrades (#182). They have aimed by then, so the first
+ * volley flies the moment the army is in range. If they only started to aim
+ * there, archers of 1 HP would fall before a single arrow. This way one volley
+ * comes whatever the army carries, and only more range saves it from that.
  */
-export const ARCHER_RANGE = 45;
+export const ARCHER_RANGE = 30;
 /** Seconds archers take to aim, before the first volley and between two. */
 export const ARCHER_RELOAD = 0.7;
+/**
+ * They start to aim at an army this close and then hold their bows drawn until
+ * it is in range. Far enough that an army running at up to 14 units/s finds them ready.
+ */
+export const ARCHER_AIM_RANGE = 40;
 /** Seconds their arrows fly: shorter than `ARCHER_RELOAD`, so there is never more than one volley in the air. */
 export const ARROW_FLIGHT = 0.6;
 /**
  * Every arrow takes a soldier, but a volley never more than this share of the
  * army: the same archers that sting a big army must not wipe out a small one.
- * Two volleys cost about as much as a fight on contact does on the best route.
  */
 export const VOLLEY_SHARE = 0.04;
 
@@ -144,7 +149,7 @@ export interface EnemyGroup {
   /** Damage already dealt to the front enemy, always < hp. */
   frontDamage: number;
   readonly type?: EnemyType;
-  /** Archers: seconds until the next volley. Stays at `ARCHER_RELOAD` until the army is in range. */
+  /** Archers: seconds until they have aimed: `ARCHER_RELOAD` until the army is close enough to aim at, 0 while they wait for it to come in range. */
   reload: number;
   /** Archers: arrows in the air, and seconds until they land. */
   arrows: number;
@@ -229,13 +234,14 @@ export function closeRanks(group: EnemyGroup, lost: number, spacing: number): vo
 }
 
 /**
- * Advances the shooting of a group of archers by `dt` seconds. While they are
- * `aiming` (in range and not in a fight), all who are still alive shoot once
+ * Advances the shooting of a group of archers by `dt` seconds, with an army to
+ * shoot at `gap` away (centre to centre; `Infinity`: none). They aim from
+ * `ARCHER_AIM_RANGE` on; from `ARCHER_RANGE` on all who are still alive shoot once
  * every `ARCHER_RELOAD`. Shot arrows land, whatever happens to the archers.
  * Returns the arrows that were `shot` and that `landed` in this step; what
  * those take is up to `volleyLosses`.
  */
-export function stepArchers(group: EnemyGroup, aiming: boolean, dt: number): { shot: number; landed: number } {
+export function stepArchers(group: EnemyGroup, gap: number, dt: number): { shot: number; landed: number } {
   let landed = 0;
   // The epsilon keeps rounding from moving a volley to the next step.
   if (group.arrows > 0) {
@@ -246,9 +252,13 @@ export function stepArchers(group: EnemyGroup, aiming: boolean, dt: number): { s
       group.flight = 0;
     }
   }
-  if (group.type !== 'archer' || !aiming || group.count === 0) return { shot: 0, landed };
+  if (group.type !== 'archer' || gap > ARCHER_AIM_RANGE || group.count === 0) return { shot: 0, landed };
   group.reload -= dt;
   if (group.reload > 1e-9) return { shot: 0, landed };
+  if (gap > ARCHER_RANGE) {
+    group.reload = 0;
+    return { shot: 0, landed };
+  }
   group.reload += ARCHER_RELOAD;
   group.arrows = group.count;
   group.flight = ARROW_FLIGHT;

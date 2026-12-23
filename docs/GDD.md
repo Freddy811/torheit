@@ -146,10 +146,10 @@ Für Wandertore gilt (#25):
 Für Läufer und Bogenschützen gilt (#45):
 
 - **Läufer:** Sie rennen 40 Einheiten/s, stürmende Horden nur 22–28. Sie stehen also viel kürzer unter Beschuss, und mehr von ihnen kommen durch. Im Nahkampf zählen sie 1:1.
-- **Bogenschützen:** Sie stehen still und schießen ab 45 Einheiten Abstand alle 0,7 Sekunden eine Salve, die 0,6 Sekunden fliegt. Vor der ersten Salve zielen sie ebenso lange.
-- **Verlust:** Jeder Pfeil tötet einen Soldaten, eine Salve aber höchstens 4 % der Armee und nie den letzten Soldaten. Bis die Armee mit Reichweite 30 zurückschießt, sind es meist zwei Salven, zusammen etwa so viel wie ein Nahkampf.
-- **Gegenmittel:** Wer schneller tötet, bekommt weniger Pfeile ab, denn nur lebende Schützen schießen. Eine Reichweite-Kiste spart eine der beiden Salven, zwei Kisten sparen beide.
-- **Reichweite:** Würde die Armee zuerst schießen, fielen die Schützen mit Maschinengewehr und Raketenwerfer, bevor ein Pfeil fliegt.
+- **Bogenschützen:** Sie stehen still und schießen ab 30 Einheiten Abstand, der Reichweite aller Waffen ohne Upgrades (#182). Ab 40 Einheiten zielen sie und lehnen sich dabei sichtbar zurück. Die erste Salve fliegt deshalb in dem Moment, in dem die Armee in Reichweite ist, danach alle 0,7 Sekunden eine. Eine Salve fliegt 0,6 Sekunden.
+- **Verlust:** Jeder Pfeil tötet einen Soldaten, eine Salve aber höchstens 4 % der Armee und nie den letzten Soldaten. Ohne Schilde davor ist es eine Salve, egal wie groß die Armee ist und welche Waffe sie trägt. Bevor die zweite fliegt, sind die Schützen gefallen.
+- **Gegenmittel:** Wer schneller tötet, bekommt weniger Pfeile ab, denn nur lebende Schützen schießen. Mit einer Reichweite-Kiste fallen sie ohne Schilde davor, bevor sie schießen.
+- **Reichweite:** Nach dem Test auf dem iPhone schießen sie nicht mehr weiter als die Armee (#182). Würden sie erst in Reichweite zielen, fielen sie, bevor ein Pfeil fliegt.
 - **Panzer und Boss:** Pfeile treffen keine Panzer. Im Bosskampf schießen Bogenschützen nicht.
 - **Gemischte Gruppen:** Mehrere Arten stehen dicht hintereinander, jede mit eigener Zahl, und laufen gemeinsam los. Hinter Schilden schießen Bogenschützen länger.
 
@@ -157,9 +157,9 @@ In den Leveln ab 21 gilt (#46):
 
 - **Wo:** In jedem Level ersetzen ein bis zwei Abschnitte die stürmende Horde durch Läufer, Bogenschützen oder eine gemischte Gruppe. Level 21 und 22 zeigen beide Arten einzeln, ab Level 23 kommen gemischte Gruppen dazu, in Level 27 und 30 mit allen drei Arten.
 - **Läufer** tragen kleine Schilde, so dick, wie es zur Waffe auf dem besten Weg passt, wie bei den stürmenden Horden. Ohne Schilde kämen sie gegen Maschinengewehr und Raketenwerfer nie an. Allein kosten sie so viel wie eine stürmende Horde.
-- **Bogenschützen** sind höchstens ein Zehntel der Armee und tragen nie Schilde. Alle ihre Pfeile zusammen kosten auf dem besten Weg etwa 8 bis 9 %, das sind zwei Salven, in einer gemischten Gruppe höchstens etwa 12 % oder drei Salven. Können sie öfter schießen, sind es entsprechend weniger. Hinter einer reinen Bogenschützen-Gruppe stürmt eine halb so starke Horde.
+- **Bogenschützen** sind höchstens ein Zehntel der Armee, aber mindestens drei, und tragen nie Schilde. Allein kosten sie auf dem besten Weg etwa 4 %, das ist eine Salve (#182), in einer gemischten Gruppe meist etwa 8 % oder zwei Salven, höchstens etwa 12 %. Können sie öfter schießen, sind es entsprechend weniger. Hinter einer reinen Bogenschützen-Gruppe stürmt eine halb so starke Horde.
 - **Gemischte Gruppen** haben doppelt so dicke Schilde wie stürmende Horden, dafür sind es wenige Gegner. Sonst entscheidet ein kleiner Rückstand darüber, wie viele durchkommen. Schildträger und Läufer kosten darin je halb so viel wie eine stürmende Horde.
-- **Schwierigkeit:** Kein Level ist ohne Einkäufe leichter als vorher. Der Generator verwirft jedes, in dem mehr Wege gewinnen oder die Siegchance bei 70 % richtigen Toren höher ist.
+- **Schwierigkeit:** Kein Level ist ohne Einkäufe leichter als vorher. Der Generator verwirft jedes, in dem mehr Wege gewinnen oder die Siegchance bei 70 % richtigen Toren höher ist. Mit der kürzeren Reichweite der Bogenschützen (#182) wurde das noch einmal an den Leveln davor gemessen.
 
 ### Hindernisse
 

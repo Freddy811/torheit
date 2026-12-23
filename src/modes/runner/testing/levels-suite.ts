@@ -399,6 +399,8 @@ export function describeLevels(from: number, to: number): void {
         const typed = enemies.flatMap((e, index) => (e.type ? [index] : []));
         if (i < 20) return expect(typed).toEqual([]);
         expect(new Set(typed.map((index) => enemies[index]!.type))).toEqual(new Set(['runner', 'archer']));
+        // A single archer looks lost (#182).
+        for (const e of enemies) if (e.type === 'archer') expect(e.count).toBeGreaterThanOrEqual(3);
         const { sides } = bestRoute(i);
         const pairs = trackGatePairs(level.track);
         const run = createLevelRun(level.track, level.startArmy, 'pistol', level.boss, RUNNER_CONFIG);

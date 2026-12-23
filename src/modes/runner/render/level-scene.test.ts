@@ -550,6 +550,29 @@ describe('LevelScene: gliding gates (#25)', () => {
 });
 
 describe('LevelScene: archers (#45)', () => {
+  it('leans them back, further and further, before the first volley (#182)', () => {
+    const { level, scene, step } = setup(null, 100, 'pistol', [{ z: 45, count: 1, speed: 0, type: 'archer' }]);
+    const matrix = new THREE.Matrix4();
+    /** How far the archer's head is behind its feet, away from the army. */
+    const lean = () => {
+      scene.enemyView.bodies.archer!.getMatrixAt(0, matrix);
+      return -new THREE.Vector3().setFromMatrixColumn(matrix, 1).z;
+    };
+    const leans: number[] = [];
+    for (let f = 0; f < 600 && level.volleys.length === 0; f++) {
+      step();
+      if (level.volleys.length === 0) leans.push(lean());
+    }
+    expect(level.volleys).toHaveLength(1);
+    const least = Math.min(...leans);
+    const most = Math.max(...leans);
+    expect(leans[0]).toBeCloseTo(least);
+    expect(leans.at(-1)).toBeCloseTo(most);
+    expect(most - least).toBeGreaterThan(0.3);
+    // Fully drawn for a moment that can be seen.
+    expect(leans.filter((l) => most - l < 0.01).length * DT).toBeGreaterThan(0.2);
+  });
+
   it('shows every volley flying and what it took when it lands', () => {
     const { level, scene, step } = setup(null, 100, 'pistol', [{ z: 45, count: 60, speed: 0, type: 'archer' }]);
     let flying = 0;

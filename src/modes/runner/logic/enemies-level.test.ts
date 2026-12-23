@@ -11,12 +11,13 @@ const groups = trackEnemies(ENEMIES_LEVEL.track);
 /** Plays with the army always at `x`: what every group took, as a share of the army, by arrows and on contact. */
 function play(x: number, frame = 1 / 60) {
   const level = createLevelRun(ENEMIES_LEVEL.track, ENEMIES_LEVEL.startArmy, 'pistol', ENEMIES_LEVEL.boss, RUNNER_CONFIG);
-  const losses = groups.map(() => ({ arrows: 0, contact: 0, before: 0 }));
+  const losses = groups.map(() => ({ arrows: 0, volleys: 0, contact: 0, before: 0 }));
   while (level.outcome === null) {
     stepLevel(level, frame, x);
     for (const { index, lost } of level.arrowHits) {
       losses[index]!.before ||= level.army.count + lost;
       losses[index]!.arrows += lost;
+      losses[index]!.volleys++;
     }
     for (const { index, lost } of level.contacts) {
       losses[index]!.before ||= level.army.count + lost;
@@ -41,7 +42,10 @@ describe('the test level for runners and archers', () => {
   it.each([-1.2, 1.2])('lets both types be felt by the small and the big army, but takes no more than a third (x = %d)', (x) => {
     const { losses } = play(x);
     for (const i of [0, 5, 9]) expect(losses[i]!.contact, `runners ${i}`).toBeGreaterThan(0.05 * losses[i]!.before);
-    for (const i of [1, 3, 6, 8]) expect(losses[i]!.arrows, `archers ${i}`).toBeGreaterThan(0.05 * losses[i]!.before);
+    for (const i of [1, 3, 6, 8]) expect(losses[i]!.arrows, `archers ${i}`).toBeGreaterThan(0.03 * losses[i]!.before);
+    // One volley as the army comes in range (#182), more from behind shields that hold.
+    for (const i of [1, 6]) expect(losses[i]!.volleys, `archers ${i}`).toBe(1);
+    expect(losses[3]!.volleys).toBeGreaterThan(1);
     for (const { arrows, contact, before } of losses) expect(arrows + contact).toBeLessThanOrEqual(before / 3);
   });
 

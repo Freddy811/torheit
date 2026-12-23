@@ -1,4 +1,4 @@
-import type { WeaponBoost, WeaponId } from '../../../core/logic/weapons.ts';
+import { CRATE_BOOSTS, type WeaponBoost, type WeaponId } from '../../../core/logic/weapons.ts';
 import { describe, expect, it } from 'vitest';
 import type { Crate } from '../../../core/logic/crates.ts';
 import { ARCHER_RANGE, ARROW_FLIGHT, groupHalfLength, type EnemyGroupInit } from '../../../core/logic/enemies.ts';
@@ -574,26 +574,33 @@ describe('LevelRun: archers (#45)', () => {
     return { level, took, firstShotAt };
   }
 
-  it('cost an army of any size with any weapon about the same share, after they have aimed', () => {
-    for (const army of [100, 1000, 5000]) {
-      for (const weapon of ['pistol', 'machineGun', 'rocket'] as const) {
-        const { level, took, firstShotAt } = pass(army, weapon);
-        expect(took, `${army} ${weapon}`).toHaveLength(2);
-        expect(1 - level.army.count / army).toBeCloseTo(0.08, 2);
-        expect(firstShotAt).toBeLessThan(ARCHER_RANGE - 5); // they aim first
+  const ARMIES = [20, 100, 1000, 5000];
+  const ANY_WEAPON = ['pistol', 'mp', 'machineGun', 'rocket'] as const;
+
+  it('shoot one volley the moment the army is in range, at the same share of any army with any weapon (#182)', () => {
+    for (const army of ARMIES) {
+      for (const weapon of ANY_WEAPON) {
+        const { took, firstShotAt } = pass(army, weapon);
+        expect(took, `${army} ${weapon}`).toEqual([Math.round(0.04 * army)]);
+        // Give or take the way they step up as the first of them fall in that very step.
+        expect(Math.abs(firstShotAt - ARCHER_RANGE), `${army} ${weapon}`).toBeLessThan(1);
       }
     }
   });
 
-  it('get fewer volleys off at an army with more range', () => {
-    const range = (percent: number) => pass(1000, 'machineGun', { damage: 0, fireRate: 0, range: percent }).took.length;
-    expect([range(0), range(20), range(40)]).toEqual([2, 1, 0]);
+  it('do not get to shoot at an army with a crate of range (#182)', () => {
+    for (const army of ARMIES) {
+      for (const weapon of ANY_WEAPON) {
+        const { took } = pass(army, weapon, { damage: 0, fireRate: 0, range: CRATE_BOOSTS.range });
+        expect(took, `${army} ${weapon}`).toEqual([]);
+      }
+    }
   });
 
   it('shoot longer from behind shields', () => {
     const wall = { z: 50, count: 100, speed: 0, hp: 100 };
     const behind = { z: 55, count: 100, speed: 0, type: 'archer' } as const;
-    expect(pass(1000, 'machineGun', undefined, [wall, behind]).took.length).toBeGreaterThan(2);
+    expect(pass(1000, 'machineGun', undefined, [wall, behind]).took.length).toBeGreaterThan(1);
   });
 
   it('never take the last soldier or a tank', () => {
