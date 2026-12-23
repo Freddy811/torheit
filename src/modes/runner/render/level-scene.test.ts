@@ -318,15 +318,17 @@ describe('LevelScene: enemy figures stay on the bridge (#110)', () => {
           scene.handle(f * DT);
           scene.update(DT, f * DT);
           if (f % 10 > 0) continue;
-          const { mesh } = scene.enemyView;
-          for (let k = 0; k < mesh.count; k++) {
-            mesh.getMatrixAt(k, matrix);
-            const x = matrix.elements[12]!;
-            const distance = -matrix.elements[14]!;
-            if (Math.abs(x) > data.track.width / 2 || distance > end - 3.5) {
-              expect.fail(`army ${army}: figure at x ${x}, ${distance} of ${end}`);
+          for (const mesh of Object.values(scene.enemyView.bodies)) {
+            if (!mesh) continue;
+            for (let k = 0; k < mesh.count; k++) {
+              mesh.getMatrixAt(k, matrix);
+              const x = matrix.elements[12]!;
+              const distance = -matrix.elements[14]!;
+              if (Math.abs(x) > data.track.width / 2 || distance > end - 3.5) {
+                expect.fail(`army ${army}: figure at x ${x}, ${distance} of ${end}`);
+              }
+              figures++;
             }
-            figures++;
           }
         }
       }

@@ -32,14 +32,14 @@ export function sideOf(row: GateRow, way: GateWay): number {
 
 /**
  * True if the last step brought something the player notices: a gate, a
- * target shot down, a fight, a bounce, the finale, a boss strike or the end.
+ * target shot down, a fight, a volley that lands, a bounce, the finale, a boss strike or the end.
  * Shots at a target that still stands do not count.
  */
 export function somethingHappened(level: LevelRun): boolean {
   return (
     level.gateEvents.some((e) => e.type === 'gate') ||
     level.hits.some((h) => h.destroyed) ||
-    level.contacts.length + level.bounces.length + level.strikes.length > 0 ||
+    level.contacts.length + level.arrowHits.length + level.bounces.length + level.strikes.length > 0 ||
     level.enteredFinale ||
     level.outcome !== null
   );

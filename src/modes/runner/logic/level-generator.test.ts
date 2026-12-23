@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isGliding } from '../../../core/logic/gate-pairs.ts';
 import { hammerLift } from '../../../core/logic/obstacles.ts';
 import { createRandom, mixSeed } from '../../../core/logic/random.ts';
-import { GATE_BLOCKS, GLIDE_BLOCKS, TARGET_BLOCKS, armsFor, blocksFor, featuresFor, obstaclesFor, round2 } from './level-blocks.ts';
+import { GATE_BLOCKS, GLIDE_BLOCKS, TARGET_BLOCKS, armsFor, blocksFor, featuresFor, foesFor, obstaclesFor, round2, withFoe } from './level-blocks.ts';
 import { checkLevel } from './level-check.ts';
 import { loadLevel, validateLevel } from './level-format.ts';
 import { MAX_SWING, attemptLevel, difficulty, generateLevel, shieldHp, winChance } from './level-generator.ts';
@@ -72,7 +72,7 @@ describe('generateLevel', () => {
 
   describe('far beyond the levels of today (#51)', () => {
     // The first attempt that passes with this seed. If the generator changes: `npm run levels -- 40 40 --dry`.
-    const far = attemptLevel(40, 40, 587)!;
+    const far = attemptLevel(40, 40, 7301)!;
 
     it('makes a valid level with everything that level 40 has (#146)', () => {
       expect(far).not.toBeNull();
@@ -226,6 +226,26 @@ describe('the blocks', () => {
     const mixed = Array.from({ length: 6 }, (_, i) => featuresFor(25 + i)!);
     const contents = mixed.flatMap((f) => f.crates.map((c) => (c.kind === 'boost' ? c.boost : c.kind)));
     expect(new Set(contents)).toEqual(new Set(['tank', 'fireRate', 'damage', 'range']));
+  });
+
+  it('bring runners and archers from level 21 on, each on its own before they come mixed (#46)', () => {
+    const foes = (number: number) => foesFor(number).map((f) => f.name);
+    expect(foes(20)).toEqual([]);
+    for (const n of [21, 22]) expect([...foes(n)].sort()).toEqual(['archers', 'runners']);
+    for (let n = 21; n < 60; n++) {
+      expect(foes(n).length, `level ${n}`).toBeGreaterThan(0);
+      // Between the first and the last section there is always a horde without them.
+      expect(foes(n).length, `level ${n}`).toBeLessThan(difficulty(n).sections - 2);
+      for (const { name, from } of foesFor(n)) expect(from, name).toBeLessThanOrEqual(n);
+    }
+  });
+
+  it('put runners and archers in place of the charge, a mixed group also in place of the second wave (#46)', () => {
+    const waves = TARGET_BLOCKS.find((b) => b.name === 'Waves and a charge')!;
+    const kinds = (number: number, name: string) => withFoe(waves, foesFor(number).find((f) => f.name === name)!).map((p) => p.kind);
+    expect(kinds(21, 'runners')).toEqual(['wave', 'wave', 'runners']);
+    expect(kinds(21, 'archers')).toEqual(['wave', 'wave', 'archers', 'charge']);
+    expect(kinds(27, 'all')).toEqual(['wave', 'mix']);
   });
 
   it('give gliding gates that are worth hitting or missing (#146)', () => {

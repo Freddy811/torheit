@@ -45,6 +45,8 @@ export interface PlayResult {
   /** Contact fights with enemy groups and the soldiers lost in them. */
   fights: number;
   fightLosses: number;
+  /** Soldiers that fell to arrows. */
+  arrowLosses: number;
   /** Soldiers lost at obstacles. */
   obstacleLosses: number;
   /** Army size when the boss fight began (0: never got there). */
@@ -79,6 +81,7 @@ function play(data: Level, sides: readonly number[], frame: number | (() => numb
   let longestIdle = 0;
   let fights = 0;
   let fightLosses = 0;
+  let arrowLosses = 0;
   let obstacleLosses = 0;
   let atBoss = 0;
   let maxFigures = 0;
@@ -94,6 +97,7 @@ function play(data: Level, sides: readonly number[], frame: number | (() => numb
     for (const h of level.obstacleHits) obstacleLosses += h.lost;
     fights += level.contacts.length;
     for (const c of level.contacts) fightLosses += c.lost;
+    for (const a of level.arrowHits) arrowLosses += a.lost;
     if (level.enteredFinale) atBoss = level.army.count;
     maxFigures = Math.max(maxFigures, figuresInView(level));
     for (const g of level.field.enemies) {
@@ -124,6 +128,7 @@ function play(data: Level, sides: readonly number[], frame: number | (() => numb
     longestIdle,
     fights,
     fightLosses,
+    arrowLosses,
     obstacleLosses,
     atBoss,
     maxFigures,
@@ -270,8 +275,9 @@ export function describeLevels(from: number, to: number): void {
         const best = bestRoute(i);
         // Most sections have a horde that gets through, not just one in the whole level.
         expect(best.fights).toBeGreaterThanOrEqual(4);
-        expect(best.fightLosses / (best.atBoss + best.fightLosses)).toBeGreaterThanOrEqual(0.05);
-        expect(best.fightLosses / (best.atBoss + best.fightLosses)).toBeLessThanOrEqual(0.25);
+        const fallen = best.fightLosses + best.arrowLosses;
+        expect(fallen / (best.atBoss + fallen)).toBeGreaterThanOrEqual(0.05);
+        expect(fallen / (best.atBoss + fallen)).toBeLessThanOrEqual(0.25);
         // Most other routes lose the whole army on the way, but there is more than one way to win.
         const results = resultsOf(i);
         expect(results.filter((r) => r.atBoss === 0).length).toBeGreaterThan(results.length / 2);
@@ -322,11 +328,12 @@ export function describeLevels(from: number, to: number): void {
         const run = createLevelRun(level.track, 1, 'pistol', level.boss, RUNNER_CONFIG);
         const extent = run.field.enemies.map((g) => ({ g, half: groupHalfLength(g.count, RUNNER_CONFIG.spacing) }));
         for (const { g, half } of extent) {
-          if (g.wake === Infinity) continue;
+          if (g.wake === Infinity && g.speed > 0) continue;
           expect(g.wake).toBeGreaterThan(Math.max(WEAPONS.pistol.range, WEAPONS.machineGun.range));
           // As soon as the player can make it out until it sets off.
           const from = g.z - Math.max(g.wake, CLEAR_AHEAD);
-          if (!isWaiting(g, from - 1e-6) || g.wake >= CLEAR_AHEAD) continue;
+          // Archers stay where they are all the time.
+          if (g.speed > 0 && (!isWaiting(g, from - 1e-6) || g.wake >= CLEAR_AHEAD)) continue;
           for (const p of trackGatePairs(level.track)) expect(Math.abs(p.distance - g.z)).toBeGreaterThan(half);
           for (const o of trackObstacles(level.track)) expect(Math.abs(o.z - g.z)).toBeGreaterThan(half + obstacleReach(o).depth / 2);
           for (const other of extent) {
@@ -370,13 +377,45 @@ export function describeLevels(from: number, to: number): void {
       });
 
       it(`${level.name}: ${i < 3 ? 'no horde has shields' : 'the hordes that storm have shields, the slow waves none'} (#117)`, () => {
-        for (const e of trackEnemies(level.track)) {
-          const shields = i >= 3 && e.speed > RUNNER_CONFIG.speed;
+        const enemies = trackEnemies(level.track);
+        /** Where the army is when the group sets off; the same for all parts of a mixed group. */
+        const start = (e: (typeof enemies)[number]): number => e.z - (e.wake ?? Infinity);
+        for (const e of enemies) {
+          // In a mixed group the shields in front walk (#46).
+          const guards = !e.type && enemies.some((other) => other.type && Math.abs(start(other) - start(e)) < 1e-6);
+          const shields = i >= 3 && (e.speed > RUNNER_CONFIG.speed || guards);
           const hp = e.hp ?? STANDARD_ENEMY_HP;
           if (!shields) expect(hp, `${e.count} at ${e.z}`).toBe(STANDARD_ENEMY_HP);
           // With a weapon from a gate the shields are as thick as it needs (#164).
           else if (i < HAND_BUILT) expect(hp).toBe(SHIELD_ENEMY_HP);
           else expect(hp, `${e.count} at ${e.z}`).toBeGreaterThanOrEqual(SHIELD_ENEMY_HP);
+        }
+      });
+    });
+
+    each(0, LEVELS.length, (level, i) => {
+      it(`${level.name}: ${i < 20 ? 'has no runners or archers yet' : 'runners and archers cost the best route some soldiers, but never many'} (#46)`, () => {
+        const enemies = trackEnemies(level.track);
+        const typed = enemies.flatMap((e, index) => (e.type ? [index] : []));
+        if (i < 20) return expect(typed).toEqual([]);
+        expect(new Set(typed.map((index) => enemies[index]!.type))).toEqual(new Set(['runner', 'archer']));
+        const { sides } = bestRoute(i);
+        const pairs = trackGatePairs(level.track);
+        const run = createLevelRun(level.track, level.startArmy, 'pistol', level.boss, RUNNER_CONFIG);
+        const taken = enemies.map(() => ({ before: 0, lost: 0 }));
+        while (run.outcome === null) {
+          const next = pairs.findIndex((p) => p.distance >= run.army.distance);
+          stepLevel(run, DT, () => besideObstacles(run, next < 0 ? 0 : sides[next]! * PLAY_LANE));
+          for (const { index, lost } of [...run.contacts, ...run.arrowHits]) {
+            taken[index]!.before ||= run.army.count + lost;
+            taken[index]!.lost += lost;
+          }
+        }
+        for (const index of typed) {
+          const { before, lost } = taken[index]!;
+          expect(lost, `${enemies[index]!.type} ${index}`).toBeGreaterThan(0);
+          // A soldier is a lot in the small armies of the first sections.
+          expect(lost, `${enemies[index]!.type} ${index}`).toBeLessThanOrEqual(Math.max(2, 0.13 * before));
         }
       });
     });

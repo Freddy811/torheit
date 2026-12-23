@@ -39,15 +39,15 @@ function setup(count: number, speed = 0, hp = STANDARD_ENEMY_HP) {
       view.update(DT, [group], 0, time);
       falling.update(DT);
     },
-    standing: () => view.mesh.count,
+    standing: () => view.bodies.plain!.count,
     fallen: () => falling.mesh.count,
     labels: () => labels,
     labelZ: () => labelZ,
     /** Scene z of the figure closest to the army. */
     front: () => {
       let z = -Infinity;
-      for (let i = 0; i < view.mesh.count; i++) {
-        view.mesh.getMatrixAt(i, m);
+      for (let i = 0; i < view.bodies.plain!.count; i++) {
+        view.bodies.plain!.getMatrixAt(i, m);
         z = Math.max(z, m.elements[14]!);
       }
       return z;
@@ -99,7 +99,7 @@ describe('EnemiesView: enemies that were hit fall (#111)', () => {
     s.frame();
     const positions = () =>
       Array.from({ length: s.standing() }, (_, i) => {
-        s.view.mesh.getMatrixAt(i, m);
+        s.view.bodies.plain!.getMatrixAt(i, m);
         return [m.elements[12]!, m.elements[14]!] as const;
       });
     for (let f = 0; f < 60; f++) {
@@ -119,7 +119,7 @@ describe('EnemiesView: enemies that were hit fall (#111)', () => {
     const rear = front - 2 * groupHalfLength(5000, FORMATION_SPACING);
     const figures = () =>
       Array.from({ length: s.standing() }, (_, i) => {
-        s.view.mesh.getMatrixAt(i, m);
+        s.view.bodies.plain!.getMatrixAt(i, m);
         const e = m.elements;
         return { x: e[12]!, z: e[14]!, size: Math.hypot(e[0]!, e[1]!, e[2]!) };
       });
@@ -204,9 +204,10 @@ describe('EnemiesView: enemies that were hit fall (#111)', () => {
 describe('EnemiesView: shields (#117)', () => {
   /** Shields brighter than at rest. */
   const lit = (view: EnemiesView) => {
-    const colors = view.shields!.instanceColor!;
     let n = 0;
-    for (let i = 0; i < view.shields!.count; i++) if (colors.getX(i) > 1.01) n++;
+    for (const { count, instanceColor } of [view.shields!, view.battered!]) {
+      for (let i = 0; i < count; i++) if (instanceColor!.getX(i) > 1.01) n++;
+    }
     return n;
   };
 
@@ -220,7 +221,7 @@ describe('EnemiesView: shields (#117)', () => {
     const shield = new THREE.Matrix4();
     expect([s.view.shields!.visible, s.view.shields!.count]).toEqual([true, 20]);
     for (let i = 0; i < 20; i++) {
-      s.view.mesh.getMatrixAt(i, m);
+      s.view.bodies.plain!.getMatrixAt(i, m);
       s.view.shields!.getMatrixAt(i, shield);
       expect(shield).toEqual(m);
     }
@@ -256,23 +257,76 @@ describe('EnemiesView: shields (#117)', () => {
     for (let t = 0; t < 0.5; t += DT) s.frame();
     expect(lit(s.view)).toBe(0);
   });
+
+  it('stay darker after a hit and break when they have lost a good part of their HP (#46)', () => {
+    const s = setup(1, 0, 10);
+    const color = (mesh: THREE.InstancedMesh | null) => mesh!.instanceColor!.getX(0);
+    const calm = () => {
+      for (let t = 0; t < 1; t += DT) s.frame();
+      return [s.view.shields!.count, s.view.battered!.count];
+    };
+    expect(calm()).toEqual([1, 0]);
+    expect(color(s.view.shields)).toBeCloseTo(1);
+    s.frame(0, DT / 2, 1);
+    expect(calm()).toEqual([1, 0]);
+    expect(color(s.view.shields)).toBeLessThan(0.8);
+    s.frame(0, DT / 2, 4);
+    expect(calm()).toEqual([0, 1]);
+    const half = color(s.view.battered);
+    s.frame(0, DT / 2, 4);
+    calm();
+    expect(color(s.view.battered)).toBeLessThan(half);
+    s.view.reset();
+    expect(calm()).toEqual([1, 0]);
+  });
+
+  it('let the ones with the worst shields fall first (#46)', () => {
+    const s = setup(20, 0, 10);
+    for (let i = 0; i < 6; i++) s.frame(0, DT / 2, 1);
+    s.frame(0, DT / 2, 4);
+    s.frame();
+    const hurt = () => {
+      let n = s.view.battered!.count;
+      for (let i = 0; i < s.view.shields!.count; i++) if (Math.abs(s.view.shields!.instanceColor!.getZ(i) - 1) > 1e-6) n++;
+      return n;
+    };
+    for (let t = 0; t < 1; t += DT) s.frame();
+    const before = hurt();
+    expect(before).toBeGreaterThan(1);
+    s.frame(1, DT / 2, 0);
+    for (let t = 0; t < 1; t += DT) s.frame();
+    expect(hurt()).toBe(before - 1);
+  });
 });
 
 describe('EnemiesView: types (#45)', () => {
   const groups = ([{ type: 'runner' }, { type: 'archer' }, {}] as const).map((type, i) => ({ count: 5, z: 20 + 10 * i, speed: 0, ...type }));
   const numbers = { add: () => {} } as unknown as NumberLabels;
 
-  it('gives runners, archers and all others a colour and size of their own', () => {
+  it('gives runners, archers and all others a body of their own (#46)', () => {
     const view = new EnemiesView(groups, numbers);
     view.update(DT, groups.map(createEnemyGroup), 0, 0);
-    const looks = [0, 5, 10].map((i) => {
-      const color = new THREE.Color();
-      view.mesh.getColorAt(i, color);
-      view.mesh.getMatrixAt(i, m);
-      return { color: color.getHexString(), height: new THREE.Vector3().setFromMatrixScale(m).y.toFixed(2) };
+    const bodies = [view.bodies.plain!, view.bodies.runner!, view.bodies.archer!];
+    expect(bodies.map((mesh) => [mesh.count, mesh.visible])).toEqual([[5, true], [5, true], [5, true]]);
+    const size = bodies.map(({ geometry }) => {
+      geometry.computeBoundingBox();
+      return geometry.boundingBox!.getSize(new THREE.Vector3());
     });
-    expect(new Set(looks.map((l) => l.color)).size).toBe(3);
-    expect(new Set(looks.map((l) => l.height)).size).toBe(3);
+    // Runners are stretched out along the way, archers taller and wider with the bow, shapes that show at any size.
+    expect(size[1]!.z).toBeGreaterThan(2 * size[0]!.z);
+    expect(size[2]!.y).toBeGreaterThan(1.2 * size[0]!.y);
+    expect(size[2]!.x).toBeGreaterThan(1.4 * size[0]!.x);
+  });
+
+  it('gives runners a smaller shield than the others (#46)', () => {
+    const size = ([undefined, 'runner'] as const).map((type) => {
+      const init = { count: 1, z: 20, speed: 0, hp: 20, ...(type ? { type } : {}) };
+      const view = new EnemiesView([init], numbers);
+      view.update(DT, [createEnemyGroup(init)], 0, 0);
+      view.shields!.getMatrixAt(0, m);
+      return m.getMaxScaleOnAxis();
+    });
+    expect(size[1]!).toBeLessThan(0.7 * size[0]!);
   });
 
   it('shows arrows until they land, and has none without archers', () => {
@@ -286,6 +340,6 @@ describe('EnemiesView: types (#45)', () => {
     expect(view.arrows!.active).toBe(0);
     const plain = new EnemiesView([groups[2]!], numbers);
     expect(plain.arrows).toBeNull();
-    expect(plain.mesh.instanceColor).toBeNull();
+    expect([plain.bodies.runner, plain.bodies.archer]).toEqual([null, null]);
   });
 });

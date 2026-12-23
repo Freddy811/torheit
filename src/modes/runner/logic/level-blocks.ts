@@ -15,6 +15,9 @@
  * From level 7 on there are weapon gates (`armsFor`, #171), from level 21 on
  * (#146) also gliding gates (`GLIDE_BLOCKS`) and crates with tanks and upgrades; `featuresFor` says which level has what.
  *
+ * Runners and archers (`FOE_BLOCKS`, #46) come from level 21 on, too, in place of
+ * a horde with shields; `foesFor` says how many of which.
+ *
  * Obstacles (`OBSTACLE_BLOCKS`, #135) come on top of the targets: every army
  * can dodge them, so the hordes behind them stay as big as without.
  *
@@ -229,8 +232,13 @@ export const GLIDE_BLOCKS: readonly GlideBlock[] = [
 /** One target behind a gate. `meet` as in `GroupPlan`, `after` as in `CratePlan`. */
 export type TargetPart =
   | { readonly kind: 'wave'; readonly meet: number } // slow, falls under fire
-  | { readonly kind: 'charge'; readonly meet: number } // fast and with shields, most of it gets through
+  | { readonly kind: 'charge'; readonly meet: number; readonly share?: number } // fast and with shields, most of it gets through; `share` of the usual loss
+  | { readonly kind: 'runners'; readonly meet: number } // the same, but much faster
+  | { readonly kind: 'archers'; readonly meet: number } // stand there and shoot
+  | { readonly kind: 'mix'; readonly of: readonly MixPart[] } // close behind each other, from front to back
   | { readonly kind: 'crate'; readonly after: number; readonly content: 'weapon' | 'soldiers' | 'feature' };
+
+export type MixPart = 'shields' | 'archers' | 'runners';
 
 /**
  * Where a target block may stand: behind the first gate (`start`), in
@@ -287,6 +295,42 @@ export const TARGET_BLOCKS: readonly TargetBlock[] = [
   },
 ];
 
+/** What a level from 21 on has in place of a horde with shields (#46). */
+export type Foe = 'runners' | 'archers' | 'guarded archers' | 'archers and runners' | 'all';
+
+export interface FoeBlock {
+  readonly name: Foe;
+  readonly from: number;
+  /** Takes the place of the charge … */
+  readonly parts: readonly TargetPart[];
+  /** … and of the second wave: a mixed group needs the room. The first one then comes a bit sooner, so that it is gone before the runners are there. */
+  readonly alone: boolean;
+  /** The last section it may stand in, counted from 0: later armies are so big that a group of three has no room. */
+  readonly until?: number;
+}
+
+/** Each type first on its own, in levels 21 and 22, then also in mixed groups. */
+export const FOE_BLOCKS: readonly FoeBlock[] = [
+  { name: 'runners', from: 21, alone: false, parts: [{ kind: 'runners', meet: 53 }] },
+  { name: 'archers', from: 21, alone: false, parts: [{ kind: 'archers', meet: 52 }, { kind: 'charge', meet: 53, share: 0.5 }] },
+  { name: 'guarded archers', from: 23, alone: true, parts: [{ kind: 'mix', of: ['shields', 'archers'] }] },
+  { name: 'archers and runners', from: 23, alone: true, parts: [{ kind: 'mix', of: ['archers', 'runners'] }] },
+  { name: 'all', from: 25, alone: true, until: 3, parts: [{ kind: 'mix', of: ['shields', 'archers', 'runners'] }] },
+];
+
+/** Any sooner, and slow waves would be under fire before the gate. */
+const EARLY_WAVE = 22;
+
+/** The parts of `block` with `foe` in it. */
+export function withFoe(block: TargetBlock, foe: FoeBlock): readonly TargetPart[] {
+  let waves = 0;
+  return block.parts.flatMap((part) => {
+    if (part.kind === 'charge') return foe.parts;
+    if (part.kind !== 'wave' || !foe.alone) return [part];
+    return waves++ > 0 ? [] : [{ ...part, meet: EARLY_WAVE }];
+  });
+}
+
 export interface ObstacleBlock {
   readonly kind: ObstacleKind;
   /** The level that introduces it. */
@@ -327,7 +371,7 @@ export interface Arms {
 }
 
 /** Levels from 31 on repeat the mix of 25 to 30. */
-const mixed = (number: number): number => (number <= 30 ? number : 25 + ((number - 25) % 6));
+export const mixed = (number: number): number => (number <= 30 ? number : 25 + ((number - 25) % 6));
 
 /**
  * For each level, gate by gate: whether the weapon is the right choice. The first gate has the machine gun, all others
@@ -414,6 +458,24 @@ const FEATURES: Readonly<Record<number, Features>> = {
 
 /** What level `number` has on top, null before 21. */
 export const featuresFor = (number: number): Features | null => FEATURES[mixed(number)] ?? null;
+
+/** Runners and archers in every level from 21 on, but never in all of its sections. */
+const FOES: Readonly<Record<number, readonly Foe[]>> = {
+  21: ['runners', 'archers'],
+  22: ['archers', 'runners'],
+  23: ['guarded archers', 'runners'],
+  24: ['archers and runners', 'archers'],
+  25: ['guarded archers', 'runners'],
+  26: ['archers', 'runners'],
+  27: ['all'],
+  28: ['archers and runners'],
+  29: ['archers', 'runners'],
+  30: ['all', 'archers'],
+};
+
+/** The blocks level `number` has in place of some of its charges, none before 21. */
+export const foesFor = (number: number): readonly FoeBlock[] =>
+  (FOES[mixed(number)] ?? []).map((name) => FOE_BLOCKS.find((b) => b.name === name)!);
 
 /** The blocks of one role that level `number` may use. */
 export function blocksFor<B extends { readonly from: number; readonly role: string }>(

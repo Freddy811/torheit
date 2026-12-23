@@ -19,9 +19,9 @@ import { createRandom } from '../logic/random.ts';
 import { closeGap, pickFront, refillGap } from '../logic/ranks.ts';
 import { FORMATION_SPACING } from './army-view.ts';
 import type { FallingView } from './falling-view.ts';
-import { ENEMY_RED, createFigureGeometry } from './figure.ts';
+import { ENEMY_RED, createArcherGeometry, createFigureGeometry, createRunnerGeometry } from './figure.ts';
 import { ImpactDelay } from './impact-delay.ts';
-import { colored, merge, uploadFirst } from './instances.ts';
+import { colored, merge, uploadFirst, type UploadRange } from './instances.ts';
 import type { NumberLabels } from './number-label.ts';
 import { Projectiles } from './projectiles.ts';
 
@@ -51,10 +51,15 @@ import { Projectiles } from './projectiles.ts';
  * Enemies with more HP than the standard carry a big shield (#117). A hit that
  * kills nobody still shows: as the shots land, some at the front stagger and
  * their shields light up. Thicker shields (`shieldTier`) are bigger and of
- * another metal (#164).
+ * another metal (#164). What a shield took stays visible (#46): it gets darker
+ * and at `BATTERED` breaks in half. The logic only knows the damage of
+ * the one in front; here it is spread over those that were seen to be hit, and
+ * whoever has the worst shield falls first.
  *
- * Draw calls: all standing figures of all groups are one InstancedMesh (hidden
- * when empty), all shields another one (hidden while there are none in sight);
+ * Runners and archers have a body of their own (#46), and runners only a small shield.
+ *
+ * Draw calls: all standing figures of a kind (`KINDS`) are one InstancedMesh, whole
+ * shields another one and broken ones a third, each hidden while there are none in sight;
  * the numbers go into the shared `NumberLabels` batch. Nothing is allocated
  * per frame apart from the label strings.
  *
@@ -119,15 +124,21 @@ const CLANK_FADE = 5;
 const CLANK_PUSH = 0.22;
 const CLANK_LEAN = 0.45;
 
-/**
- * What tells the types apart for now (#45): colour, width and height, and how
- * far they lean forwards. Silhouettes of their own follow with #46.
- */
-const TYPE_LOOKS: Readonly<Record<EnemyType, { readonly color: THREE.Color; readonly width: number; readonly height: number; readonly lean: number }>> = {
-  runner: { color: new THREE.Color('#ff9d1f'), width: 0.75, height: 0.95, lean: 0.3 },
-  archer: { color: new THREE.Color('#9a3df0'), width: 1, height: 1.15, lean: 0 },
+/** From this share of its HP on, a shield is drawn broken. */
+const BATTERED = 0.3;
+/** How dark a shield is after the first hit and right before it gives way, as a share of its colour. */
+const WORN_DARK = [0.65, 0.3] as const;
+
+/** Enemies without a type, with or without a shield, and the types (#46). */
+type Kind = 'plain' | EnemyType;
+const KINDS: readonly Kind[] = ['plain', 'runner', 'archer'];
+/** How far each kind leans forwards, and the size of its shield. */
+const LOOKS: Readonly<Record<Kind, { readonly lean: number; readonly shield: number }>> = {
+  plain: { lean: LEAN, shield: 1 },
+  runner: { lean: 0.12, shield: 0.6 },
+  archer: { lean: 0, shield: 1 },
 };
-const PLAIN_LOOK = { color: new THREE.Color(ENEMY_RED), width: 1, height: 1, lean: LEAN };
+const kindOf = (group: { readonly type?: EnemyType }): Kind => group.type ?? 'plain';
 /** Archers lean back while they aim, the further the closer the volley is. */
 const AIM_LEAN = 0.4;
 
@@ -156,9 +167,22 @@ function createShieldGeometry(): THREE.BufferGeometry {
   ]);
 }
 
-function createShields(capacity: number): THREE.InstancedMesh {
+/** What is left of a broken shield: a jagged lower half with one tall splinter, so the red figure behind it shows. */
+function createBatteredShieldGeometry(): THREE.BufferGeometry {
+  const plate = (w: number, h: number, depth: number, z: number): THREE.BufferGeometry => {
+    const outline = [[-1, -1], [1, -1], [1, 0.05], [0.55, -0.25], [0.2, 0.15], [-0.2, -0.1], [-0.5, 0.9], [-1, 0.65]] as const;
+    const shape = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x * w, y * h)));
+    return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, 0.45, z);
+  };
+  return merge([
+    colored(plate(0.25, 0.32, 0.05, -0.265), new THREE.Color(SHIELD_RIM)),
+    colored(plate(0.18, 0.25, 0.05, -0.29), new THREE.Color(SHIELD_STEEL)),
+  ]);
+}
+
+function createShields(geometry: THREE.BufferGeometry, capacity: number): THREE.InstancedMesh {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  const mesh = new THREE.InstancedMesh(createShieldGeometry(), material, capacity);
+  const mesh = new THREE.InstancedMesh(geometry, material, capacity);
   mesh.frustumCulled = false;
   mesh.count = 0;
   mesh.visible = false;
@@ -168,14 +192,35 @@ function createShields(capacity: number): THREE.InstancedMesh {
   return mesh;
 }
 
+function createBodies(kind: Kind, capacity: number): THREE.InstancedMesh {
+  const geometry = { plain: createFigureGeometry, runner: createRunnerGeometry, archer: createArcherGeometry }[kind]();
+  const material = new THREE.MeshLambertMaterial(kind === 'plain' ? { color: ENEMY_RED, flatShading: true } : { vertexColors: true, flatShading: true });
+  const mesh = new THREE.InstancedMesh(geometry, material, capacity);
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  mesh.visible = false;
+  return mesh;
+}
+
+/** Shows the first `count` instances and uploads only those: the buffer holds every horde of the level. */
+function show(mesh: THREE.InstancedMesh, count: number, matrixRange: UploadRange, colorRange?: UploadRange): void {
+  mesh.count = count;
+  mesh.visible = count > 0;
+  if (count === 0) return;
+  uploadFirst(mesh.instanceMatrix, count, matrixRange);
+  if (colorRange) uploadFirst(mesh.instanceColor!, count, colorRange);
+}
+
 export class EnemiesView {
-  readonly mesh: THREE.InstancedMesh;
-  /** The shields, a child of `mesh`; null if no group has any. */
+  /** Everything but the numbers. */
+  readonly group = new THREE.Group();
+  /** The standing figures of each kind; null if the level has none of it. */
+  readonly bodies: Readonly<Record<Kind, THREE.InstancedMesh | null>>;
+  /** The whole shields and the broken ones; null if no group has any. */
   readonly shields: THREE.InstancedMesh | null;
-  /** The archers' arrows, drawn beside `mesh`; null if there are no archers. */
+  readonly battered: THREE.InstancedMesh | null;
+  /** The archers' arrows; null if there are no archers. */
   readonly arrows: Projectiles | null;
-  /** Some group is of a type: every figure has a colour of its own. */
-  private readonly typed: boolean;
 
   /** Kills dealt by the logic but not yet landed, per group index. */
   private readonly impacts = new ImpactDelay();
@@ -204,17 +249,26 @@ export class EnemiesView {
   private readonly posZ: Float32Array[];
   /** Per figure of a group with shields: 1 right after a hit on its shield, decays to 0. Empty for other groups. */
   private readonly clank: Float32Array[];
+  /** The same for the share of its HP a shield has lost, up to 1, and per group what a single shot takes. */
+  private readonly wear: Float32Array[];
+  private readonly wearPerShot: Float32Array;
   /** Distance front row − label, following the drawn horde's length softly. */
   private readonly middle: Float32Array;
   private readonly random = createRandom(0x6c078965);
 
   private readonly dummy = new THREE.Object3D();
-  private readonly typeScale = new THREE.Vector3();
   private readonly offset = { x: 0, z: 0 };
-  private readonly uploadRange = { start: 0, count: 0 };
-  private readonly figureColorRange = { start: 0, count: 0 };
+  /** Figures placed in this frame, per kind. */
+  private readonly placed: Record<Kind, number> = { plain: 0, runner: 0, archer: 0 };
+  private readonly ranges: Readonly<Record<Kind, UploadRange>> = {
+    plain: { start: 0, count: 0 },
+    runner: { start: 0, count: 0 },
+    archer: { start: 0, count: 0 },
+  };
   private readonly shieldRange = { start: 0, count: 0 };
   private readonly shieldColorRange = { start: 0, count: 0 };
+  private readonly batteredRange = { start: 0, count: 0 };
+  private readonly batteredColorRange = { start: 0, count: 0 };
   private readonly color = new THREE.Color();
   private readonly onLand = (key: number): void => {
     this.punch[key] = 1;
@@ -223,7 +277,13 @@ export class EnemiesView {
     const figures = this.figures[key]!;
     if (figures === 0) return;
     this.punch[key] = 1;
-    for (let i = Math.min(shots, MAX_CLANKS); i > 0; i--) this.clank[key]![pickFront(this.posZ[key]!, figures, this.random)] = 1;
+    const clanks = Math.min(shots, MAX_CLANKS);
+    const wear = (this.wearPerShot[key]! * shots) / clanks;
+    for (let i = clanks; i > 0; i--) {
+      const k = pickFront(this.posZ[key]!, figures, this.random);
+      this.clank[key]![k] = 1;
+      this.wear[key]![k] = Math.min(1, this.wear[key]![k]! + wear);
+    }
   };
 
   constructor(
@@ -250,31 +310,33 @@ export class EnemiesView {
     this.posX = sizes.map((size) => new Float32Array(size));
     this.posZ = sizes.map((size) => new Float32Array(size));
     this.clank = sizes.map((size, i) => new Float32Array((groups[i]!.hp ?? STANDARD_ENEMY_HP) > STANDARD_ENEMY_HP ? size : 0));
-    const capacity = sizes.reduce((sum, size) => sum + size, 0);
-    const material = new THREE.MeshLambertMaterial({ color: ENEMY_RED, flatShading: true });
-    this.mesh = new THREE.InstancedMesh(createFigureGeometry(), material, Math.max(1, capacity));
-    this.typed = groups.some((g) => g.type !== undefined);
-    if (this.typed) {
-      // Creates the instance colour buffer once, up front.
-      material.color.set('#ffffff');
-      for (let i = 0; i < capacity; i++) this.mesh.setColorAt(i, PLAIN_LOOK.color);
-    }
-    this.arrows = groups.some((g) => g.type === 'archer') ? createArrows() : null;
-    this.mesh.frustumCulled = false;
+    this.wear = this.clank.map(({ length }) => new Float32Array(length));
+    this.wearPerShot = new Float32Array(n);
+    const bodies = (kind: Kind): THREE.InstancedMesh | null => {
+      const capacity = sizes.reduce((sum, size, i) => sum + (kindOf(groups[i]!) === kind ? size : 0), 0);
+      return capacity > 0 ? createBodies(kind, capacity) : null;
+    };
+    this.bodies = { plain: bodies('plain'), runner: bodies('runner'), archer: bodies('archer') };
+    this.arrows = this.bodies.archer ? createArrows() : null;
     const shields = this.clank.reduce((sum, { length }) => sum + length, 0);
-    this.shields = shields > 0 ? createShields(shields) : null;
-    if (this.shields) this.mesh.add(this.shields);
+    this.shields = shields > 0 ? createShields(createShieldGeometry(), shields) : null;
+    this.battered = shields > 0 ? createShields(createBatteredShieldGeometry(), shields) : null;
+    for (const mesh of [this.bodies.plain, this.bodies.runner, this.bodies.archer, this.shields, this.battered, this.arrows?.mesh]) {
+      if (mesh) this.group.add(mesh);
+    }
     this.reset();
   }
 
   /**
    * Reports a `HitEvent` on group `index`: `killed` enemies died in the
    * logic, the tracers need `delay` seconds to get there (`shotFlightTime`).
-   * `shots`: how many hit, for the shields.
+   * `shots`: how many hit, and `damage`: what they did together, for the shields.
    */
-  hit(index: number, killed: number, delay: number, shots = killed): void {
+  hit(index: number, killed: number, delay: number, shots = killed, damage = shots): void {
     this.impacts.report(index, killed, delay);
-    if (this.clank[index]!.length > 0) this.clanks.report(index, shots, delay);
+    if (this.clank[index]!.length === 0 || shots === 0) return;
+    this.clanks.report(index, shots, delay);
+    this.wearPerShot[index] = damage / shots / this.groups[index]!.hp!;
   }
 
   /**
@@ -337,13 +399,14 @@ export class EnemiesView {
     this.impacts.update(dt, this.onLand);
     this.clanks.update(dt, this.onClank);
     this.arrows?.update(dt);
-    const capacity = this.mesh.instanceMatrix.count;
 
     const glide = 1 - Math.exp(-CLOSE_RATE * Math.max(0, dt));
     const maxStep = RUN_SPEED * Math.max(0, dt);
 
-    let figures = 0;
+    const { placed } = this;
+    placed.plain = placed.runner = placed.archer = 0;
     let shields = 0;
+    let battered = 0;
     for (let i = 0; i < this.groups.length; i++) {
       const group = states[i]!;
       this.punch[i] = Math.max(0, this.punch[i]! - dt * 8);
@@ -393,13 +456,14 @@ export class EnemiesView {
       for (; refills > 0; refills--) {
         const k = this.fall(i, before, speed);
         const newX = (2 * this.random() - 1) * GROUP_FORMATION.halfWidth(GROUP_MAX_FIGURES);
-        refillGap(posX, posZ, before, k, newX, APPEAR_Z + this.random() * SCATTER);
+        refillGap(posX, posZ, before, k, newX, APPEAR_Z + this.random() * SCATTER, this.wear[i]!.length > 0 ? this.wear[i] : undefined);
       }
-      for (let left = before; left > n; left--) closeGap(posX, posZ, left, this.fall(i, left, speed));
+      for (let left = before; left > n; left--) closeGap(posX, posZ, left, this.fall(i, left, speed), -1, this.wear[i]!.length > 0 ? this.wear[i] : undefined);
       this.figures[i] = n;
       if (n === 0) continue;
 
       const clank = this.clank[i]!;
+      const wear = this.wear[i]!;
       const hasShields = clank.length > 0;
       const look = SHIELD_LOOKS[shieldTier(group.hp)];
       const halfLength = groupHalfLength(n, FORMATION_SPACING);
@@ -408,9 +472,11 @@ export class EnemiesView {
       const waiting = isWaiting(group, armyDistance);
       const stride = waiting ? 5 : 8 + group.speed * 0.5;
       const hop = waiting || group.type === 'archer' ? 0.03 : 0.08;
-      const kind = group.type ? TYPE_LOOKS[group.type] : PLAIN_LOOK;
-      const lean = kind.lean - AIM_LEAN * (1 - group.reload / ARCHER_RELOAD);
-      for (let k = 0; k < n && figures < capacity; k++) {
+      const kind = kindOf(group);
+      const bodies = this.bodies[kind]!;
+      const shieldSize = look.size * LOOKS[kind].shield;
+      const lean = LOOKS[kind].lean - AIM_LEAN * (1 - group.reload / ARCHER_RELOAD);
+      for (let k = 0; k < n; k++) {
         GROUP_FORMATION.offset(k, n, this.offset);
         const wayX = this.offset.x - posX[k]!;
         const wayZ = halfLength + this.offset.z - posZ[k]!;
@@ -424,45 +490,37 @@ export class EnemiesView {
         this.dummy.position.set(gx + px, Math.abs(Math.sin(phase)) * (hop + HURRY_HOP * hurry), -(front + pz + CLANK_PUSH * hit));
         this.dummy.rotation.set(lean + HURRY_LEAN * hurry - CLANK_LEAN * hit, Math.PI, Math.sin(phase) * 0.08);
         this.dummy.scale.setScalar(Math.max(1e-3, Math.min(1, (APPEAR_Z - pz) / GROW_WAY)));
-        if (this.typed) {
-          this.dummy.scale.multiply(this.typeScale.set(kind.width, kind.height, kind.width));
-          this.mesh.setColorAt(figures, kind.color);
-        }
         this.dummy.updateMatrix();
-        this.mesh.setMatrixAt(figures++, this.dummy.matrix);
+        bodies.setMatrixAt(placed[kind]++, this.dummy.matrix);
         if (!hasShields) continue;
-        if (look.size !== 1) {
-          this.dummy.scale.multiplyScalar(look.size);
+        if (shieldSize !== 1) {
+          this.dummy.scale.multiplyScalar(shieldSize);
           this.dummy.updateMatrix();
         }
-        this.shields!.setMatrixAt(shields, this.dummy.matrix);
+        const worn = wear[k]!;
+        const broken = worn >= BATTERED;
+        const shield = broken ? this.battered! : this.shields!;
+        const at = broken ? battered++ : shields++;
+        shield.setMatrixAt(at, this.dummy.matrix);
         const [red, green, blue] = SHIELD_LIT;
-        const [r, g, b] = look.tint;
+        const dark = worn > 0 ? WORN_DARK[0] + (WORN_DARK[1] - WORN_DARK[0]) * worn : 1;
+        const r = look.tint[0] * dark;
+        const g = look.tint[1] * dark;
+        const b = look.tint[2] * dark;
         this.color.setRGB(r * (1 + (red - 1) * hit), g * (1 + (green - 1) * hit), b * (1 + (blue - 1) * hit));
-        this.shields!.setColorAt(shields++, this.color);
+        shield.setColorAt(at, this.color);
       }
 
       const size = (0.9 + 0.15 * this.punch[i]!) * ls;
       this.labels.add(String(shown), gx, 1.7 * ls, -(front + this.middle[i]!), size, String(start).length);
     }
 
-    this.mesh.count = figures;
-    this.mesh.visible = figures > 0;
-    if (this.shields) {
-      this.shields.count = shields;
-      this.shields.visible = shields > 0;
-      if (shields > 0) {
-        uploadFirst(this.shields.instanceMatrix, shields, this.shieldRange);
-        uploadFirst(this.shields.instanceColor!, shields, this.shieldColorRange);
-      }
+    for (const kind of KINDS) {
+      const mesh = this.bodies[kind];
+      if (mesh) show(mesh, placed[kind], this.ranges[kind]);
     }
-    if (figures === 0) return;
-    // Upload only the figures in use: the buffer holds every horde of the level.
-    const matrices = this.mesh.instanceMatrix;
-    this.uploadRange.count = figures * 16;
-    matrices.updateRanges[0] = this.uploadRange;
-    matrices.needsUpdate = true;
-    if (this.typed) uploadFirst(this.mesh.instanceColor!, figures, this.figureColorRange);
+    if (this.shields) show(this.shields, shields, this.shieldRange, this.shieldColorRange);
+    if (this.battered) show(this.battered, battered, this.batteredRange, this.batteredColorRange);
   }
 
   /** Back to the start of a run: every group at its start, no effects. */
@@ -471,6 +529,7 @@ export class EnemiesView {
     this.clanks.clear();
     this.arrows?.clear();
     for (const clank of this.clank) clank.fill(0);
+    for (const wear of this.wear) wear.fill(0);
     this.groups.forEach((g, i) => {
       this.front[i] = g.z - groupHalfLength(g.count, FORMATION_SPACING);
       this.x[i] = g.x ?? 0;
@@ -489,16 +548,21 @@ export class EnemiesView {
     this.contactGap.fill(0);
     this.unseen.fill(0);
     this.punch.fill(0);
-    this.mesh.count = 0;
-    this.mesh.visible = false;
+    for (const mesh of [this.bodies.plain, this.bodies.runner, this.bodies.archer, this.shields, this.battered]) {
+      if (!mesh) continue;
+      mesh.count = 0;
+      mesh.visible = false;
+    }
   }
 
-  /** One of the first `n` figures of group `i` falls, most likely near the front. Returns its index. */
+  /** One of the first `n` figures of group `i` falls: the one whose shield took most, else one most likely near the front. Returns its index. */
   private fall(i: number, n: number, speed: number): number {
-    const k = pickFront(this.posZ[i]!, n, this.random);
+    let k = pickFront(this.posZ[i]!, n, this.random);
+    const wear = this.wear[i]!;
+    if (wear.length > 0) for (let j = 0; j < n; j++) if (wear[j]! > wear[k]!) k = j;
     const z = this.posZ[i]![k]!;
     // One that only just appears goes unseen.
-    if (z < APPEAR_Z - GROW_WAY) this.falling?.enemy(this.x[i]! + this.posX[i]![k]!, -(this.front[i]! + z), speed);
+    if (z < APPEAR_Z - GROW_WAY) this.falling?.enemy(this.x[i]! + this.posX[i]![k]!, -(this.front[i]! + z), speed, this.groups[i]!.type);
     return k;
   }
 

@@ -95,13 +95,12 @@ export class LevelScene {
     this.armyObstacles = { states: level.obstacles, hits: level.obstacleHits, time: 0 };
     this.obstacleView = new ObstaclesView(trackObstacles(track), track.width);
     this.bossView = new BossView(level.boss, labels, track.width);
-    if (this.enemyView.arrows) this.group.add(this.enemyView.arrows.mesh);
     this.group.add(
       new Track(track).group,
       this.gateView.group,
       this.crateView.group,
       this.obstacleView.group,
-      this.enemyView.mesh,
+      this.enemyView.group,
       this.falling.mesh,
       this.tanks.mesh,
       this.bossView.group,
@@ -160,7 +159,7 @@ export class LevelScene {
       // Same path as the final tracer: from the army centre to the target.
       const delay = shotFlightTime(shooter, Math.hypot(e.x - army.x, at - army.distance));
       if (target.kind === 'crate') this.crateView.hit(target.index, e.damage, delay);
-      else if (target.kind === 'enemy') this.enemyView.hit(target.index, e.killed, delay, e.shots);
+      else if (target.kind === 'enemy') this.enemyView.hit(target.index, e.killed, delay, e.shots, e.damage);
       else if (target.kind === 'gate') this.gateView.hit(target.index, e.shots, delay);
       else this.bossView.hit(e.damage, delay);
 
