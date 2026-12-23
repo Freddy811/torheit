@@ -42,9 +42,9 @@ const RUNNING = 0.5;
 
 /** How fast a tank follows the ends of the formation, in 1/s: soon where the logic has it, without a jump. */
 const TANK_RATE = 12;
-/** Soldiers whose place is under a tank walk beside it: nobody nearer to its middle than `ASIDE_FROM`, those up to `ASIDE_TO` close up. */
-const ASIDE_FROM = TANK_WIDTH / 2 + 0.16;
-const ASIDE_TO = 1.4;
+/** Soldiers whose place is under the tanks walk beside them: nobody nearer than `ASIDE_GAP`, those up to `ASIDE_CLOSER` further out close up. */
+const ASIDE_GAP = 0.16;
+const ASIDE_CLOSER = 0.74;
 /** Ahead of and behind a tank they get out of the way over this distance. */
 const ASIDE_BLEND = 0.3;
 
@@ -97,6 +97,8 @@ export class ArmyView {
   readonly mesh: THREE.InstancedMesh;
   /** Per tank (its slot): how much room the soldiers make for it, 0 (there is none) to 1. */
   readonly tankRoom = new Float32Array(MAX_TANKS);
+  /** Per tank (its slot): how far from the army's middle it is drawn sideways. */
+  readonly tankAside = new Float32Array(MAX_TANKS);
   private readonly dummy = new THREE.Object3D();
   private readonly target = { x: 0, z: 0 };
   /** Current offset of each drawn figure from the army centre. */
@@ -156,15 +158,14 @@ export class ArmyView {
     return this.halfLength * this.shape.length;
   }
 
-  /** Where the middle of tank `slot` is drawn, from the army's middle along scene z: as in the logic (`tankOffset`). */
-  tankZ(slot: number): number {
-    const z = -tankOffset(slot, this.tankHalfLength) * this.shape.length;
-    return Math.max(-this.tankLimit, Math.min(this.tankLimit, z));
+  /** Where the middle of the tanks is drawn, from the army's middle along scene z: as in the logic (`tankOffset`). */
+  get tankZ(): number {
+    return -Math.min(this.tankLimit, tankOffset(this.tankHalfLength) * this.shape.length);
   }
 
-  /** The same sideways, for a tank at `tankZ`: on the middle line, bent like the army while it steers. */
-  tankX(tankZ: number): number {
-    return this.shape.shiftX + trailOffset(this.tail, tankZ, this.halfLength);
+  /** The same sideways, for tank `slot`: bent like the army while it steers. */
+  tankX(slot: number): number {
+    return this.shape.shiftX + this.tankAside[slot]! + trailOffset(this.tail, this.tankZ, this.halfLength);
   }
 
   /** Forgets the figures, so the next `update` starts a new army instead of showing losses. */
@@ -259,8 +260,7 @@ export class ArmyView {
     this.halfLength += (ARMY_FORMATION.halfLength(size) - this.halfLength) * t;
     this.tankHalfLength += (ARMY_FORMATION.halfLength(size) - this.tankHalfLength) * (1 - Math.exp(-TANK_RATE * Math.max(0, dt)));
     squeezeShape(squeeze, this.halfWidth, this.shape);
-    // Two tanks still fit on a step one behind the other.
-    this.tankLimit = ground ? TANK_LENGTH / 2 + Math.max(0, ground.halfLength - TANK_LENGTH) / Math.max(1e-3, ground.fit) : Infinity;
+    this.tankLimit = ground ? Math.max(0, ground.halfLength - TANK_LENGTH / 2) / Math.max(1e-3, ground.fit) : Infinity;
     if (ground) this.fitInto(ground);
     const { width, length, shiftX } = this.shape;
     const tail = (this.tail = tailOffset(trail, this.halfLength));
@@ -353,21 +353,28 @@ export class ArmyView {
     return this.x + this.shape.shiftX + this.aside(i, this.posX[i]! * this.shape.width, this.posZ[i]! * this.shape.length);
   }
 
-  /** Sideways offset of figure `i` whose place is at (x, z) from the army's middle: beside the tank there, if any. */
+  /** Sideways offset of figure `i` whose place is at (x, z) from the army's middle: beside the tanks, if there are any. */
   private aside(i: number, x: number, z: number): number {
-    const from = Math.abs(x);
-    if (from >= ASIDE_TO) return x;
     let room = 0;
+    let left = Infinity;
+    let right = -Infinity;
     for (let slot = 0; slot < MAX_TANKS; slot++) {
       const wanted = this.tankRoom[slot]!;
       if (wanted === 0) continue;
-      const away = Math.abs(z - this.tankZ(slot)) - TANK_LENGTH / 2 - FIGURE_RADIUS;
-      room = Math.max(room, wanted * Math.max(0, Math.min(1, 1 - away / ASIDE_BLEND)));
+      room = Math.max(room, wanted);
+      left = Math.min(left, this.tankAside[slot]! - TANK_WIDTH / 2);
+      right = Math.max(right, this.tankAside[slot]! + TANK_WIDTH / 2);
     }
     if (room === 0) return x;
-    const beside = ASIDE_FROM + (from * (ASIDE_TO - ASIDE_FROM)) / ASIDE_TO;
-    const side = x === 0 ? (i % 2 === 0 ? 1 : -1) : Math.sign(x);
-    return x + (side * beside - x) * room;
+    const away = Math.abs(z - this.tankZ) - TANK_LENGTH / 2 - FIGURE_RADIUS;
+    room *= Math.max(0, Math.min(1, 1 - away / ASIDE_BLEND));
+    const nearest = (right - left) / 2 + ASIDE_GAP;
+    const furthest = nearest + ASIDE_CLOSER;
+    const off = x - (left + right) / 2;
+    if (room === 0 || Math.abs(off) >= furthest) return x;
+    const side = off === 0 ? (i % 2 === 0 ? 1 : -1) : Math.sign(off);
+    const beside = nearest + (Math.abs(off) * ASIDE_CLOSER) / furthest;
+    return x + (side * beside - off) * room;
   }
 
   private drawnZ(i: number): number {

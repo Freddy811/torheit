@@ -26,8 +26,9 @@ describe('the test level for tanks', () => {
     expect(big.army.tanks).toHaveLength(2);
   });
 
-  it('has an obstacle that takes tanks from whoever runs into it', () => {
-    expect(play(1.2, (l) => l.obstacles[0]!.status === 'passed').army.tanks).toEqual([]);
+  it('has an obstacle that takes a tank from whoever runs into it, and both further in', () => {
+    expect(play(1.2, (l) => l.obstacles[0]!.status === 'passed').army.tanks).toHaveLength(1);
+    expect(play(2, (l) => l.obstacles[0]!.status === 'passed').army.tanks).toEqual([]);
     expect(play(-1.2, (l) => l.obstacles[0]!.status === 'passed').army.tanks).toHaveLength(2);
   });
 

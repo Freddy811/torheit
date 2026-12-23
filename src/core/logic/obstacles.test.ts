@@ -197,9 +197,9 @@ describe('tanks', () => {
     }
   });
 
-  it('the second tank gets away if the army steers aside after the first', () => {
-    const steer = (army: Army) => (army.tanks.some((t) => t.slot === 0) ? 0 : 5);
-    expect(run(block(0, 1, 0.2), 10, 2, steer).tanks).toBe(1);
+  it('of two tanks side by side, an obstacle on one side takes only that one', () => {
+    expect(run(block(-1, 1), 10, 2).tanks).toBe(1);
+    expect(run(block(0, 1), 10, 2).tanks).toBe(0);
   });
 });
 

@@ -189,7 +189,7 @@ Der Panzer ist ein Höhepunkt des Levels und soll neben 100 Soldaten so stark wi
 - **Waffe:** Er nutzt Waffe, Stufe und Upgrades der Armee. Mit dem Raketenwerfer reißt seine Granate entsprechend größere Lücken, an einem Schießtor zählt sie so viele Treffer wie die Soldaten, für die sie steht.
 - **Zahl:** Er zählt nicht zur Armee-Zahl. Tore, Boss, Bonus-Treppe und Münzen rechnen nur mit Soldaten.
 - **Verluste:** Nahkampf, rote Tore und Bossschläge treffen ihn nicht. Er bleibt bis zum Ende des Levels, außer ein Hindernis berührt ihn oder die Armee ist weg.
-- **Hindernisse:** Panzer fahren auf der Mittellinie der Armee, der erste vorn, der zweite hinten. Berührt ein Hindernis einen Panzer, ist er sofort weg.
+- **Hindernisse:** Panzer fahren in der ersten Reihe und führen die Armee an, einer allein in der Mitte, zwei nebeneinander. Berührt ein Hindernis einen Panzer, ist er sofort weg, der andere bleibt auf seiner Seite.
 - **Ziele:** Er schießt auf dasselbe Ziel wie die Soldaten. Ist eine Granate mehr wert, als das Ziel aushält, trifft der Rest das nächste.
 - **Darstellung (#30):** Der Panzer steht genau dort, wo ihn ein Hindernis trifft, die Soldaten machen ihm Platz. Beim Schuss ruckt er zurück. Die Explosion wächst mit der Armee, von Radius 2 bis 3,4.
 - **Bonus-Treppe:** Panzer fahren mit bis nach oben.
@@ -214,7 +214,7 @@ Für Wahl und Stufen gilt (#164):
 - **Wahl:** Ein Waffentor stellt eine Waffe neben ein Rechentor (#171), zuerst das Maschinengewehr, in schweren Leveln später den Raketenwerfer. Was besser ist, hängt von der Waffe ab, die man schon hat, von der Zahl daneben und davon, was dahinter kommt. Mit Einkäufen aus dem Shop kann die andere Seite richtig sein.
 - **Stufen:** Jede Waffe hat 3 Stufen. Jede Stufe über der ersten bringt 30 % mehr Schaden und 30 % mehr Feuerrate, bezogen auf Stufe 1. Bonus aus Shop und Upgrade-Kisten kommt obendrauf.
 - **Stapeln oder wechseln:** Ein Tor mit der eigenen Waffe und jede Waffenkiste heben sie um eine Stufe. Wer eine andere Waffe nimmt, beginnt mit ihr bei Stufe 1. Der Raketenwerfer ist auf Stufe 1 gegen Horden mindestens so gut wie ein Maschinengewehr auf Stufe 3.
-- **Anzeige:** Unter der Armee-Zahl stehen Symbol, Waffe und Stufe. Steigt die Stufe, steigt sie zusätzlich groß über der Armee auf.
+- **Anzeige:** Bekommt die Armee eine Waffe oder Stufe, steigen Symbol, Waffe und Stufe kurz über ihr auf. Dauerhaft steht dort nur die Armee-Zahl.
 
 Leistung pro Soldat auf Stufe 1 (Tests in `weapon-traits.test.ts`):
 

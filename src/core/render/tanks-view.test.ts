@@ -37,8 +37,8 @@ describe('TanksView', () => {
     const drawn = positions(view.mesh);
     expect(drawn).toHaveLength(2);
     drawn.forEach((p, slot) => {
-      expect(p.x).toBeCloseTo(1, 3);
-      expect(-p.z).toBeCloseTo(50 + tankOffset(slot, half), 2);
+      expect(p.x).toBeCloseTo(1 + tanks[slot]!.x, 3);
+      expect(-p.z).toBeCloseTo(50 + tankOffset(half), 2);
     });
   });
 
@@ -60,6 +60,21 @@ describe('TanksView', () => {
     for (const f of figures) {
       for (const t of positions(view.mesh)) expect(Math.max(Math.abs(f.x - t.x) - TANK_WIDTH / 2, Math.abs(f.z - t.z) - TANK_LENGTH / 2)).toBeGreaterThan(0.05);
     }
+  });
+
+  it('the first moves over smoothly when the second joins', () => {
+    const { tanks, view, draw } = setup(50, 1);
+    view.sync(tanks, 0, true);
+    draw(1);
+    addTank(tanks);
+    view.sync(tanks, 0, true);
+    draw(DT);
+    const [first, second] = positions(view.mesh);
+    expect(first!.x).toBeLessThan(0);
+    expect(first!.x).toBeGreaterThan(tanks[0]!.x / 2);
+    expect(second!.x).toBeCloseTo(tanks[1]!.x, 3);
+    draw(1);
+    expect(positions(view.mesh)[0]!.x).toBeCloseTo(tanks[0]!.x, 3);
   });
 
   it('keeps the newest back while it is still in its crate', () => {
@@ -92,11 +107,11 @@ describe('TanksView', () => {
     expect(view.fired(tanks, muzzles)).toBe(0);
     tanks[1]!.loaded = 0;
     expect(view.fired(tanks, muzzles)).toBe(1);
-    expect(muzzles[0]!.z).toBeGreaterThan(-50); // the one at the back
+    expect(muzzles[0]!.x).toBeGreaterThan(0); // the one on the right
     expect(muzzles[0]!.y).toBeGreaterThan(0);
     tanks[0]!.loaded = 0;
     expect(view.fired(tanks, muzzles)).toBe(1);
-    expect(muzzles[0]!.z).toBeLessThan(-50);
+    expect(muzzles[0]!.x).toBeLessThan(0);
     expect(view.fired(tanks, muzzles)).toBe(0);
   });
 });

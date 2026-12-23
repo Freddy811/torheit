@@ -27,19 +27,28 @@ export const MAX_TANKS = 2;
 /** Ground a tank covers. */
 export const TANK_WIDTH = 1;
 export const TANK_LENGTH = 1.4;
+/** Two tanks drive side by side, each this far from the centre line. */
+export const TANK_ASIDE = 0.6;
 
 export interface Tank {
   /** Its place, 0 or 1; it keeps it when the other one is gone. */
   readonly slot: number;
+  /** How far it drives from the army's centre line. */
+  x: number;
   /** Share of the next shell that is loaded, in [0, 1]. */
   loaded: number;
 }
 
-/** Puts a new tank into `tanks`, unless there are `MAX_TANKS`. */
+/**
+ * Puts a new tank into `tanks`, unless there are `MAX_TANKS`. One alone drives
+ * in the middle and moves over for the second. If one of them is gone, the
+ * other stays on its side, or it would drive into what hit the first.
+ */
 export function addTank(tanks: Tank[]): void {
   for (let slot = 0; slot < MAX_TANKS; slot++) {
     if (tanks.some((t) => t.slot === slot)) continue;
-    tanks.push({ slot, loaded: 0 });
+    tanks.push({ slot, x: 0, loaded: 0 });
+    if (tanks.length > 1) for (const tank of tanks) tank.x = tank.slot === 0 ? -TANK_ASIDE : TANK_ASIDE;
     return;
   }
 }
@@ -63,12 +72,9 @@ export function stepTank(tank: Tank, soldiers: number, weapon: Weapon, dt: numbe
 }
 
 /**
- * How far ahead of the army's centre the middle of a tank is (below 0:
- * behind), with soldiers reaching `halfLength` ahead and behind. Tanks drive
- * on the centre line, the first in front, the second at the back, and never
- * overlap.
+ * How far ahead of the army's centre the middle of its tanks is, with soldiers
+ * reaching `halfLength` ahead: in the first row, so they lead the army.
  */
-export function tankOffset(slot: number, halfLength: number): number {
-  const offset = Math.max(TANK_LENGTH / 2, halfLength - TANK_LENGTH / 2);
-  return slot === 0 ? offset : -offset;
+export function tankOffset(halfLength: number): number {
+  return Math.max(TANK_LENGTH / 2, halfLength - TANK_LENGTH / 2);
 }
