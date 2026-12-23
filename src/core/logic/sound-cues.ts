@@ -37,6 +37,7 @@ export const VOLUME: Readonly<Record<SoundId, number>> = {
   crate: 0.5,
   loss: 0.5,
   bossStrike: 0.7,
+  bossFall: 0.8,
   coin: 0.4,
   victory: 0.45,
   defeat: 0.45,

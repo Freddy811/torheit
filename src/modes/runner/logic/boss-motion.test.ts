@@ -4,6 +4,7 @@ import {
   LEAN_BACK,
   LEAN_FALLEN,
   LEAN_SLAM,
+  ROLL_FALLEN,
   RECOVER,
   SLAM,
   WINDUP,
@@ -13,7 +14,7 @@ import {
   type BossPose,
 } from './boss-motion.ts';
 
-const pose = (): BossPose => ({ lean: 0, squash: 0, lift: 0 });
+const pose = (): BossPose => ({ lean: 0, roll: 0, squash: 0, lift: 0 });
 
 describe('windupTime', () => {
   it('is WINDUP for normal intervals and shorter for fast bosses', () => {
@@ -25,7 +26,7 @@ describe('windupTime', () => {
 
 describe('fightPose', () => {
   it('stands upright far from a strike', () => {
-    expect(fightPose(Infinity, Infinity, WINDUP, pose())).toEqual({ lean: 0, squash: 0, lift: 0 });
+    expect(fightPose(Infinity, Infinity, WINDUP, pose())).toEqual({ lean: 0, roll: 0, squash: 0, lift: 0 });
     expect(fightPose(1.5, 2, WINDUP, pose()).lean).toBe(0);
   });
 
@@ -56,11 +57,18 @@ describe('fightPose', () => {
 });
 
 describe('fallPose', () => {
-  it('topples backwards and stays down', () => {
+  it('topples backwards to the side and stays down', () => {
     expect(fallPose(0, pose()).lean).toBeCloseTo(0);
     expect(fallPose(FALL_TIME / 2, pose()).lean).toBeLessThan(0);
     expect(fallPose(FALL_TIME, pose()).lean).toBeCloseTo(LEAN_FALLEN);
     expect(fallPose(FALL_TIME * 5, pose()).lean).toBeCloseTo(LEAN_FALLEN);
+    expect(fallPose(FALL_TIME * 5, pose()).roll).toBeCloseTo(ROLL_FALLEN);
     expect(fallPose(FALL_TIME, pose()).lift).toBeLessThan(0);
+  });
+
+  it('gets faster until it hits the bridge, there is no soft landing', () => {
+    const leans = [0, 0.25, 0.5, 0.75, 1].map((u) => -fallPose(u * FALL_TIME, pose()).lean);
+    const ways = leans.slice(1).map((lean, i) => lean - leans[i]!);
+    ways.slice(1).forEach((way, i) => expect(way).toBeGreaterThan(ways[i]!));
   });
 });

@@ -83,7 +83,7 @@ function createBossGeometry(): THREE.BufferGeometry {
  *   wave reaches them (`armyStrikePending`); `takeArrival` reports the moment.
  *   `takeSlam` reports the fists hitting the bridge.
  * - Defeat: once the last shot has landed (`shownGone`) the boss topples
- *   backwards and stays down.
+ *   backwards to the side and stays down.
  *
  * Draw calls: the model 1 (when near), the shock wave 1 while it runs.
  * Nothing is allocated per frame apart from the HP label string.
@@ -100,7 +100,7 @@ export class BossView {
   private readonly impacts = new ImpactDelay(64);
   private readonly windup: number;
   private readonly hpDigits: number;
-  private readonly pose: BossPose = { lean: 0, squash: 0, lift: 0 };
+  private readonly pose: BossPose = { lean: 0, roll: 0, squash: 0, lift: 0 };
   /** Size of the model: 1, or less while the beaten boss makes room for the bonus stairs (#34). */
   size = 1;
   private punch = 0;
@@ -211,8 +211,8 @@ export class BossView {
     this.mesh.visible = visible && this.size > 0;
     if (!this.mesh.visible) return;
     const pulse = 1 + this.punch * 0.05;
-    const { lean, squash, lift } = this.pose;
-    this.mesh.rotation.x = lean;
+    const { lean, roll, squash, lift } = this.pose;
+    this.mesh.rotation.set(lean, 0, roll);
     this.mesh.position.y = lift;
     this.mesh.scale.set(pulse * (1 + squash / 2), (1 - squash) / pulse, pulse * (1 + squash / 2));
     if (gone) this.mesh.scale.multiplyScalar(this.size);

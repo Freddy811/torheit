@@ -6,10 +6,10 @@
  */
 
 /** Speed of the game in slow motion. */
-export const SLOW_SPEED = 0.3;
+export const SLOW_SPEED = 0.2;
 /** Real seconds it stays that slow, and then takes to get back to full speed. */
-export const SLOW_HOLD = 0.45;
-export const SLOW_BACK = 0.55;
+export const SLOW_HOLD = 1;
+export const SLOW_BACK = 0.6;
 
 export interface SlowMotion {
   /** Real seconds since it began, null before. */
@@ -20,9 +20,11 @@ export function createSlowMotion(): SlowMotion {
   return { since: null };
 }
 
-/** Begins it, once until `since` is null again. */
-export function startSlowMotion(slow: SlowMotion): void {
-  slow.since ??= 0;
+/** Begins it, once until `since` is null again. True if it began just now. */
+export function startSlowMotion(slow: SlowMotion): boolean {
+  if (slow.since !== null) return false;
+  slow.since = 0;
+  return true;
 }
 
 /** Turns `realDt` real seconds into game time. Splitting a frame changes nothing; 0 (pause) stays 0. */

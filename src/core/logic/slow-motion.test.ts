@@ -8,10 +8,10 @@ describe('slow motion (#42)', () => {
   it('changes nothing before it begins and after it is over', () => {
     const slow = createSlowMotion();
     expect(stepSlowMotion(slow, DT)).toBe(DT);
-    startSlowMotion(slow);
+    expect(startSlowMotion(slow)).toBe(true);
     stepSlowMotion(slow, TOTAL);
     expect(stepSlowMotion(slow, DT)).toBe(DT);
-    startSlowMotion(slow); // only once
+    expect(startSlowMotion(slow)).toBe(false); // only once
     expect(stepSlowMotion(slow, DT)).toBe(DT);
   });
 
@@ -33,10 +33,10 @@ describe('slow motion (#42)', () => {
       const slow = createSlowMotion();
       startSlowMotion(slow);
       let sum = 0;
-      for (let i = 0; i < Math.round(1.5 / dt); i++) sum += stepSlowMotion(slow, dt);
+      for (let i = 0; i < Math.round(2 / dt); i++) sum += stepSlowMotion(slow, dt);
       return sum;
     };
-    const expected = 1.5 - (1 - SLOW_SPEED) * (SLOW_HOLD + SLOW_BACK / 2);
+    const expected = 2 - (1 - SLOW_SPEED) * (SLOW_HOLD + SLOW_BACK / 2);
     for (const dt of [1 / 120, 1 / 60, 1 / 30, 1 / 20]) expect(played(dt)).toBeCloseTo(expected, 9);
   });
 

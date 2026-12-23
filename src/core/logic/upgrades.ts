@@ -34,8 +34,8 @@ export const UPGRADE_IDS: readonly UpgradeId[] = ['startArmy', 'fireRate', 'dama
  * hardly any at first. So the first two cost the most per step.
  */
 export const UPGRADES: Readonly<Record<UpgradeId, Upgrade>> = {
-  startArmy: { basePrice: 1000, maxStep: 20, perStep: 1 },
-  fireRate: { basePrice: 1000, maxStep: 20, perStep: 5 },
+  startArmy: { basePrice: 1000, maxStep: 10, perStep: 1 },
+  fireRate: { basePrice: 1000, maxStep: 10, perStep: 5 },
   // A share of the weapon's own damage: +1 would double the pistol and do next to nothing for the rocket launcher.
   damage: { basePrice: 300, maxStep: 10, perStep: 10 },
   coinBonus: { basePrice: 300, maxStep: 10, perStep: 10 },
@@ -56,10 +56,13 @@ export function upgradeStep(steps: UpgradeSteps, id: UpgradeId): number {
 
 /** Coins for the next step of `id`, or null if it is at its maximum. */
 export function upgradePrice(steps: UpgradeSteps, id: UpgradeId): number | null {
-  const { basePrice, maxStep } = UPGRADES[id];
   const step = upgradeStep(steps, id);
-  if (step >= maxStep) return null;
-  return Math.round((basePrice * PRICE_GROWTH ** step) / PRICE_UNIT) * PRICE_UNIT;
+  return step >= UPGRADES[id].maxStep ? null : priceAfter(step, id);
+}
+
+/** Coins for the step of `id` that follows `step` bought ones, whatever the maximum. */
+function priceAfter(step: number, id: UpgradeId): number {
+  return Math.round((UPGRADES[id].basePrice * PRICE_GROWTH ** step) / PRICE_UNIT) * PRICE_UNIT;
 }
 
 /** True if there is a next step of `id` and `coins` are enough for it. */
@@ -91,6 +94,27 @@ export function exchangeStartWeapon(coins: number, steps: UpgradeSteps): { coins
   // An old page still open can sell a start weapon to someone who has the submachine gun already.
   const price = upgradeStep(rest, 'mp') > 0 ? 0 : UPGRADES.mp.basePrice;
   return { coins: coins + Math.max(0, paid - price), upgrades: { ...rest, mp: 1 } };
+}
+
+/** Upgrades that had more steps before #183, and how many. */
+const OLD_MAX_STEPS = { startArmy: 20, fireRate: 20 } as const;
+
+/**
+ * Coins and steps of a save from before #183: steps above today's maximum are
+ * taken back for what they cost. None of them is left in the result, so they
+ * are never paid twice.
+ */
+export function refundExtraSteps(coins: number, steps: UpgradeSteps): { coins: number; upgrades: UpgradeSteps } {
+  let refund = 0;
+  const upgrades: Record<string, number> = { ...steps };
+  for (const id of Object.keys(OLD_MAX_STEPS) as (keyof typeof OLD_MAX_STEPS)[]) {
+    const { maxStep } = UPGRADES[id];
+    const bought = Object.hasOwn(steps, id) ? steps[id]! : 0;
+    if (!(bought > maxStep)) continue;
+    for (let step = maxStep; step < Math.min(bought, OLD_MAX_STEPS[id]); step++) refund += priceAfter(step, id);
+    upgrades[id] = maxStep;
+  }
+  return { coins: coins + refund, upgrades };
 }
 
 /** What all bought steps together do. */

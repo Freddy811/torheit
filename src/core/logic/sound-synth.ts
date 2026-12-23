@@ -188,6 +188,14 @@ const RECIPES = {
     const tone = glide(95, 32, 0.12);
     return (t) => Math.tanh(2 * sine(tone(t)) * decay(t, 0.28)) + low(hiss()) * 3 * decay(t, 0.2);
   }),
+  /** The beaten boss hits the bridge: duller than its strike and over sooner, before the jingle. */
+  bossFall: recipe(0.45, () => {
+    const hiss = noise(21);
+    const low = lowpass(320);
+    const tone = glide(170, 48, 0.05);
+    // The harmonics of the overdriven tone carry it on a phone speaker.
+    return (t) => Math.tanh(3 * sine(tone(t)) * decay(t, 0.075)) + low(hiss()) * 4 * decay(t, 0.06);
+  }),
   /** Something bought in the shop. */
   coin: recipe(0.6, () => (t) => bell(t, 1318.5) * 0.5 * decay(t, 0.1) + bell(t - 0.075, 1760) * 0.8),
   victory: recipe(1.4, () => (t) => {

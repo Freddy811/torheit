@@ -5,6 +5,7 @@ import { createEdgeSqueeze } from '../logic/edge-squeeze.ts';
 import { createFallPose } from '../logic/falling.ts';
 import { FIGURE_RADIUS, OBSTACLE_DEFAULTS, createObstacleState, distanceFrom, obstacleRect, stepObstacle, type ObstacleKind } from '../logic/obstacles.ts';
 import { ARMY_FORMATION, ARMY_MAX_HALF_WIDTH, ArmyView } from './army-view.ts';
+import { STUMBLE_TIME } from '../logic/stumble.ts';
 import { FallingView } from './falling-view.ts';
 
 const m = new THREE.Matrix4();
@@ -199,7 +200,7 @@ describe('ArmyView', () => {
       });
       expect(begins).toBeGreaterThanOrEqual(20);
       expect(begins).toBeLessThanOrEqual(30);
-      expect(frames / begins / 60).toBeLessThan(0.8);
+      expect(frames / begins / 60).toBeLessThan(STUMBLE_TIME);
       expect(view.mesh.count).toBe(Math.min(size, 300));
     });
 

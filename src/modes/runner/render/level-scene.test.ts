@@ -9,6 +9,8 @@ import { OBSTACLE_DEFAULTS, type Obstacle } from '../../../core/logic/obstacles.
 import { addTank } from '../../../core/logic/tanks.ts';
 import { shellBlast } from '../../../core/render/shots-view.ts';
 import type { WeaponId } from '../../../core/logic/weapons.ts';
+import { FALL_TIME, LEAN_FALLEN, fallPose } from '../logic/boss-motion.ts';
+import { BOSS_FALL } from '../logic/level-sounds.ts';
 import { RESULT_DELAY } from '../../../app/logic/game-flow.ts';
 import { DEFAULT_BOSS } from '../logic/boss.ts';
 import { GATES_LEVEL } from '../logic/gates-level.ts';
@@ -655,5 +657,23 @@ describe('Slow motion and the level (#42)', () => {
     expect(level.army.count).toBe(count);
     const played = SLOW_SPEED * SLOW_HOLD + ((1 + SLOW_SPEED) / 2) * SLOW_BACK;
     expect(played).toBeLessThan(RESULT_DELAY);
+  });
+
+  it('shows the boss toppling, and lets it hit the bridge with a thud well before the result (#183)', () => {
+    const slow = createSlowMotion();
+    startSlowMotion(slow);
+    const pose = { lean: 0, roll: 0, squash: 0, lift: 0 };
+    let game = 0;
+    let landed = 0;
+    let real = 0;
+    for (; game < RESULT_DELAY; real += DT) {
+      game += stepSlowMotion(slow, DT);
+      if (landed === 0 && game >= FALL_TIME) landed = real + DT;
+      if (Math.abs(real - SLOW_HOLD) < DT / 2) expect(fallPose(game, pose).lean / LEAN_FALLEN).toBeGreaterThan(0.4);
+    }
+    expect(BOSS_FALL).toEqual({ sound: 'bossFall', delay: FALL_TIME });
+    expect(landed).toBeGreaterThan(SLOW_HOLD);
+    expect(landed).toBeLessThan(SLOW_HOLD + SLOW_BACK);
+    expect(real - landed).toBeGreaterThan(0.35);
   });
 });
